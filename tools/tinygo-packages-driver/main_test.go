@@ -2,10 +2,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"go/format"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"testing"
+
+	"golang.org/x/tools/go/packages"
 )
 
 func TestStripCgo(t *testing.T) {
@@ -113,6 +117,41 @@ func TestLookupEnv(t *testing.T) {
 
 			if got := lookupEnv(tt.env, tt.key); got != tt.want {
 				t.Errorf("lookupEnv(%q, %q) = %q, want %q", tt.env, tt.key, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestToPackagesError(t *testing.T) {
+	t.Parallel()
+
+	fset := token.NewFileSet()
+	f := fset.AddFile("p.go", -1, 100)
+	f.SetLines([]int{0, 10})
+	pos := f.Pos(13)
+
+	tests := []struct {
+		name string
+		err  error
+		want packages.Error
+	}{
+		{
+			name: "type error keeps position",
+			err:  types.Error{Fset: fset, Pos: pos, Msg: "overflow"},
+			want: packages.Error{Pos: "p.go:2:4", Msg: "overflow", Kind: packages.TypeError},
+		},
+		{
+			name: "other error has no position",
+			err:  errors.New("import not found"),
+			want: packages.Error{Msg: "import not found", Kind: packages.UnknownError},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := toPackagesError(fset, tt.err); got != tt.want {
+				t.Errorf("toPackagesError() = %+v, want %+v", got, tt.want)
 			}
 		})
 	}

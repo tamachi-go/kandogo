@@ -150,7 +150,9 @@ type checker struct {
 	cacheDir string
 }
 
-// check は lint 対象（root）の型エラーは返さない。golangci-lint が改めて型検査して位置付きで報告するため。
+// check は lint 対象（root）の型エラーを p.Errors に入れて golangci-lint に報告させる。
+// golangci-lint 自身の再検査はホストの GOARCH（64bit）で行われ、`var n int = 1 << 32` のような
+// 32bit の ARM でだけ起きるエラーを見逃すため。
 func (c *checker) check(p *packages.Package) error {
 	if p.PkgPath == "unsafe" {
 		p.CompiledGoFiles = p.GoFiles
@@ -204,9 +206,15 @@ func (c *checker) check(p *packages.Package) error {
 			fmt.Fprintf(os.Stderr, "tinygo-packages-driver: %s: %v\n", p.ID, err)
 		}
 	}
-	// cgo を近似したパッケージは型エラーが出得るので許容する。それ以外の依存の型エラーは
-	// 近似の破綻か環境の不整合なので、黙って不正確な lint 結果を出さずに失敗させる。
-	if len(typeErrs) > 0 && !stripped && !c.roots[p.ID] {
+	switch {
+	case len(typeErrs) == 0:
+	case c.roots[p.ID]:
+		for _, err := range typeErrs {
+			p.Errors = append(p.Errors, toPackagesError(c.fset, err))
+		}
+	case !stripped:
+		// cgo を近似したパッケージは型エラーが出得るので許容する。それ以外の依存の型エラーは
+		// 近似の破綻か環境の不整合なので、黙って不正確な lint 結果を出さずに失敗させる。
 		return fmt.Errorf("type errors in dependency %s: %w", p.ID, errors.Join(typeErrs...))
 	}
 
@@ -220,6 +228,14 @@ func (c *checker) check(p *packages.Package) error {
 	}
 	p.ExportFile = path
 	return nil
+}
+
+func toPackagesError(fset *token.FileSet, err error) packages.Error {
+	var terr types.Error
+	if errors.As(err, &terr) {
+		return packages.Error{Pos: fset.Position(terr.Pos).String(), Msg: terr.Msg, Kind: packages.TypeError}
+	}
+	return packages.Error{Msg: err.Error(), Kind: packages.UnknownError}
 }
 
 // stripCgo は `import "C"` を含む f を cgo なしで型検査できる形に書き換え、書き換えたら true を返す。
