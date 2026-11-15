@@ -16,8 +16,9 @@ tinygo) want=1 ;;
 	;;
 esac
 
-list=$(go list -e -f '{{.Dir}}{{range .Deps}} {{.}}{{end}}' ./...)
-echo "$list" | awk -v want="$want" -v root="$PWD" \
+# パスに空白があっても分割されないようタブ区切りにする。
+list=$(go list -e -f '{{.Dir}}{{range .Deps}}{{"\t"}}{{.}}{{end}}' ./...)
+echo "$list" | awk -F '\t' -v want="$want" -v root="$PWD" \
 	-v re='^(machine|device(/.*)?|runtime/(volatile|interrupt))$' '
 	NF == 0 { next }
 	{

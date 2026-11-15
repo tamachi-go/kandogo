@@ -49,8 +49,8 @@ test: ## ホストで動くパッケージをテストする
 .PHONY: lint
 lint: $(DRIVER) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）
 	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
-	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER=$(abspath $(DRIVER)) TINYGO_TARGET=$(TARGET) \
-		TINYGO_PACKAGES_DRIVER_CACHE=$(abspath $(DRIVER_CACHE)) $(RUN) golangci-lint run)
+	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER='$(CURDIR)/$(DRIVER)' TINYGO_TARGET=$(TARGET) \
+		TINYGO_PACKAGES_DRIVER_CACHE='$(CURDIR)/$(DRIVER_CACHE)' $(RUN) golangci-lint run)
 	cd $(DRIVER_SRC) && $(RUN) golangci-lint run ./...
 
 .PHONY: fmt
@@ -68,4 +68,4 @@ clean: ## ビルド成果物を消す
 
 # Go を上げたら作り直す（export data の形式が Go の版に依存するため）。
 $(DRIVER): mise.toml $(wildcard $(DRIVER_SRC)/*.go) $(DRIVER_SRC)/go.mod $(DRIVER_SRC)/go.sum
-	cd $(DRIVER_SRC) && $(RUN) go build -o $(abspath $(DRIVER)) .
+	cd $(DRIVER_SRC) && $(RUN) go build -o '$(CURDIR)/$(DRIVER)' .
