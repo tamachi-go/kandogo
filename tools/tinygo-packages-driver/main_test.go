@@ -163,3 +163,42 @@ func TestToPackagesErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestHandleTypeErrors(t *testing.T) {
+	t.Parallel()
+
+	typeErrs := []error{errors.New("overflow")}
+	tests := []struct {
+		name       string
+		id         string
+		typeErrs   []error
+		stripped   bool
+		wantErrs   []packages.Error
+		wantFailed bool
+	}{
+		{name: "no type errors", id: "dep", typeErrs: nil},
+		{
+			name:     "root reports to p.Errors",
+			id:       "root",
+			typeErrs: typeErrs,
+			wantErrs: []packages.Error{{Msg: "overflow", Kind: packages.UnknownError}},
+		},
+		{name: "stripped dependency is ignored", id: "dep", typeErrs: typeErrs, stripped: true},
+		{name: "other dependency fails", id: "dep", typeErrs: typeErrs, wantFailed: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			c := &checker{roots: map[string]bool{"root": true}, fset: token.NewFileSet()}
+			p := &packages.Package{ID: tt.id}
+			err := c.handleTypeErrors(p, tt.typeErrs, tt.stripped)
+			if gotFailed := err != nil; gotFailed != tt.wantFailed {
+				t.Errorf("handleTypeErrors() error = %v, want failure %v", err, tt.wantFailed)
+			}
+			if !slices.Equal(p.Errors, tt.wantErrs) {
+				t.Errorf("p.Errors = %+v, want %+v", p.Errors, tt.wantErrs)
+			}
+		})
+	}
+}

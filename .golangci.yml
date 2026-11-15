@@ -4,19 +4,57 @@ run:
   timeout: 5m
 
 linters:
-  default: standard
-  enable:
-    - copyloopvar
-    - errorlint
-    - gocritic
-    - misspell
-    - unconvert
-    - unparam
+  # 基本は全部有効にして、合わないものだけ理由付きで外す
+  default: all
+  disable:
+    - depguard # 許可リストなしでは全 import がエラーになるので、依存は go.mod のレビューで見る
+    - err113 # 呼び出し側が区別しないエラーまで sentinel にさせる（Google Go Style Guide と合わない）
+    - exhaustruct # ゼロ値で済むフィールドまで書かせる（ゼロ値を活かすのが Go の流儀）
+    - exhaustruct_v5 # 同上
+    - godot # コメントの文末に「。」や「.」を付けない規約と逆
+    - gomodguard # 非推奨（gomodguard_v2 に置き換え）
+    - nlreturn # 空行の好みで、gofmt にも Google Go Style Guide にもない規則
+    - noctx # 対象は HTTP・SQL・exec のキャンセルで、マイコン側には無く、ツールは短命な CLI
+    - noinlineerr # `if err := f(); err != nil` は Google Go Style Guide が勧める書き方
+    - nonamedreturns # Google Go Style Guide は説明のための名前付き戻り値を認めている
+    - tagliatelle # JSON タグは外部の形式（tinygo info など）に合わせるもの
+    - testpackage # 非公開の関数も同じパッケージ内でテストする
+    - varnamelen # Google Go Style Guide は狭いスコープでの短い名前を勧めている
+    - wsl # 非推奨（wsl_v5 に置き換え）
+    - wsl_v5 # 空行の好みで、gofmt にも Google Go Style Guide にもない規則
+  settings:
+    errcheck:
+      # 型アサーションの失敗も握りつぶさない
+      # `_ =` での明示的な無視は許す
+      check-type-assertions: true
+    godox:
+      # TODO は残してよい印として使う
+      keywords:
+        - FIXME
+        - BUG
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # フィールドの並びを読みやすさではなくメモリ配置で決めさせる
+    mnd:
+      ignored-functions:
+        # パーミッションは 8 進数のまま読める
+        - ^os\.(Chmod|Mkdir|MkdirAll|OpenFile|WriteFile)$
   exclusions:
     presets:
-      - comments
-      - std-error-handling
+      # gosec の unsafe 利用など、既知の誤検知だけを除外する
       - common-false-positives
+    rules:
+      # テーブル駆動テストはケースを並べるぶん長くなり、同じ値も繰り返し出てくる
+      - path: _test\.go$
+        linters:
+          - funlen
+          - goconst
+      # TinyGo のシリアル出力は println で行う（fmt はバイナリが大きくなる）
+      - path: ^cmd/
+        linters:
+          - forbidigo
+        text: "`println`"
 
 formatters:
   enable:
