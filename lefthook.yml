@@ -1,0 +1,12 @@
+pre-commit:
+  commands:
+    fmt:
+      glob: "*.go"
+      run: make fmt
+      stage_fixed: true
+    lint:
+      glob: "*.go"
+      run: make lint
+    spell:
+      # lefthook は {staged_files} をファイルごとにクォートして展開するため、1つの変数にまとめ直す。
+      run: make spell SPELL_FILES="$(echo {staged_files})"
