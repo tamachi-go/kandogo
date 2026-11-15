@@ -28,7 +28,12 @@ bootsel_count() {
 if [ "${PORT+set}" = set ]; then
 	port=$PORT
 else
-	ports=$(tinygo ports | awk '$2 ~ /^2E8A:/ { print $1 }')
+	# パイプラインにすると tinygo ports の失敗が「ボードなし」に化けて、BOOTSEL の別ボードに書き込み得る。
+	if ! list=$(tinygo ports); then
+		echo "tinygo ports が失敗したため書き込み先を特定できません。PORT=<ポート> で指定してください。" >&2
+		exit 1
+	fi
+	ports=$(echo "$list" | awk '$2 ~ /^2E8A:/ { print $1 }')
 	if [ "$(echo "$ports" | grep -c .)" -gt 1 ]; then
 		echo "Raspberry Pi のシリアルポートが複数あります。PORT=<ポート> で指定してください:" $ports >&2
 		exit 1

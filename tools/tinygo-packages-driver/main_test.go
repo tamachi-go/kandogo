@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"slices"
 	"testing"
 
 	"golang.org/x/tools/go/packages"
@@ -122,36 +123,42 @@ func TestLookupEnv(t *testing.T) {
 	}
 }
 
-func TestToPackagesError(t *testing.T) {
+func TestToPackagesErrors(t *testing.T) {
 	t.Parallel()
 
 	fset := token.NewFileSet()
 	f := fset.AddFile("p.go", -1, 100)
 	f.SetLines([]int{0, 10})
 	pos := f.Pos(13)
+	_, parseErr := parser.ParseFile(token.NewFileSet(), "q.go", "package q\n\nfunc Broken() { _ = }\n", 0)
 
 	tests := []struct {
 		name string
 		err  error
-		want packages.Error
+		want []packages.Error
 	}{
 		{
 			name: "type error keeps position",
 			err:  types.Error{Fset: fset, Pos: pos, Msg: "overflow"},
-			want: packages.Error{Pos: "p.go:2:4", Msg: "overflow", Kind: packages.TypeError},
+			want: []packages.Error{{Pos: "p.go:2:4", Msg: "overflow", Kind: packages.TypeError}},
+		},
+		{
+			name: "syntax error keeps position",
+			err:  parseErr,
+			want: []packages.Error{{Pos: "q.go:3:21", Msg: "expected operand, found '}'", Kind: packages.ParseError}},
 		},
 		{
 			name: "other error has no position",
 			err:  errors.New("import not found"),
-			want: packages.Error{Msg: "import not found", Kind: packages.UnknownError},
+			want: []packages.Error{{Msg: "import not found", Kind: packages.UnknownError}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := toPackagesError(fset, tt.err); got != tt.want {
-				t.Errorf("toPackagesError() = %+v, want %+v", got, tt.want)
+			if got := toPackagesErrors(fset, tt.err); !slices.Equal(got, tt.want) {
+				t.Errorf("toPackagesErrors() = %+v, want %+v", got, tt.want)
 			}
 		})
 	}

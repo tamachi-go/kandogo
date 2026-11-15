@@ -16,6 +16,7 @@ import (
 	"go/ast"
 	"go/format"
 	"go/parser"
+	"go/scanner"
 	"go/token"
 	"go/types"
 	"os"
@@ -169,8 +170,12 @@ func (c *checker) check(p *packages.Package) error {
 			src = b
 		}
 		f, err := parser.ParseFile(c.fset, name, src, parser.ParseComments)
-		if f == nil {
-			return fmt.Errorf("parse %s: %w", name, err)
+		// 構文エラーでも途中までの AST が返るので、f ではなく err で判定する。
+		if err != nil {
+			if f == nil || !c.roots[p.ID] {
+				return fmt.Errorf("parse %s: %w", name, err)
+			}
+			p.Errors = append(p.Errors, toPackagesErrors(c.fset, err)...)
 		}
 		compiled := name
 		// golangci-lint は facts 計算のために依存パッケージを CompiledGoFiles から読み直すことがあるため、
@@ -210,7 +215,7 @@ func (c *checker) check(p *packages.Package) error {
 	case len(typeErrs) == 0:
 	case c.roots[p.ID]:
 		for _, err := range typeErrs {
-			p.Errors = append(p.Errors, toPackagesError(c.fset, err))
+			p.Errors = append(p.Errors, toPackagesErrors(c.fset, err)...)
 		}
 	case !stripped:
 		// cgo を近似したパッケージは型エラーが出得るので許容する。それ以外の依存の型エラーは
@@ -230,12 +235,23 @@ func (c *checker) check(p *packages.Package) error {
 	return nil
 }
 
-func toPackagesError(fset *token.FileSet, err error) packages.Error {
-	var terr types.Error
-	if errors.As(err, &terr) {
-		return packages.Error{Pos: fset.Position(terr.Pos).String(), Msg: terr.Msg, Kind: packages.TypeError}
+func toPackagesErrors(fset *token.FileSet, err error) []packages.Error {
+	var (
+		list    scanner.ErrorList
+		typeErr types.Error
+	)
+	switch {
+	case errors.As(err, &list):
+		errs := make([]packages.Error, 0, len(list))
+		for _, e := range list {
+			errs = append(errs, packages.Error{Pos: e.Pos.String(), Msg: e.Msg, Kind: packages.ParseError})
+		}
+		return errs
+	case errors.As(err, &typeErr):
+		return []packages.Error{{Pos: fset.Position(typeErr.Pos).String(), Msg: typeErr.Msg, Kind: packages.TypeError}}
+	default:
+		return []packages.Error{{Msg: err.Error(), Kind: packages.UnknownError}}
 	}
-	return packages.Error{Msg: err.Error(), Kind: packages.UnknownError}
 }
 
 // stripCgo は `import "C"` を含む f を cgo なしで型検査できる形に書き換え、書き換えたら true を返す。
