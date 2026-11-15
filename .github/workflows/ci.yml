@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    name: make ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      # 1つ落ちても他の結果も見られるようにする。
+      fail-fast: false
+      matrix:
+        target: [test, lint, build]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.2.7
+      - run: make ${{ matrix.target }}
