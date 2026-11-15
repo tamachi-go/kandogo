@@ -7,13 +7,13 @@ UF2          := $(BUILD_DIR)/$(APP).uf2
 DRIVER_SRC   := tools/tinygo-packages-driver
 DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
-# streetsidesoftware/cspell-action@v9.2.0 が使う版に合わせる。
+# streetsidesoftware/cspell-action@v9.2.0 が使う版に合わせる
 CSPELL       := npx --yes cspell@10.4.0
 
-# mise を有効化していないシェル（lefthook など）からでも固定バージョンのツールを使う。
+# mise を有効化していないシェル（lefthook など）からでも固定バージョンのツールを使う
 RUN := mise exec --
 
-# $(call ON_PACKAGES,<host|tinygo>,<コマンド>): 該当パッケージ（scripts/packages.sh）をコマンドに渡す。
+# $(call ON_PACKAGES,<host|tinygo>,<コマンド>): 該当パッケージ（scripts/packages.sh）をコマンドに渡す
 ON_PACKAGES = dirs=$$($(RUN) ./scripts/packages.sh $(1)) || exit 1; \
 	if [ -z "$$dirs" ]; then echo "skip: no $(1) packages"; else set -x; $(2) $$dirs; fi
 
@@ -32,7 +32,7 @@ setup: ## ツールのインストールと Git フックの設定
 build: ## UF2 をビルドする（APP=blink）
 	$(RUN) tinygo build -target=$(TARGET) -o $(UF2) ./cmd/$(APP)
 
-# 書き込み先の決め方は scripts/flash.sh を参照（PORT=<ポート> で指定可）。
+# 書き込み先の決め方は scripts/flash.sh を参照（PORT=<ポート> で指定可）
 .PHONY: flash
 flash: build ## ビルドして picotool で書き込む（APP=blink, PORT=<ポート>）
 	$(if $(filter undefined,$(origin PORT)),,PORT='$(PORT)') $(RUN) ./scripts/flash.sh $(UF2)
@@ -66,6 +66,6 @@ spell: ## cspell でスペルチェックする（SPELL_FILES で対象を指定
 clean: ## ビルド成果物を消す
 	rm -rf $(BUILD_DIR)
 
-# Go を上げたら作り直す（export data の形式が Go の版に依存するため）。
+# Go を上げたら作り直す（export data の形式が Go の版に依存するため）
 $(DRIVER): mise.toml $(wildcard $(DRIVER_SRC)/*.go) $(DRIVER_SRC)/go.mod $(DRIVER_SRC)/go.sum
 	cd $(DRIVER_SRC) && $(RUN) go build -o '$(CURDIR)/$(DRIVER)' .

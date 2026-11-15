@@ -5,7 +5,7 @@ golangci-lint = "2.15.0"
 lefthook = "2.2.2"
 node = "26.13.1" # cspell (npx)
 
-# picotool（make flash）。mise のレジストリにないため Raspberry Pi 公式のビルド済みバイナリを使う。
+# picotool（make flash）は mise のレジストリにないため Raspberry Pi 公式のビルド済みバイナリを使う
 [tools."github:raspberrypi/pico-sdk-tools"]
 version = "2.3.1-0"
 bin_path = "picotool"
