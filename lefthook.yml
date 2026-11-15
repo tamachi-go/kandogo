@@ -1,4 +1,4 @@
-# PATH 上の別の lefthook（Homebrew など）ではなく mise.toml で固定した版でフックを動かす。
+# PATH 上の別の lefthook（Homebrew など）ではなく mise.toml で固定した版でフックを動かす
 lefthook: mise exec -- lefthook
 
 pre-commit:
