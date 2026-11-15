@@ -25,3 +25,10 @@ errorlint
 gocritic
 unconvert
 unparam
+BOOTSEL
+picotool
+pico
+raspberrypi
+stty
+usbmodem
+libusb

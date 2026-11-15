@@ -16,11 +16,14 @@ make help           # コマンド一覧
 
 ```sh
 make build APP=blink   # build/blink.uf2 を生成
-make flash APP=blink   # XIAO RP2040 に書き込む
+make flash APP=blink   # ビルドして picotool で XIAO RP2040 に書き込む
 make monitor           # シリアルモニタ
 ```
 
-`make flash` で書き込めないときは、BOOT ボタンを押しながら USB を接続して UF2 モード（`RPI-RP2` ドライブ）にしてから再実行する。`build/*.uf2` をそのドライブへコピーしてもよい。
+- 初回（工場出荷時のファームウェア）は BOOTSEL モードにしてから `make flash` する。B ボタンを押したまま R ボタンを押して離し、B を離す
+- 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）。失敗したら上の B+R をしてから再実行する
+- Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
+- macOS では `RPI-RP2` ドライブがマウントされないことがあるが、picotool は USB で直接書き込むので問題ない
 
 ## 構成
 

@@ -1,8 +1,11 @@
 TARGET      ?= xiao-rp2040
 APP         ?= blink
 SPELL_FILES ?= "**"
+# 他のボードをリセットしないよう、Raspberry Pi の USB VID (2E8A) のポートだけを選ぶ。
+PORT        ?= $(shell $(RUN) tinygo ports | awk '$$2 ~ /^2E8A:/ { print $$1; exit }')
 
 BUILD_DIR    := build
+UF2          := $(BUILD_DIR)/$(APP).uf2
 DRIVER_SRC   := tools/tinygo-packages-driver
 DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
@@ -34,11 +37,22 @@ setup: ## ツールのインストールと Git フックの設定
 
 .PHONY: build
 build: ## UF2 をビルドする（APP=blink）
-	$(RUN) tinygo build -target=$(TARGET) -o $(BUILD_DIR)/$(APP).uf2 ./cmd/$(APP)
+	$(RUN) tinygo build -target=$(TARGET) -o $(UF2) ./cmd/$(APP)
 
 .PHONY: flash
-flash: ## ビルドして書き込む（APP=blink）
-	$(RUN) tinygo flash -target=$(TARGET) ./cmd/$(APP)
+flash: build ## ビルドして picotool で書き込む（APP=blink）
+	@$(RUN) picotool info >/dev/null 2>&1 || $(MAKE) --no-print-directory bootsel
+	$(RUN) picotool load -v -x $(UF2)
+
+# TinyGo の USB シリアルは 1200 baud で開くと BOOTSEL で再起動する。
+# picotool load -f は TinyGo にリセット用 USB インターフェースがないため使えない。
+.PHONY: bootsel
+bootsel:
+	@port="$(PORT)"; \
+	if [ -n "$$port" ]; then stty -F "$$port" 1200 2>/dev/null || stty -f "$$port" 1200; fi; \
+	for i in $$(seq 20); do $(RUN) picotool info >/dev/null 2>&1 && exit 0; sleep 0.25; done; \
+	echo "BOOTSEL モードのデバイスが見つかりません。B を押したまま R を押して離し、B を離してから再実行してください。" >&2; \
+	exit 1
 
 .PHONY: monitor
 monitor: ## シリアルモニタを開く
