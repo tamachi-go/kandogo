@@ -1,0 +1,11 @@
+kandogo
+tinygo
+rymiyamoto
+XIAO
+Seeed
+uxcell
+IRLB
+EPYH
+PETG
+onewire
+coverprofile
