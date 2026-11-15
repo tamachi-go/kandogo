@@ -2,5 +2,15 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "timezone": "Asia/Tokyo",
+  "enabledManagers": [
+    "mise",
+    "gomod",
+    "github-actions"
+  ],
+  "minimumReleaseAge": "7 days",
+  "postUpdateOptions": [
+    "gomodTidy"
   ]
 }

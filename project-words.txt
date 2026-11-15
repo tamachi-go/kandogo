@@ -32,3 +32,4 @@ raspberrypi
 stty
 usbmodem
 libusb
+gomod
