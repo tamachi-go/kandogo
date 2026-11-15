@@ -15,13 +15,14 @@ uf2=$1
 bb_hint="B を押したまま R を押して離し、B を離してから再実行してください。"
 
 # BOOTSEL モードのボード数を 0 / 1 / many で返す。
+# picotool info は複数台でも成功し、見出しに "Multiple RP-series devices" を出すだけなので文言で数える。
 bootsel_count() {
-	if out=$(picotool info 2>&1); then
-		echo 1
+	if ! out=$(picotool info 2>&1); then
+		echo 0
 	elif echo "$out" | grep -q "Multiple RP-series devices"; then
 		echo many
 	else
-		echo 0
+		echo 1
 	fi
 }
 

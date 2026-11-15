@@ -13,14 +13,9 @@ CSPELL       := npx --yes cspell@10.4.0
 # mise を有効化していないシェル（lefthook など）からでも固定バージョンのツールを使う。
 RUN := mise exec --
 
-# パッケージを「ホストで go test / lint できるもの」と「TinyGo 専用パッケージに依存するもの」に分ける。
-TINYGO_ONLY_DEPS := ^(machine|device(/.*)?|runtime/(volatile|interrupt))$$
-# golangci-lint はディレクトリで指定する必要があるので ./ 始まりの相対パスで出す。
-LIST_PACKAGES = $(shell $(RUN) go list -e -f '{{.Dir}}{{range .Deps}} {{.}}{{end}}' ./... \
-	| awk -v want=$(1) -v re='$(TINYGO_ONLY_DEPS)' -v root='$(CURDIR)' \
-		'{ t = 0; for (i = 2; i <= NF; i++) if ($$i ~ re) t = 1; if (t == want) print "." substr($$1, length(root) + 1) }')
-HOST_PACKAGES   = $(call LIST_PACKAGES,0)
-TINYGO_PACKAGES = $(call LIST_PACKAGES,1)
+# $(call ON_PACKAGES,<host|tinygo>,<コマンド>): 該当パッケージ（scripts/packages.sh）をコマンドに渡す。
+ON_PACKAGES = dirs=$$($(RUN) ./scripts/packages.sh $(1)) || exit 1; \
+	if [ -z "$$dirs" ]; then echo "skip: no $(1) packages"; else set -x; $(2) $$dirs; fi
 
 .DEFAULT_GOAL := help
 
@@ -48,14 +43,14 @@ monitor: ## シリアルモニタを開く
 
 .PHONY: test
 test: ## ホストで動くパッケージをテストする
-	$(if $(HOST_PACKAGES),$(RUN) go test -race $(HOST_PACKAGES),@echo "no host packages to test")
+	@$(call ON_PACKAGES,host,$(RUN) go test -race)
 	cd $(DRIVER_SRC) && $(RUN) go test ./...
 
 .PHONY: lint
 lint: $(DRIVER) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）
-	$(if $(HOST_PACKAGES),$(RUN) golangci-lint run $(HOST_PACKAGES),@echo "no host packages to lint")
-	$(if $(TINYGO_PACKAGES),GOPACKAGESDRIVER=$(abspath $(DRIVER)) TINYGO_TARGET=$(TARGET) \
-		TINYGO_PACKAGES_DRIVER_CACHE=$(abspath $(DRIVER_CACHE)) $(RUN) golangci-lint run $(TINYGO_PACKAGES),@echo "no TinyGo packages to lint")
+	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
+	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER=$(abspath $(DRIVER)) TINYGO_TARGET=$(TARGET) \
+		TINYGO_PACKAGES_DRIVER_CACHE=$(abspath $(DRIVER_CACHE)) $(RUN) golangci-lint run)
 	cd $(DRIVER_SRC) && $(RUN) golangci-lint run ./...
 
 .PHONY: fmt
