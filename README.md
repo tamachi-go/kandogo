@@ -1,2 +1,33 @@
 # kandogo
+
 TinyGoで熱燗をつける湯煎マシン（燗銅壺）
+
+## 開発環境
+
+ツールのバージョンは [mise](https://mise.jdx.dev/) で固定している（`mise.toml`）。Docker は使わない（macOS の Docker からは USB に書き込めないため）。
+
+```sh
+brew install mise   # 未導入の場合
+make setup          # go / tinygo / golangci-lint / lefthook / node を入れ、Git フックを設定
+make help           # コマンド一覧
+```
+
+## ビルドと書き込み
+
+```sh
+make build APP=blink   # build/blink.uf2 を生成
+make flash APP=blink   # ビルドして picotool で XIAO RP2040 に書き込む
+make monitor           # シリアルモニタ
+```
+
+- 初回（工場出荷時のファームウェア）は BOOTSEL モードにしてから `make flash` する。B ボタンを押したまま R ボタンを押して離し、B を離す
+- 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）。失敗したら上の B+R をしてから再実行する
+- 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi のボードが複数つながっているなど）は中止する。`make flash PORT=<シリアルポート>` で指定できる
+- Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
+- macOS では `RPI-RP2` ドライブがマウントされないことがあるが、picotool は USB で直接書き込むので問題ない
+
+## 構成
+
+- `cmd/<name>`: 動作確認用プログラムとファームウェア（TinyGo でビルド）
+- `internal/...`: 用途ごとのパッケージ。`machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
+- `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール

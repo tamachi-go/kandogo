@@ -52,6 +52,17 @@ TinyGo のターゲットは `xiao-rp2040`。ドライバは `tinygo.org/x/drive
   - ウォッチドッグ有効化
   - 起動時・リセット時はヒーターOFFから始める
 
+## コーディング規約
+
+- [Google Go Style Guide](https://google.github.io/styleguide/go/)（Guide / Decisions / Best Practices）に従う
+- 『リーダブルコード』の原則を守る（意図が伝わる名前、浅いネスト、早期 return、1関数1タスク など）
+- パッケージは用途ごとに細かく分ける。「ロジック」「utils」のようにまとめて入れるパッケージは作らない
+  - 例: `internal/preset`（燗のプリセット）、`internal/pid`、`internal/safety`（上限温度・空焚き・タイムアウト）、`internal/heater`（時間比例制御）など
+  - TinyGo（`machine`）に依存するものは、ハードウェアに依存しないパッケージから分ける。ロジック側はインターフェースで受け取り、ホストで `go test` できるようにする
+- コメントは必要なものだけ書く。名前で十分伝わる内容の説明は書かない。書くのは「なぜ」・前提・単位・安全上の理由など、コードから読み取れないこと。長くしない
+- テストは基本的に書く。テーブル駆動にして `t.Parallel()` で並列化する（サブテストも）
+  - `t.Setenv` などグローバルな状態を触るため並列にできないものだけ、並列化を外してよい
+
 ## 進め方
 
 1. TinyGo環境構築、XIAOのLED点滅

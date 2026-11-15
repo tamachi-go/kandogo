@@ -1,0 +1,17 @@
+[tools]
+go = "1.27.4"
+tinygo = "0.44.0"
+golangci-lint = "2.15.0"
+lefthook = "2.2.2"
+node = "26.13.1" # cspell (npx)
+
+# picotool（make flash）。mise のレジストリにないため Raspberry Pi 公式のビルド済みバイナリを使う。
+[tools."github:raspberrypi/pico-sdk-tools"]
+version = "2.3.1-0"
+bin_path = "picotool"
+
+[tools."github:raspberrypi/pico-sdk-tools".platforms]
+macos-arm64 = { asset_pattern = "picotool-*-mac.zip" }
+macos-x64 = { asset_pattern = "picotool-*-mac.zip" }
+linux-x64 = { asset_pattern = "picotool-*-x86_64-lin.tar.gz" }
+linux-arm64 = { asset_pattern = "picotool-*-aarch64-lin.tar.gz" }
