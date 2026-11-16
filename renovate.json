@@ -1,0 +1,94 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "GitHub Actions (uses: と actions.lock) は Dependabot が担当し、それ以外を Renovate が担当する",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "timezone": "Asia/Tokyo",
+  "schedule": [
+    "* 0-12 * * 1"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 0,
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": [
+      "dependencies",
+      "security"
+    ],
+    "minimumReleaseAge": null,
+    "schedule": [
+      "at any time"
+    ]
+  },
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "Actions の更新は actions.lock を同時に再生成できる Dependabot に任せる (.github/dependabot.yml)",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Go モジュールのメジャー更新は 14 日待つ",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "minimumReleaseAge": "14 days"
+    },
+    {
+      "description": "go.mod の go ディレクティブも mise.toml と揃えて上げる (デフォルトでは更新されない)",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "golang"
+      ],
+      "matchDepNames": [
+        "go"
+      ],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Go 本体: 2 つの go.mod (本体と tools/tinygo-packages-driver) の go ディレクティブと mise.toml の go を 1 PR にまとめる。go.mod と mise.toml でリリース日時の取得元が違い、待ち期間を設けると片方だけ先に上がることがあるので待たない",
+      "matchDepNames": [
+        "go"
+      ],
+      "groupName": "go",
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "TinyGo が対応する Go の版は限られるので、Go の minor / major 更新は TinyGo の対応を確認してから Dependency Dashboard で承認する",
+      "matchDepNames": [
+        "go"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "picotool のタグ (v2.3.1-0) は semver だと prerelease 扱いになり更新が出ないので regex で比較する",
+      "matchDepNames": [
+        "github:raspberrypi/pico-sdk-tools"
+      ],
+      "extractVersion": "^v(?<version>.+)$",
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
+    }
+  ]
+}
