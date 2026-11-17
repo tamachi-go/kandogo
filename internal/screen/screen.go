@@ -1,11 +1,10 @@
 // Package screen 操作画面の状態と温度から、OLED に出す行の文字列を組み立てる
 //
 // 描画は呼び出し側が行うので、machine に依存せずホストでテストできる
-// OLED（128×64）に proggy TinySZ8pt7b（1 文字 6×10 ピクセル）で出す前提で、英大文字・数字・記号だけを使う
+// OLED（128×64）に proggy TinySZ8pt7b を 1 文字 7×10 ピクセル（字間 2 ピクセル）で出す前提で、英大文字・数字・記号だけを使う
 package screen
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,8 +15,8 @@ import (
 )
 
 const (
-	// Columns 1 行に収まる文字数（128 ピクセル ÷ 6 ピクセル）
-	Columns = 21
+	// Columns 1 行に収まる文字数（128 ピクセル ÷ 7 ピクセル）
+	Columns = 18
 	// Rows 画面に収まる行数（64 ピクセル ÷ 10 ピクセル）
 	Rows = 6
 )
@@ -40,7 +39,7 @@ const (
 
 	heatingTitle = "HEATING"
 	keepTitle    = "KEEP"
-	stopHint     = "HOLD BUTTON TO STOP"
+	stopHint     = "HOLD BTN TO STOP"
 
 	secondsPerMinute = 60
 	// clockDigits 経過時間の分・秒をゼロ埋めする桁数
@@ -57,10 +56,10 @@ type Reading struct {
 // View 画面を組み立てるのに使う値
 type View struct {
 	State ui.State
-	// Presets 選択中に一覧に並べるプリセット
+	// Presets 一覧に並べるプリセット（ui.Machine と同じ preset.All() の並び）
 	Presets []preset.Preset
-	// Selected 選んでいる（加熱中・保温中は決定した）プリセット
-	Selected preset.Preset
+	// Selected 選んでいる（加熱中・保温中は決定した）プリセットの Presets での位置（ui.Machine.SelectedIndex）
+	Selected int
 	Sake     Reading
 	Water    Reading
 	// Elapsed 目標に到達してからの時間（保温中だけ使う）
@@ -89,11 +88,10 @@ func Render(v View) Lines {
 // selecting プリセットの一覧（カーソル付き）と、今の酒温・水温
 func selecting(v View) Lines {
 	var lines Lines
-	selected := max(slices.Index(v.Presets, v.Selected), 0)
-	first := listStart(selected, len(v.Presets))
+	first := listStart(v.Selected, len(v.Presets))
 	for row, p := range v.Presets[first:min(first+listRows, len(v.Presets))] {
 		mark := noCursor
-		if first+row == selected {
+		if first+row == v.Selected {
 			mark = cursor
 		}
 		lines[row] = mark + presetLine(p)
@@ -107,7 +105,7 @@ func selecting(v View) Lines {
 func heating(v View) Lines {
 	return Lines{
 		heatingTitle,
-		presetLine(v.Selected),
+		presetLine(v.Presets[v.Selected]),
 		sakeLine(v.Sake),
 		waterLine(v.Water),
 		"",
@@ -119,7 +117,7 @@ func heating(v View) Lines {
 func holding(v View) Lines {
 	return Lines{
 		padRight(keepTitle, nameWidth) + clock(v.Elapsed),
-		presetLine(v.Selected),
+		presetLine(v.Presets[v.Selected]),
 		sakeLine(v.Sake),
 		waterLine(v.Water),
 		"",

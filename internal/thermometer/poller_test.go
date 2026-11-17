@@ -28,13 +28,15 @@ func TestPoller(t *testing.T) {
 	valid := []byte{0x91, 0x01, 0x4B, 0x46, 0x7F, 0xFF, 0x0F, 0x10, 0x25}
 	const want = temperature.MilliCelsius(25062)
 	start := time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
+	errNoPresence := errors.New("no presence")
 
 	tests := []struct {
-		name     string
-		interval time.Duration
-		bit      byte
-		reads    []byte
-		polls    []poll
+		name       string
+		interval   time.Duration
+		bit        byte
+		selectErrs []error
+		reads      []byte
+		polls      []poll
 		// wantWritten 全 Poll のあとにバスへ書いたコマンド
 		wantWritten []byte
 	}{
@@ -93,6 +95,44 @@ func TestPoller(t *testing.T) {
 			wantWritten: []byte{readPowerSupply, convertT, readScratchpad, readScratchpad},
 		},
 		{
+			name:       "select fails while reading one sensor",
+			interval:   time.Second,
+			bit:        1,
+			selectErrs: []error{nil, nil, errNoPresence, nil},
+			reads:      valid,
+			polls: []poll{
+				{after: 0},
+				{
+					after:  ConversionTime,
+					wantOK: true,
+					want:   []Result{{Err: errNoPresence}, {Temp: want}},
+				},
+			},
+			// 選べなかったセンサーには Read Scratchpad を送らない
+			wantWritten: []byte{readPowerSupply, convertT, readScratchpad},
+		},
+		{
+			name:       "convert fails every sensor and retries after interval",
+			interval:   time.Second,
+			bit:        1,
+			selectErrs: []error{nil, errNoPresence},
+			reads:      slices.Concat(valid, valid),
+			polls: []poll{
+				{
+					after:  0,
+					wantOK: true,
+					want:   []Result{{Err: errNoPresence}, {Err: errNoPresence}},
+				},
+				{after: ConversionTime},
+				{after: time.Second},
+				{after: time.Second + ConversionTime, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
+			},
+			wantWritten: []byte{
+				readPowerSupply,
+				readPowerSupply, convertT, readScratchpad, readScratchpad,
+			},
+		},
+		{
 			name:     "parasite power fails every sensor and retries after interval",
 			interval: time.Second,
 			bit:      0,
@@ -116,7 +156,7 @@ func TestPoller(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			bus := &fakeBus{bit: tt.bit, reads: tt.reads}
+			bus := &fakeBus{bit: tt.bit, selectErrs: slices.Clone(tt.selectErrs), reads: tt.reads}
 			p := NewPoller(bus, tt.interval, water, sake)
 			for _, step := range tt.polls {
 				got, ok := p.Poll(start.Add(step.after))

@@ -69,6 +69,16 @@ func reading(name string, r thermometer.Result) screen.Reading {
 	return screen.Reading{Temp: r.Temp, Valid: true}
 }
 
+// Sake 最後に測った酒温を返す（読めなかったら Valid が false）
+func (p *probes) Sake() screen.Reading {
+	return p.sake
+}
+
+// Water 最後に測った水温を返す（読めなかったら Valid が false）
+func (p *probes) Water() screen.Reading {
+	return p.water
+}
+
 // parseROM 16 進数の ROM コード s を検証して返す（定数の書き間違いは CRC で気づく）
 func parseROM(s string) romcode.Code {
 	b, err := hex.DecodeString(s)

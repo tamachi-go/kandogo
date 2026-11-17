@@ -33,6 +33,11 @@ const (
 
 	// textLeft などの座標はピクセル単位で、y は文字のベースライン
 	textLeft = 0
+	// charAdvance 1 文字ごとに x を進める幅
+	//
+	// フォントの XAdvance（6）のままだと字間が 1 ピクセルしかなく詰まって見えるので、1 ピクセル広げる
+	// screen.Columns はこの幅で 128 ピクセルに収まる文字数にしている
+	charAdvance = 7
 	// firstBaseline 1 行目のベースライン（フォントのベースラインより上の高さ）
 	firstBaseline = 7
 	// lineHeight 行の間隔（フォントの YAdvance）
@@ -101,6 +106,12 @@ func (d *display) draw(lines screen.Lines) {
 	white := color.RGBA{R: math.MaxUint8, G: math.MaxUint8, B: math.MaxUint8, A: math.MaxUint8}
 	d.device.ClearBuffer()
 	for row, line := range lines {
-		tinyfont.WriteLine(d.device, font, textLeft, int16(firstBaseline+row*lineHeight), line, white)
+		y := int16(firstBaseline + row*lineHeight)
+		x := int16(textLeft)
+		// WriteLine はフォントの XAdvance で進めるので、1 文字ずつ charAdvance で描く
+		for _, c := range line {
+			tinyfont.DrawChar(d.device, font, x, y, c, white)
+			x += charAdvance
+		}
 	}
 }

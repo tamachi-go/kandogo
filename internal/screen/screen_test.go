@@ -9,11 +9,6 @@ import (
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
-// presetAt i 番目のプリセットを返す
-func presetAt(i int) preset.Preset {
-	return preset.All()[i]
-}
-
 func TestRender(t *testing.T) {
 	t.Parallel()
 
@@ -27,7 +22,7 @@ func TestRender(t *testing.T) {
 	}{
 		{
 			name: "selecting first",
-			view: View{State: ui.Selecting, Presets: preset.All(), Selected: presetAt(0), Sake: sake, Water: water},
+			view: View{State: ui.Selecting, Presets: preset.All(), Selected: 0, Sake: sake, Water: water},
 			want: Lines{
 				"> HINATAKAN 30C",
 				"  HITOHADA  35C",
@@ -39,7 +34,7 @@ func TestRender(t *testing.T) {
 		},
 		{
 			name: "selecting keeps one above cursor",
-			view: View{State: ui.Selecting, Presets: preset.All(), Selected: presetAt(2), Sake: sake, Water: water},
+			view: View{State: ui.Selecting, Presets: preset.All(), Selected: 2, Sake: sake, Water: water},
 			want: Lines{
 				"  HITOHADA  35C",
 				"> NURUKAN   40C",
@@ -51,7 +46,7 @@ func TestRender(t *testing.T) {
 		},
 		{
 			name: "selecting last stops scrolling at end",
-			view: View{State: ui.Selecting, Presets: preset.All(), Selected: presetAt(5), Sake: sake, Water: water},
+			view: View{State: ui.Selecting, Presets: preset.All(), Selected: 5, Sake: sake, Water: water},
 			want: Lines{
 				"  NURUKAN   40C",
 				"  JOKAN     45C",
@@ -63,7 +58,7 @@ func TestRender(t *testing.T) {
 		},
 		{
 			name: "selecting fewer presets than rows",
-			view: View{State: ui.Selecting, Presets: preset.All()[:2], Selected: presetAt(1), Sake: sake, Water: water},
+			view: View{State: ui.Selecting, Presets: preset.All()[:2], Selected: 1, Sake: sake, Water: water},
 			want: Lines{
 				"  HINATAKAN 30C",
 				"> HITOHADA  35C",
@@ -75,7 +70,7 @@ func TestRender(t *testing.T) {
 		},
 		{
 			name: "selecting without readings",
-			view: View{State: ui.Selecting, Presets: preset.All(), Selected: presetAt(0)},
+			view: View{State: ui.Selecting, Presets: preset.All(), Selected: 0},
 			want: Lines{
 				"> HINATAKAN 30C",
 				"  HITOHADA  35C",
@@ -87,26 +82,26 @@ func TestRender(t *testing.T) {
 		},
 		{
 			name: "heating",
-			view: View{State: ui.Heating, Presets: preset.All(), Selected: presetAt(2), Sake: sake, Water: water},
+			view: View{State: ui.Heating, Presets: preset.All(), Selected: 2, Sake: sake, Water: water},
 			want: Lines{
 				"HEATING",
 				"NURUKAN   40C",
 				"SAKE  32.5C",
 				"WATER 45.1C",
 				"",
-				"HOLD BUTTON TO STOP",
+				"HOLD BTN TO STOP",
 			},
 		},
 		{
 			name: "heating with unreadable sake",
-			view: View{State: ui.Heating, Presets: preset.All(), Selected: presetAt(2), Water: water},
+			view: View{State: ui.Heating, Presets: preset.All(), Selected: 2, Water: water},
 			want: Lines{
 				"HEATING",
 				"NURUKAN   40C",
 				"SAKE  --.-C",
 				"WATER 45.1C",
 				"",
-				"HOLD BUTTON TO STOP",
+				"HOLD BTN TO STOP",
 			},
 		},
 		{
@@ -114,7 +109,7 @@ func TestRender(t *testing.T) {
 			view: View{
 				State:    ui.Holding,
 				Presets:  preset.All(),
-				Selected: presetAt(4),
+				Selected: 4,
 				Sake:     Reading{Temp: 50 * temperature.Degree, Valid: true},
 				Water:    Reading{Temp: -1250, Valid: true},
 				Elapsed:  5*time.Minute + 7*time.Second + 900*time.Millisecond,
@@ -125,7 +120,7 @@ func TestRender(t *testing.T) {
 				"SAKE  50.0C",
 				"WATER -1.3C",
 				"",
-				"HOLD BUTTON TO STOP",
+				"HOLD BTN TO STOP",
 			},
 		},
 	}
@@ -167,12 +162,12 @@ func TestRenderFitsColumns(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			for _, p := range preset.All() {
+			for i, p := range preset.All() {
 				for _, r := range readings {
 					v := View{
 						State:    tt.state,
 						Presets:  preset.All(),
-						Selected: p,
+						Selected: i,
 						Sake:     r,
 						Water:    r,
 						Elapsed:  999 * time.Minute,

@@ -12,16 +12,24 @@ import (
 )
 
 // fakeBus Select と Write を記録し、Read では reads を順に返す
+//
+// Select は selectErrs が残っていれば先頭から順に、尽きたら selectErr を返す
 type fakeBus struct {
-	selectErr error
-	bit       byte
-	reads     []byte
-	selected  [][]byte
-	written   []byte
+	selectErr  error
+	selectErrs []error
+	bit        byte
+	reads      []byte
+	selected   [][]byte
+	written    []byte
 }
 
 func (b *fakeBus) Select(rom []byte) error {
 	b.selected = append(b.selected, slices.Clone(rom))
+	if len(b.selectErrs) > 0 {
+		err := b.selectErrs[0]
+		b.selectErrs = b.selectErrs[1:]
+		return err
+	}
 	return b.selectErr
 }
 

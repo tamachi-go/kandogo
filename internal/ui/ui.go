@@ -101,6 +101,11 @@ func (m *Machine) Selected() preset.Preset {
 	return m.presets[m.selected]
 }
 
+// SelectedIndex 選んでいるプリセットが preset.All() の何番目かを返す
+func (m *Machine) SelectedIndex() int {
+	return m.selected
+}
+
 // ReachedAt 目標に到達した時刻を返す（保温中のときだけ意味がある）
 func (m *Machine) ReachedAt() time.Time {
 	return m.reachedAt

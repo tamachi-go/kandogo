@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/debounce"
+	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/quadrature"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
@@ -280,6 +281,39 @@ func TestMachine(t *testing.T) {
 
 			if got, _ := run(tt.buttonHeld, tt.events); !equal(got, tt.want) {
 				t.Errorf("result = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMachineSelectedIndex(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		events []event
+		want   int
+	}{
+		{name: "initial", want: 0},
+		{name: "forward", events: rotateTimes(quadrature.Forward, 2), want: 2},
+		{name: "stops at the last", events: rotateTimes(quadrature.Forward, 10), want: 5},
+		{name: "stops at the first", events: rotateTimes(quadrature.Backward, 1), want: 0},
+		{
+			name:   "kept while heating",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 3), []event{press(0)}, rotateTimes(quadrature.Forward, 1)),
+			want:   3,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, m := run(false, tt.events)
+			if got := m.SelectedIndex(); got != tt.want {
+				t.Errorf("SelectedIndex() = %d, want %d", got, tt.want)
+			}
+			if got, want := m.Selected(), preset.All()[tt.want]; got != want {
+				t.Errorf("Selected() = %+v, want preset.All()[%d] = %+v", got, tt.want, want)
 			}
 		})
 	}

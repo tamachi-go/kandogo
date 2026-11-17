@@ -56,7 +56,7 @@ func main() {
 	button := newButton(buttonPin, time.Now())
 	display := newDisplay(machine.I2C1, sdaPin, sclPin)
 	probes := newProbes(oneWirePin)
-	// 毎ループ作り直さないよう一度だけ作る（ui.Machine の中のものと同じ並び）
+	// 毎ループ作り直さないよう一度だけ作る（ui.Machine の中と同じ並びなので SelectedIndex がそのまま使える）
 	presets := preset.All()
 
 	panel := ui.New(button.Active())
@@ -65,14 +65,14 @@ func main() {
 		now := time.Now()
 		rotate(panel, encoder.Take())
 
-		// Button → Tick → UpdateSake の順は ui.Machine の前提に合わせる
+		// ui の前提（Update → Button → Tick）に従い、そのあとに酒温を渡す
 		var action ui.Action
 		if change, ok := button.Update(now); ok {
 			action |= panel.Button(change)
 		}
 		action |= panel.Tick(now)
-		if probes.Poll(now) && probes.sake.Valid {
-			action |= panel.UpdateSake(now, probes.sake.Temp)
+		if probes.Poll(now) && probes.Sake().Valid {
+			action |= panel.UpdateSake(now, probes.Sake().Temp)
 		}
 		perform(action, sounds, led)
 
@@ -102,11 +102,13 @@ func rotate(m *ui.Machine, steps int) {
 //
 // ヒーターはここでは触らない（State() から毎ループ決める）
 func perform(action ui.Action, sounds soundPlayer, led light) {
-	if action.Has(ui.StartHeating) || action.Has(ui.StopHeating) {
-		sounds.Click()
-	}
-	if action.Has(ui.PlayReached) {
+	// 決定と到達が同じループで来る（決定した時点で酒温が目標以上）と、待ちに入れられるのは 1 つだけなので到達音が捨てられる
+	// 到達のほうが知らせる意味が大きいので、そのときは到達音だけ鳴らす
+	switch {
+	case action.Has(ui.PlayReached):
 		sounds.Reached()
+	case action.Has(ui.StartHeating), action.Has(ui.StopHeating):
+		sounds.Click()
 	}
 	// 点灯と消灯が同時に来ることはないが、来たら消灯を優先する
 	switch {
@@ -122,9 +124,9 @@ func view(m *ui.Machine, presets []preset.Preset, p *probes, now time.Time) scre
 	return screen.View{
 		State:    m.State(),
 		Presets:  presets,
-		Selected: m.Selected(),
-		Sake:     p.sake,
-		Water:    p.water,
+		Selected: m.SelectedIndex(),
+		Sake:     p.Sake(),
+		Water:    p.Water(),
 		Elapsed:  now.Sub(m.ReachedAt()),
 	}
 }
