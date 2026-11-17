@@ -27,6 +27,7 @@ make monitor           # シリアルモニタ
 | `display`    | D4（SDA）/ D5（SCL）の I2C1 につないだ SSD1306 OLED に、約1秒ごとに変わるダミーの温度を出す |
 | `encoder`    | D8/D9 のロータリーエンコーダーを回すたびに、積算した位置と向きを出す                        |
 | `encoderled` | D6 のエンコーダー内蔵の赤 LED を数回点滅させたあと、PWM で明るさをゆっくり上げ下げする      |
+| `button`     | D10 の決定ボタンを押すと pressed、離すと押していた時間（ms）と押した回数を出す              |
 
 - `encoder` で時計回りに回して位置が減るときは、`cmd/encoder` の A 相と B 相のピンを入れ替える
 - `encoder` のクリック位置の A/B の状態（`cmd/encoder` の `detentPhase`）は実機で hh と確認済み。違うと向きを変えた直後の 1 クリックがずれる
