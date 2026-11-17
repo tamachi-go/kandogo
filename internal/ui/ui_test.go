@@ -1,0 +1,379 @@
+package ui
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/tamachi-go/kandogo/internal/debounce"
+	"github.com/tamachi-go/kandogo/internal/quadrature"
+	"github.com/tamachi-go/kandogo/internal/temperature"
+)
+
+// startTime テストで使う起動時刻を返す（グローバル変数を避けるため関数にしている）
+func startTime() time.Time {
+	return time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
+}
+
+// event 起動からの経過時間 after に Machine へ渡す入力 1 つ
+type event struct {
+	after time.Duration
+	apply func(m *Machine, now time.Time) Action
+}
+
+func rotate(step quadrature.Step) event {
+	return event{apply: func(m *Machine, _ time.Time) Action {
+		m.Rotate(step)
+		return NoAction
+	}}
+}
+
+func rotateTimes(step quadrature.Step, count int) []event {
+	return slices.Repeat([]event{rotate(step)}, count)
+}
+
+func press(after time.Duration) event {
+	return event{after: after, apply: func(m *Machine, now time.Time) Action {
+		return m.Button(debounce.Change{Active: true, Since: now})
+	}}
+}
+
+func release(after time.Duration) event {
+	return event{after: after, apply: func(m *Machine, now time.Time) Action {
+		return m.Button(debounce.Change{Active: false, Since: now})
+	}}
+}
+
+func tick(after time.Duration) event {
+	return event{after: after, apply: func(m *Machine, now time.Time) Action {
+		return m.Tick(now)
+	}}
+}
+
+func sake(after time.Duration, t temperature.MilliCelsius) event {
+	return event{after: after, apply: func(m *Machine, now time.Time) Action {
+		return m.UpdateSake(now, t)
+	}}
+}
+
+// result events を順に渡したあとの Machine の様子
+type result struct {
+	state State
+	name  string
+	// actions NoAction 以外の戻り値を順に並べたもの
+	actions []Action
+}
+
+func run(buttonHeld bool, events []event) (result, *Machine) {
+	start := startTime()
+	m := New(buttonHeld)
+	var actions []Action
+	for _, e := range events {
+		if a := e.apply(m, start.Add(e.after)); a != NoAction {
+			actions = append(actions, a)
+		}
+	}
+	return result{state: m.State(), name: m.Selected().Name, actions: actions}, m
+}
+
+func equal(a, b result) bool {
+	return a.state == b.state && a.name == b.name && slices.Equal(a.actions, b.actions)
+}
+
+func TestMachine(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	reached := PlayReached | LightOn
+	stopped := StopHeating | LightOff
+	nurukan := 40 * temperature.Degree
+	tests := []struct {
+		name       string
+		buttonHeld bool
+		events     []event
+		want       result
+	}{
+		{name: "initial", events: nil, want: result{state: Selecting, name: "HINATAKAN"}},
+		// 選択
+		{
+			name:   "forward selects hotter",
+			events: rotateTimes(quadrature.Forward, 2),
+			want:   result{state: Selecting, name: "NURUKAN"},
+		},
+		{
+			name:   "forward then backward",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 3), rotateTimes(quadrature.Backward, 1)),
+			want:   result{state: Selecting, name: "NURUKAN"},
+		},
+		{
+			name:   "stops at the first",
+			events: rotateTimes(quadrature.Backward, 2),
+			want:   result{state: Selecting, name: "HINATAKAN"},
+		},
+		{
+			name:   "stops at the last",
+			events: rotateTimes(quadrature.Forward, 10),
+			want:   result{state: Selecting, name: "TOBIKIRI"},
+		},
+		{
+			name:   "backward from the last",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 10), rotateTimes(quadrature.Backward, 1)),
+			want:   result{state: Selecting, name: "ATSUKAN"},
+		},
+		{name: "none step does not move", events: []event{rotate(quadrature.None)}, want: result{name: "HINATAKAN"}},
+		// 決定
+		{
+			name:   "press starts heating",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0)}),
+			want:   result{state: Heating, name: "NURUKAN", actions: []Action{StartHeating}},
+		},
+		{
+			name:   "rotation while heating is ignored",
+			events: slices.Concat([]event{press(0)}, rotateTimes(quadrature.Forward, 2)),
+			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
+		},
+		// 起動時の押しっぱなし
+		{
+			name:       "held at startup does not decide",
+			buttonHeld: true,
+			events:     []event{press(20 * ms), tick(2000 * ms)},
+			want:       result{state: Selecting, name: "HINATAKAN"},
+		},
+		{
+			name:       "held at startup then released and pressed",
+			buttonHeld: true,
+			events:     []event{release(500 * ms), press(800 * ms)},
+			want:       result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
+		},
+		// 決定に使った押下を押し続けても中止しない
+		{
+			name:   "holding the deciding press does not abort",
+			events: []event{press(0), tick(1500 * ms), release(3000 * ms)},
+			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
+		},
+		// 長押しで中止
+		{
+			name:   "long press aborts heating",
+			events: []event{press(0), release(100 * ms), press(200 * ms), tick(1199 * ms), tick(1200 * ms)},
+			want:   result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, stopped}},
+		},
+		{
+			name:   "just under the long press",
+			events: []event{press(0), release(100 * ms), press(200 * ms), tick(1199 * ms), release(1199 * ms)},
+			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
+		},
+		// Tick が来なくても、離したときに押していた時間で中止する
+		{
+			name:   "long press detected on release",
+			events: []event{press(0), release(100 * ms), press(200 * ms), release(1500 * ms)},
+			want:   result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, stopped}},
+		},
+		{
+			name:   "short press while heating is ignored",
+			events: []event{press(0), release(100 * ms), press(200 * ms), release(300 * ms), tick(2000 * ms)},
+			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
+		},
+		{
+			name: "long press aborts holding",
+			events: []event{
+				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
+				press(6000 * ms), tick(7000 * ms),
+			},
+			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, reached, stopped}},
+		},
+		{
+			name: "short press while holding is ignored",
+			events: []event{
+				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
+				press(6000 * ms), release(6100 * ms), tick(8000 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached}},
+		},
+		// 中止に使った押下を離して押し直すまで決定しない
+		{
+			name: "abort press is not reused to decide",
+			events: []event{
+				press(0), release(100 * ms), press(200 * ms), tick(1200 * ms), tick(3000 * ms), release(3000 * ms),
+			},
+			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, stopped}},
+		},
+		{
+			name: "abort keeps the selection and allows deciding again",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{
+				press(0), release(100 * ms), press(200 * ms), tick(1200 * ms), release(1300 * ms),
+				rotate(quadrature.Forward), press(2000 * ms),
+			}),
+			want: result{
+				state: Heating, name: "JOKAN", actions: []Action{StartHeating, stopped, StartHeating},
+			},
+		},
+		{
+			name:   "release exactly at the long press aborts",
+			events: []event{press(0), release(100 * ms), press(200 * ms), release(1200 * ms)},
+			want:   result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, stopped}},
+		},
+		// 時刻が押し始めより前に戻っても中止しない
+		{
+			name:   "tick before the press started does not abort",
+			events: []event{press(0), release(100 * ms), press(2000 * ms), tick(500 * ms)},
+			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
+		},
+		// 加熱中に押し始め、押したまま到達しても長押しは数え続ける
+		{
+			name: "long press started while heating aborts after reaching",
+			events: []event{
+				press(0), release(100 * ms), press(200 * ms), tick(500 * ms),
+				sake(700*ms, 30*temperature.Degree), tick(1000 * ms), tick(1200 * ms),
+			},
+			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, reached, stopped}},
+		},
+		{
+			name: "rotation while holding is ignored",
+			events: slices.Concat([]event{press(0), sake(1000*ms, 30*temperature.Degree)},
+				rotateTimes(quadrature.Forward, 2)),
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached}},
+		},
+		// 到達
+		{
+			name:   "below the target keeps heating",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0), sake(1000*ms, nurukan-1)}),
+			want:   result{state: Heating, name: "NURUKAN", actions: []Action{StartHeating}},
+		},
+		{
+			name:   "reaching exactly the target",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0), sake(1000*ms, nurukan)}),
+			want:   result{state: Holding, name: "NURUKAN", actions: []Action{StartHeating, reached}},
+		},
+		{
+			name: "reached action only once",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{
+				press(0), sake(1000*ms, nurukan), sake(2000*ms, nurukan+temperature.Degree),
+				sake(3000*ms, nurukan-temperature.Degree), sake(4000*ms, nurukan),
+			}),
+			want: result{state: Holding, name: "NURUKAN", actions: []Action{StartHeating, reached}},
+		},
+		{
+			name:   "no reading never reaches",
+			events: []event{press(0), tick(10 * time.Minute)},
+			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
+		},
+		{
+			name:   "reading while selecting is ignored",
+			events: []event{sake(0, 60*temperature.Degree)},
+			want:   result{state: Selecting, name: "HINATAKAN"},
+		},
+		{
+			name: "reaches again after abort and restart",
+			events: []event{
+				press(0), release(100 * ms), sake(1000*ms, 30*temperature.Degree),
+				press(2000 * ms), tick(3000 * ms), release(3100 * ms),
+				press(4000 * ms), sake(5000*ms, 30*temperature.Degree),
+			},
+			want: result{
+				state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, stopped, StartHeating, reached},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got, _ := run(tt.buttonHeld, tt.events); !equal(got, tt.want) {
+				t.Errorf("result = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMachineReachedAt(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	target := 30 * temperature.Degree
+	tests := []struct {
+		name   string
+		events []event
+		want   time.Duration
+		zero   bool
+	}{
+		{
+			name:   "time of the first reading at the target",
+			events: []event{press(0), sake(1000*ms, target-1), sake(2000*ms, target), sake(3000*ms, target)},
+			want:   2000 * ms,
+		},
+		{name: "not reached", events: []event{press(0), sake(1000*ms, target-1)}, zero: true},
+		{
+			name: "cleared by abort",
+			events: []event{
+				press(0), release(100 * ms), sake(1000*ms, target), press(2000 * ms), tick(3000 * ms),
+			},
+			zero: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, m := run(false, tt.events)
+			got := m.ReachedAt()
+			if tt.zero {
+				if !got.IsZero() {
+					t.Errorf("ReachedAt() = %v, want zero", got)
+				}
+				return
+			}
+			if want := startTime().Add(tt.want); !got.Equal(want) {
+				t.Errorf("ReachedAt() = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestActionHas(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		action Action
+		want   Action
+		has    bool
+	}{
+		{name: "single", action: StartHeating, want: StartHeating, has: true},
+		{name: "one of combined", action: PlayReached | LightOn, want: LightOn, has: true},
+		{name: "all of combined", action: PlayReached | LightOn, want: PlayReached | LightOn, has: true},
+		{name: "missing", action: PlayReached | LightOn, want: StopHeating, has: false},
+		{name: "partly missing", action: LightOn, want: PlayReached | LightOn, has: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.action.Has(tt.want); got != tt.has {
+				t.Errorf("Action(%d).Has(%d) = %t, want %t", tt.action, tt.want, got, tt.has)
+			}
+		})
+	}
+}
+
+func TestStateString(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		state State
+		want  string
+	}{
+		{state: Selecting, want: "selecting"},
+		{state: Heating, want: "heating"},
+		{state: Holding, want: "holding"},
+		{state: State(-1), want: "unknown"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.state.String(); got != tt.want {
+				t.Errorf("State(%d).String() = %q, want %q", int(tt.state), got, tt.want)
+			}
+		})
+	}
+}
