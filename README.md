@@ -37,3 +37,7 @@ make monitor           # シリアルモニタ
 - `cmd/<name>`: 動作確認用プログラムとファームウェア（TinyGo でビルド）
 - `internal/...`: 用途ごとのパッケージ。`machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
+
+## 使用しているフォント
+
+- `cmd/display` の OLED 表示には [tinyfont](https://github.com/tinygo-org/tinyfont) の `proggy` フォント（ProggyTinySZ, Tristan Grimmer, MIT License）を使っている

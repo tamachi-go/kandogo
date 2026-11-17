@@ -30,6 +30,8 @@ const (
 
 	updateInterval = time.Second
 	retryInterval  = 2 * time.Second
+	// haltReportInterval 止まったあとに設定の誤りを出し直す間隔
+	haltReportInterval = 2 * time.Second
 
 	// textLeft などの座標はピクセル単位で、y は文字のベースライン
 	textLeft      = 0
@@ -37,7 +39,7 @@ const (
 	sakeBaseline  = 30
 	waterBaseline = 42
 
-	// sakeLow から sakeHigh まで sakeStep ずつ上げて戻す（日向燗〜飛びきり燗）
+	// sakeLow から sakeHigh まで sakeStep ずつ上げて戻す
 	sakeLow  = 30 * temperature.Degree
 	sakeHigh = 55 * temperature.Degree
 	sakeStep = temperature.Degree / 2
@@ -47,16 +49,13 @@ const (
 
 func main() {
 	bus := machine.I2C1
-	display := ssd1306.NewI2C(bus)
-	font := &proggy.TinySZ8pt7b
-	// SSD1306 は単色なので、透明扱いの黒以外なら点灯する
-	white := color.RGBA{R: math.MaxUint8, G: math.MaxUint8, B: math.MaxUint8, A: math.MaxUint8}
-	sake := sweep.Range{Low: sakeLow, High: sakeHigh, Step: sakeStep}
-
-	for !configureBus(bus) {
-		time.Sleep(retryInterval)
+	// 失敗するのはピンや周波数の指定が不正なときだけで、再試行しても直らない
+	if err := bus.Configure(machine.I2CConfig{Frequency: i2cFrequency, SDA: sdaPin, SCL: sclPin}); err != nil {
+		halt(err)
 	}
 
+	display := ssd1306.NewI2C(bus)
+	sake := sweep.Range{Low: sakeLow, High: sakeHigh, Step: sakeStep}
 	ready := false
 	for tick := int32(0); ; tick++ {
 		start := time.Now()
@@ -64,11 +63,7 @@ func main() {
 		if !ready {
 			display.Configure(ssd1306.Config{Width: displayWidth, Height: displayHeight, Address: displayAddress})
 		}
-		sakeTemp := sake.At(tick)
-		display.ClearBuffer()
-		tinyfont.WriteLine(display, font, textLeft, titleBaseline, "kandogo", white)
-		tinyfont.WriteLine(display, font, textLeft, sakeBaseline, "sake  "+sakeTemp.String()+"C", white)
-		tinyfont.WriteLine(display, font, textLeft, waterBaseline, "water "+(sakeTemp+waterOffset).String()+"C", white)
+		draw(display, sake.At(tick))
 		if err := display.Display(); err != nil {
 			println("display:", err.Error())
 			ready = false
@@ -80,11 +75,20 @@ func main() {
 	}
 }
 
-func configureBus(bus *machine.I2C) bool {
-	err := bus.Configure(machine.I2CConfig{Frequency: i2cFrequency, SDA: sdaPin, SCL: sclPin})
-	if err != nil {
-		println("i2c:", err.Error())
-		return false
+func draw(display *ssd1306.Device, sakeTemp temperature.MilliCelsius) {
+	font := &proggy.TinySZ8pt7b
+	// SSD1306 は単色なので、透明扱いの黒以外なら点灯する
+	white := color.RGBA{R: math.MaxUint8, G: math.MaxUint8, B: math.MaxUint8, A: math.MaxUint8}
+	display.ClearBuffer()
+	tinyfont.WriteLine(display, font, textLeft, titleBaseline, "kandogo", white)
+	tinyfont.WriteLine(display, font, textLeft, sakeBaseline, "sake  "+sakeTemp.String()+"C", white)
+	tinyfont.WriteLine(display, font, textLeft, waterBaseline, "water "+(sakeTemp+waterOffset).String()+"C", white)
+}
+
+// halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
+func halt(err error) {
+	for {
+		println("i2c config error (fix sdaPin / sclPin / i2cFrequency in the code, not the wiring):", err.Error())
+		time.Sleep(haltReportInterval)
 	}
-	return true
 }

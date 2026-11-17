@@ -1,4 +1,4 @@
-// Package sweep 下限と上限の間を一定の刻みで往復するダミーの温度
+// Package sweep 表示や制御の確認用のダミー値として、下限と上限の間を一定の刻みで往復する温度を作る
 package sweep
 
 import "github.com/tamachi-go/kandogo/internal/temperature"
