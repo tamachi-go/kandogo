@@ -68,9 +68,11 @@ func (b buzzer) Stop() {
 
 // tune 鳴らす周波数を Hz で変える
 //
-// 失敗するのは周期が PWM で出せないときだけなので、誤りを出して止まる
+// 鳴らしていないときに呼ぶ（鳴らしながら周期を変えると 1 周期ぶん波形が乱れるため）
+// 失敗するのは周期が PWM で出せないときだけなので、ブザーを止めて誤りを出して止まる
 func (b buzzer) tune(hz uint64) {
 	if err := b.pwm.SetPeriod(periodOf(hz)); err != nil {
+		b.Stop()
 		halt(err)
 	}
 }
@@ -102,7 +104,7 @@ func main() {
 		beep.Play(click, b, time.Sleep)
 		time.Sleep(patternInterval)
 
-		println("pattern: reached (short x", reachedCount, ")")
+		println("pattern: reached, short beeps:", reachedCount)
 		beep.Play(reached, b, time.Sleep)
 		time.Sleep(patternInterval)
 
@@ -111,13 +113,13 @@ func main() {
 		time.Sleep(patternInterval)
 
 		println("pattern: sweep", sweepLow, "-", sweepHigh, "Hz")
-		sweep(b)
+		playSweep(b)
 		time.Sleep(patternInterval)
 	}
 }
 
-// sweep sweepLow から sweepHigh まで sweepStep ずつ周波数を変えて鳴らし、最後に共振周波数へ戻す
-func sweep(b buzzer) {
+// playSweep sweepLow から sweepHigh まで sweepStep ずつ周波数を変えて鳴らし、最後に共振周波数へ戻す
+func playSweep(b buzzer) {
 	tone := beep.Pattern{{On: sweepBeep, Off: sweepGap}}
 	for hz := uint64(sweepLow); hz <= sweepHigh; hz += sweepStep {
 		b.tune(hz)
