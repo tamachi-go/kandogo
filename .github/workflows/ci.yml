@@ -1,10 +1,25 @@
 name: CI
 
+# ドキュメントや Go のビルドに関係しない設定だけの変更では走らせない
 on:
   push:
     branches:
       - main
+    paths-ignore: &ignore
+      - '**/*.md'
+      - 'LICENSE'
+      - '.github/workflows/cspell.yml'
+      - '.github/dependabot.yml'
+      - 'cspell.config.yaml'
+      - 'project-words.txt'
+      - 'renovate.json'
   pull_request:
+    paths-ignore: *ignore
+
+# PR では新しい push で古い実行を止める
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
