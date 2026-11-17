@@ -31,3 +31,36 @@ func TestMilliCelsiusString(t *testing.T) {
 		})
 	}
 }
+
+func TestMilliCelsiusFormatTenths(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		in   MilliCelsius
+		want string
+	}{
+		{name: "zero", in: 0, want: "0.0"},
+		{name: "exact tenth", in: 32500, want: "32.5"},
+		{name: "rounds down", in: 32540, want: "32.5"},
+		{name: "rounds half up", in: 32550, want: "32.6"},
+		{name: "ds18b20 step", in: 32562, want: "32.6"},
+		{name: "carries into whole", in: 39960, want: "40.0"},
+		{name: "whole degree", in: 125 * Degree, want: "125.0"},
+		{name: "negative", in: -10125, want: "-10.1"},
+		{name: "negative rounds half away from zero", in: -10150, want: "-10.2"},
+		{name: "negative rounding to zero", in: -40, want: "0.0"},
+		{name: "negative below one degree", in: -62, want: "-0.1"},
+		{name: "min int32", in: math.MinInt32, want: "-2147483.6"},
+		{name: "max int32", in: math.MaxInt32, want: "2147483.6"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.in.FormatTenths(); got != tt.want {
+				t.Errorf("MilliCelsius(%d).FormatTenths() = %q, want %q", int32(tt.in), got, tt.want)
+			}
+		})
+	}
+}
