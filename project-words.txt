@@ -54,3 +54,9 @@ proggy
 shlex
 Pullup
 encoderled
+hinatakan
+hitohada
+nurukan
+jokan
+atsukan
+tobikiri
