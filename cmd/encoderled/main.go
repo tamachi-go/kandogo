@@ -1,7 +1,7 @@
 // Encoderled ロータリーエンコーダー内蔵の赤 LED を点滅させたあと、PWM で明るさをゆっくり上げ下げする
 //
 // どの段階かをシリアルに出す
-// 配線は D6 → 1kΩ → LED ⊕、LED ⊖ → GND のアクティブハイ
+// 配線は D6 → 330Ω → LED ⊕、LED ⊖ → GND のアクティブハイ
 package main
 
 import (
@@ -14,7 +14,8 @@ const (
 	ledPin = machine.D6
 	// pwmFrequency 点滅して見えない程度に高くする（Hz）
 	pwmFrequency = 1000
-	pwmPeriod    = uint64(time.Second / pwmFrequency)
+	// pwmPeriod PWM の周期（ns）
+	pwmPeriod = uint64(time.Second / pwmFrequency)
 
 	blinkCount    = 5
 	blinkInterval = 500 * time.Millisecond
@@ -29,7 +30,6 @@ const (
 )
 
 func main() {
-	// D6（GPIO0）は PWM0 のチャンネル A につながっている
 	pwm := machine.PWM0
 	// 失敗するのはピンや周期の指定が不正なときだけで、再試行しても直らない
 	if err := pwm.Configure(machine.PWMConfig{Period: pwmPeriod}); err != nil {
@@ -39,14 +39,17 @@ func main() {
 	if err != nil {
 		halt(err)
 	}
-	led := dimmer{pwm: pwm, channel: channel}
+	// setLevel 明るさを 0（消灯）から fadeSteps（全灯）の段階で設定する
+	setLevel := func(level uint32) {
+		pwm.Set(channel, pwm.Top()*level/fadeSteps)
+	}
 
 	println("phase: blink")
 	for i := range blinkCount {
 		println("blink", i+1, "/", blinkCount)
-		led.set(fadeSteps)
+		setLevel(fadeSteps)
 		time.Sleep(blinkInterval)
-		led.set(0)
+		setLevel(0)
 		time.Sleep(blinkInterval)
 	}
 
@@ -54,32 +57,16 @@ func main() {
 	for {
 		println("fade: up")
 		for level := range fadeSteps + 1 {
-			led.set(level)
+			setLevel(level)
 			time.Sleep(fadeStepInterval)
 		}
 		println("fade: down")
-		for dimmed := range fadeSteps + 1 {
-			led.set(fadeSteps - dimmed)
+		// 端の値は上りで出しているので、下りは fadeSteps-1 から 1 までにして端で止まらないようにする
+		for level := fadeSteps - 1; level > 0; level-- {
+			setLevel(level)
 			time.Sleep(fadeStepInterval)
 		}
 	}
-}
-
-// pwmSlice machine の PWM ペリフェラル（型が非公開なので必要なメソッドだけで受ける）
-type pwmSlice interface {
-	Set(channel uint8, value uint32)
-	Top() uint32
-}
-
-// dimmer PWM のチャンネル1つで LED の明るさを変える
-type dimmer struct {
-	pwm     pwmSlice
-	channel uint8
-}
-
-// set 明るさを 0（消灯）から fadeSteps（全灯）の段階で設定する
-func (d dimmer) set(level uint32) {
-	d.pwm.Set(d.channel, d.pwm.Top()*level/fadeSteps)
 }
 
 // halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
