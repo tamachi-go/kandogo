@@ -47,3 +47,5 @@ stty
 usbmodem
 libusb
 gomod
+romcode
+Milli
