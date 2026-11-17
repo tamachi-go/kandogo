@@ -20,10 +20,11 @@ make flash APP=blink   # ビルドして picotool で XIAO RP2040 に書き込�
 make monitor           # シリアルモニタ
 ```
 
-| APP      | 内容                                                                    |
-| -------- | ----------------------------------------------------------------------- |
-| `blink`  | 基板上の LED を点滅させる                                               |
-| `thermo` | D1 の 1-Wire バス上の DS18B20 を探し、ROM コードと温度を約1秒ごとに出す |
+| APP       | 内容                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `blink`   | 基板上の LED を点滅させる                                                                   |
+| `thermo`  | D1 の 1-Wire バス上の DS18B20 を探し、ROM コードと温度を約1秒ごとに出す                     |
+| `display` | D4（SDA）/ D5（SCL）の I2C1 につないだ SSD1306 OLED に、約1秒ごとに変わるダミーの温度を出す |
 
 - 初回（工場出荷時のファームウェア）は BOOTSEL モードにしてから `make flash` する。B ボタンを押したまま R ボタンを押して離し、B を離す
 - 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）。失敗したら上の B+R をしてから再実行する
@@ -36,3 +37,7 @@ make monitor           # シリアルモニタ
 - `cmd/<name>`: 動作確認用プログラムとファームウェア（TinyGo でビルド）
 - `internal/...`: 用途ごとのパッケージ。`machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
+
+## 使用しているフォント
+
+- `cmd/display` の OLED 表示には [tinyfont](https://github.com/tinygo-org/tinyfont) の `proggy` フォント（ProggyTinySZ, Tristan Grimmer, MIT License）を使っている

@@ -49,3 +49,6 @@ libusb
 gomod
 romcode
 Milli
+tinyfont
+proggy
+shlex
