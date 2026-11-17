@@ -14,20 +14,25 @@ type sample struct {
 	raw   bool
 }
 
-// change 起動からの経過時間で表した Change
-type change struct {
+// startTime テストで使う起動時刻を返す（グローバル変数を避けるため関数にしている）
+func startTime() time.Time {
+	return time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
+}
+
+// observed 起動からの経過時間で表した Change
+type observed struct {
 	active bool
 	after  time.Duration
 }
 
 // run initial から始めて samples を順に Update に渡し、確定した変化を集める
-func run(initial bool, samples []sample) []change {
-	start := time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
+func run(initial bool, samples []sample) []observed {
+	start := startTime()
 	f := New(settle, initial, start)
-	var changes []change
+	var changes []observed
 	for _, s := range samples {
 		if c, ok := f.Update(start.Add(s.after), s.raw); ok {
-			changes = append(changes, change{active: c.Active, after: c.At.Sub(start)})
+			changes = append(changes, observed{active: c.Active, after: c.Since.Sub(start)})
 		}
 	}
 	return changes
@@ -50,14 +55,14 @@ func TestFilterUpdate(t *testing.T) {
 		name    string
 		initial bool
 		samples []sample
-		want    []change
+		want    []observed
 	}{
 		{name: "no input", initial: false, samples: hold(0, 100*ms, false), want: nil},
 		{
 			name:    "settled exactly at the settle time",
 			initial: false,
 			samples: []sample{{after: 10 * ms, raw: true}, {after: 30 * ms, raw: true}},
-			want:    []change{{active: true, after: 10 * ms}},
+			want:    []observed{{active: true, after: 10 * ms}},
 		},
 		{
 			name:    "just before the settle time",
@@ -78,19 +83,19 @@ func TestFilterUpdate(t *testing.T) {
 			name:    "chatter then press",
 			initial: false,
 			samples: slices.Concat(hold(0, 3*ms, true), hold(4*ms, 5*ms, false), hold(6*ms, 40*ms, true)),
-			want:    []change{{active: true, after: 6 * ms}},
+			want:    []observed{{active: true, after: 6 * ms}},
 		},
 		{
 			name:    "held down reports once",
 			initial: false,
 			samples: hold(0, 2000*ms, true),
-			want:    []change{{active: true, after: 0}},
+			want:    []observed{{active: true, after: 0}},
 		},
 		{
 			name:    "press and release",
 			initial: false,
 			samples: slices.Concat(hold(0, 1000*ms, true), hold(1001*ms, 1100*ms, false)),
-			want:    []change{{active: true, after: 0}, {active: false, after: 1001 * ms}},
+			want:    []observed{{active: true, after: 0}, {active: false, after: 1001 * ms}},
 		},
 		// 離した瞬間に接点が跳ね返っても、押したままとは数えない
 		{
@@ -100,13 +105,13 @@ func TestFilterUpdate(t *testing.T) {
 				hold(0, 100*ms, true),
 				hold(101*ms, 102*ms, false), hold(103*ms, 104*ms, true), hold(105*ms, 200*ms, false),
 			),
-			want: []change{{active: true, after: 0}, {active: false, after: 105 * ms}},
+			want: []observed{{active: true, after: 0}, {active: false, after: 105 * ms}},
 		},
 		{
 			name:    "initially active then released",
 			initial: true,
 			samples: slices.Concat(hold(0, 50*ms, true), hold(51*ms, 100*ms, false)),
-			want:    []change{{active: false, after: 51 * ms}},
+			want:    []observed{{active: false, after: 51 * ms}},
 		},
 		// ポーリングが遅れて間が空いても、変化した時刻は最初に読めた時刻になる
 		{
@@ -116,7 +121,7 @@ func TestFilterUpdate(t *testing.T) {
 				{after: 0, raw: true}, {after: 500 * ms, raw: true},
 				{after: 900 * ms, raw: false}, {after: 1000 * ms, raw: false},
 			},
-			want: []change{{active: true, after: 0}, {active: false, after: 900 * ms}},
+			want: []observed{{active: true, after: 0}, {active: false, after: 900 * ms}},
 		},
 	}
 	for _, tt := range tests {
@@ -149,7 +154,7 @@ func TestFilterActive(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			start := time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
+			start := startTime()
 			f := New(settle, tt.initial, start)
 			for _, s := range tt.samples {
 				f.Update(start.Add(s.after), s.raw)

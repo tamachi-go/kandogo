@@ -38,10 +38,10 @@ func main() {
 		if change, ok := filter.Update(time.Now(), isPressed()); ok {
 			if change.Active {
 				presses++
-				pressedAt = change.At
+				pressedAt = change.Since
 				println("pressed count:", presses)
 			} else {
-				println("released held="+formatMilliseconds(change.At.Sub(pressedAt)), "count:", presses)
+				println("released held="+formatMilliseconds(change.Since.Sub(pressedAt)), "count:", presses)
 			}
 		}
 		time.Sleep(pollInterval)

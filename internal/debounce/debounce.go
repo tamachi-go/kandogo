@@ -9,10 +9,10 @@ import "time"
 type Change struct {
 	// Active 変化後の状態（ボタンなら押されているとき true）
 	Active bool
-	// At 入力が変化後の状態に切り替わった時刻
+	// Since 入力が変化後の状態に切り替わり始めた時刻（確定した時刻ではない）
 	//
-	// 確定した時刻ではなく切り替わり始めた時刻なので、2 つの Change の差がそのまま状態の続いた時間になる
-	At time.Time
+	// 2 つの Change の Since の差がそのまま状態の続いた時間になる
+	Since time.Time
 }
 
 // Filter 入力を順に受け取り、settle 以上変わらなかったときだけ状態を切り替える
@@ -42,7 +42,7 @@ func (f *Filter) Update(now time.Time, raw bool) (Change, bool) {
 		return Change{}, false
 	}
 	f.stable = raw
-	return Change{Active: raw, At: f.rawSince}, true
+	return Change{Active: raw, Since: f.rawSince}, true
 }
 
 // Active 確定している状態を返す
