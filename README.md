@@ -20,15 +20,16 @@ make flash APP=blink   # ビルドして picotool で XIAO RP2040 に書き込�
 make monitor           # シリアルモニタ
 ```
 
-| APP          | 内容                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| `blink`      | 基板上の LED を点滅させる                                                                   |
-| `thermo`     | D1 の 1-Wire バス上の DS18B20 を探し、ROM コードと温度を約1秒ごとに出す                     |
-| `display`    | D4（SDA）/ D5（SCL）の I2C1 につないだ SSD1306 OLED に、約1秒ごとに変わるダミーの温度を出す |
-| `encoder`    | D8/D9 のロータリーエンコーダーを回すたびに、積算した位置と向きを出す                        |
-| `encoderled` | D6 のエンコーダー内蔵の赤 LED を数回点滅させたあと、PWM で明るさをゆっくり上げ下げする      |
-| `button`     | D10 の決定ボタンを押すと pressed、離すと押していた時間（ms）と押した回数を出す              |
-| `buzzer`     | D2 の圧電ブザーで操作音・目標到達・異常停止の想定のビープと、2〜5kHz の周波数を順に鳴らす   |
+| APP          | 内容                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `blink`      | 基板上の LED を点滅させる                                                                                  |
+| `thermo`     | D1 の 1-Wire バス上の DS18B20 を探し、ROM コードと温度を約1秒ごとに出す                                    |
+| `display`    | D4（SDA）/ D5（SCL）の I2C1 につないだ SSD1306 OLED に、約1秒ごとに変わるダミーの温度を出す                |
+| `encoder`    | D8/D9 のロータリーエンコーダーを回すたびに、積算した位置と向きを出す                                       |
+| `encoderled` | D6 のエンコーダー内蔵の赤 LED を数回点滅させたあと、PWM で明るさをゆっくり上げ下げする                     |
+| `button`     | D10 の決定ボタンを押すと pressed、離すと押していた時間（ms）と押した回数を出す                             |
+| `buzzer`     | D2 の圧電ブザーで操作音・目標到達・異常停止の想定のビープと、2〜5kHz の周波数を順に鳴らす                  |
+| `kandogo`    | 本体。エンコーダーで燗を選び、ボタンで加熱開始、到達でブザーと LED、長押しで中止（ヒーターはまだ常に OFF） |
 
 - `encoder` で時計回りに回して位置が減るときは、`cmd/encoder` の A 相と B 相のピンを入れ替える
 - `encoder` のクリック位置の A/B の状態（`cmd/encoder` の `detentPhase`）は実機で hh と確認済み。違うと向きを変えた直後の 1 クリックがずれる
@@ -46,4 +47,4 @@ make monitor           # シリアルモニタ
 
 ## 使用しているフォント
 
-- `cmd/display` の OLED 表示には [tinyfont](https://github.com/tinygo-org/tinyfont) の `proggy` フォント（ProggyTinySZ, Tristan Grimmer, MIT License）を使っている
+- `cmd/display` と `cmd/kandogo` の OLED 表示には [tinyfont](https://github.com/tinygo-org/tinyfont) の `proggy` フォント（ProggyTinySZ, Tristan Grimmer, MIT License）を使っている
