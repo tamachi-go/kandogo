@@ -1,7 +1,7 @@
 // Package screen 操作画面の状態と温度から、OLED に出す行の文字列を組み立てる
 //
 // 描画は呼び出し側が行うので、machine に依存せずホストでテストできる
-// OLED（128×64）に proggy TinySZ8pt7b を 1 文字 7×10 ピクセル（字間 2 ピクセル）で出す前提で、英大文字・数字・記号だけを使う
+// OLED（128×64）に proggy TinySZ8pt7b を 1 文字 7×10 ピクセル（フォント本来の字送りより 1 ピクセル広げる）で出す前提で、英大文字・数字・記号だけを使う
 package screen
 
 import (
@@ -59,6 +59,8 @@ type View struct {
 	// Presets 一覧に並べるプリセット（ui.Machine と同じ preset.All() の並び）
 	Presets []preset.Preset
 	// Selected 選んでいる（加熱中・保温中は決定した）プリセットの Presets での位置（ui.Machine.SelectedIndex）
+	//
+	// 0 以上 len(Presets) 未満であること（範囲外だと加熱中・保温中の表示で panic する）
 	Selected int
 	Sake     Reading
 	Water    Reading
