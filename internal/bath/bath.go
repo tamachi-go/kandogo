@@ -1,0 +1,213 @@
+// Package bath 湯煎で酒温を目標に合わせるためのヒーターの出力率を決める
+//
+// ヒーターは水マスの外側にあり、酒には湯を介してしか熱が届かないので、カスケード制御にする
+//   - 外側: 酒温の目標と今の酒温から水温の目標を決める（酒が冷たいうちは高め、近づくにつれて目標＋少しに下げる）
+//     比例だけだと、酒から逃げる熱が想定より多いときに酒温が目標の手前で止まるので、目標の近くでだけ遅い積分（trim）で水温の目標を足す
+//   - 内側: 水温を水温の目標へ PI 制御で追い、出力率を出す
+//
+// 湯は酒より熱容量が大きく、目標より熱い湯に溜めた熱はヒーターを切っても酒に流れ込み続ける
+// そのため水温の目標の上乗せは「湯の余分な熱が酒の足りない熱を超えない」範囲に抑え、オーバーシュートを防ぐ
+// 定数はどれも CLAUDE.md の目安（45W・湯 500ml・酒 180ml・フル出力で水温が概ね 0.8〜1℃/分）から決めた仮の値で、ステップ6の実機で調整する
+//
+// 安全との役割分担: ヒーターを止める判定（センサー異常・水温の上限・空焚き・時間の上限）は internal/safety が行う
+// ここで Off にするのは安全側に倒すためだけで、読めない温度のときと、酒温が目標を sakeCutoff 以上超えたとき
+// 後者は保温中に水温プローブが湯から外れて低く読め、出力が Full に張り付くのを酒温の側で止めるため
+// （保温中は safety の「上がらない」判定が効かないため、水温と酒温の矛盾を safety で検知するかは次の PR で検討する）
+//
+// 浮動小数は使わない（RP2040 に FPU がないため）
+package bath
+
+import (
+	"time"
+
+	"github.com/tamachi-go/kandogo/internal/safety"
+	"github.com/tamachi-go/kandogo/internal/temperature"
+	"github.com/tamachi-go/kandogo/internal/timeprop"
+)
+
+const (
+	// waterCeiling 水温の目標の上限
+	//
+	// safety が止める水温（80℃）より十分手前にして、制御が上限で止まらないようにする
+	waterCeiling = 70 * temperature.Degree
+	// waterFloor 水温の目標の下限
+	//
+	// これより低い目標は出力が Off になるだけなので、極端な読み取りで桁があふれないよう頭打ちにする
+	waterFloor = 0 * temperature.Degree
+	// holdMargin 酒温が目標ちょうどのときの水温の目標の、酒温の目標からの上乗せ
+	//
+	// 保温中は酒タンポの口から逃げる熱を湯から補う必要があり、湯と酒の温度差がその分要る
+	// 想定の損失なら約 1℃ の差で釣り合い、余った分で酒温は目標の少し上に落ち着く（ui が到達と判定できるよう少し上を狙う）
+	// シミュレーションでは到達から 30 分後の酒温が目標の +0.7〜+1.2℃（低いプリセットほど上）
+	// 損失が想定より多く trim が効くときは目標の約 +0.3℃（trimAim）
+	holdMargin = 2 * temperature.Degree
+	// sakeLeadNum / sakeLeadDen 酒温が目標に足りない 1℃ あたりに水温の目標へ上乗せする量（℃ / ℃）
+	//
+	// 湯の余分な熱（湯の熱容量 × 上乗せ）が酒の足りない熱（酒の熱容量 × 足りない温度）を超えるとオーバーシュートする
+	// 湯 500ml＋水マス（約 2150 J/K）と酒 180ml＋酒タンポ（約 800 J/K）の比は約 0.37 なので、それより少し大きい 1/2 にする
+	// （湯の熱の一部は周囲に逃げるので、比ちょうどより少し大きくても酒は目標の少し上で止まる）
+	sakeLeadNum = 1
+	sakeLeadDen = 2
+	// sakeCutoff 酒温が目標をこれだけ超えたら、水温によらず Off にする
+	//
+	// 正常なら酒温は目標の +1.5℃ 以内に収まるので、それより十分上にする
+	sakeCutoff = 3 * temperature.Degree
+
+	// trimAim trim が狙う酒温の、目標からの上乗せ
+	//
+	// 比例だけで酒温が目標に届かないときに、目標ちょうどではなく少し上に落ち着かせ、ui が到達と判定できるようにする
+	trimAim = temperature.Degree / 4
+	// trimBand 酒温が目標＋ trimAim からこれ以内のときだけ trim を進める
+	//
+	// 加熱の途中（酒がまだ冷たい間）に積分が溜まると、到達のときに湯が熱すぎてオーバーシュートするため
+	// 比例だけで酒温が止まる位置は (holdMargin − 損失で要る湯と酒の差) / (1 + sakeLead) だけ目標からずれ、
+	// 酒の損失と伝熱の比が想定の約 6 倍でもこの幅に入る（狭めるとオーバーシュートは減るが、届かない損失の幅が狭まる）
+	trimBand = 3 * temperature.Degree
+	// trimLimit trim で水温の目標に足す量の上限
+	//
+	// 酒の損失と伝熱の比が想定の約 6 倍（目標 55℃ で湯と酒の差が約 6℃ 要る）でも補える量
+	trimLimit = 5 * temperature.Degree
+	// trimDegreesPerDegreeMinuteNum / trimDegreesPerDegreeMinuteDen 酒温が狙いに 1℃ 足りない状態が 1 分続いたときに水温の目標へ足す量（℃ / (℃・分)）
+	//
+	// 酒温が水温を追う時定数（約 4 分）より十分遅くし、到達の前後で振動しないようにする（積分時間は約 16 分）
+	trimDegreesPerDegreeMinuteNum = 1
+	trimDegreesPerDegreeMinuteDen = 16
+
+	// proportionalPermillePerDegree 水温が目標に 1℃ 足りないときの比例分の出力率（‰ / ℃）
+	//
+	// 2.5℃ 足りなければフル出力にする
+	// 湯はフル出力でも 1℃/分前後でしか上がらない（遅れが小さい）ので、強めにしても振動しにくい
+	proportionalPermillePerDegree = 400
+	// integralPermillePerDegreeMinute 水温が目標に 1℃ 足りない状態が 1 分続いたときに積分分に足す出力率（‰ / (℃・分)）
+	//
+	// 保温中は湯と酒の損失を補う出力（3〜4 割）が要り、比例だけでは水温が目標より 1℃ 前後下に残るのを積分で埋める
+	// 積分時間は約 5 分（proportionalPermillePerDegree / この値）で、湯の温まり方（数分）より遅くして振動を避ける
+	integralPermillePerDegreeMinute = 80
+	// millisPerMinute 1 分のミリ秒（積分の和の時間の単位）
+	millisPerMinute = int64(time.Minute / time.Millisecond)
+	// integralUnit 積分の和の単位（MilliCelsius × ミリ秒）から ℃・分に直す割る数
+	integralUnit = int64(temperature.Degree) * millisPerMinute
+	// maxElapsedPerUpdate 1 回の Update で積分に数える経過時間の上限
+	//
+	// 呼び出しが 1 秒ごとなので、測れない間が空いたあとなどに積分が一度に跳ばないようにする
+	maxElapsedPerUpdate = 5 * time.Second
+)
+
+// Input Update に渡す、その時点の状況
+type Input struct {
+	Now time.Time
+	// Target 目標の酒温（preset.Preset.Target）
+	Target temperature.MilliCelsius
+	// Water / Sake safety.Status の水温・酒温（読めなかった値と跳んだ値を除いたもの）
+	Water safety.Reading
+	Sake  safety.Reading
+}
+
+// Controller 水温と酒温から、酒温を目標に合わせるヒーターの出力率を決める
+//
+// 加熱を始めるとき（目標を変えたとき、safety が止めたあとに再開するときも）に Reset を呼ぶ
+// 積分の windup 対策は「返した出力率がそのままヒーターに出る」前提なので、safety.Status.HeatAllowed が false の間は
+// Update を呼ばず（または結果を捨て）、再開するときに Reset する
+// 加熱中も保温中も同じ式で動き、酒温が目標に近づくと水温の目標が下がって自然に保温に移る
+// ゼロ値ですぐ使える
+// 排他しないので goroutine 間で共有しない
+type Controller struct {
+	// integral 水温の目標との差の積分（MilliCelsius × ミリ秒、出力率が 0〜Full に収まる範囲に頭打ち）
+	integral int64
+	// trim 酒温の狙いとの差の積分（MilliCelsius × ミリ秒、水温の目標に足す量が 0〜trimLimit に収まる範囲に頭打ち）
+	trim int64
+	// lastNow 最後に温度を使えた Update の時刻（started が false なら使わない）
+	lastNow time.Time
+	started bool
+}
+
+// Update in の温度から、次の周期の出力率を返す
+//
+// 温度を測った回（1 秒ごと）に呼ぶ想定
+// 水温か酒温が読めないときは Off を返し、積分は進めない
+// 酒温が目標を sakeCutoff 以上超えたときも Off を返す
+func (c *Controller) Update(in Input) timeprop.Permille {
+	if !in.Water.Valid || !in.Sake.Valid {
+		return timeprop.Off
+	}
+	elapsed := c.advance(in.Now)
+	if int64(in.Sake.Temp) >= int64(in.Target)+int64(sakeCutoff) {
+		return timeprop.Off
+	}
+	waterTarget := c.waterTarget(in.Target, in.Sake.Temp)
+	duty := c.heat(waterTarget, in.Water.Temp, elapsed)
+	// フル出力のときと水温の目標が上限のときは、水温の目標を上げても効かないので trim を増やさない
+	c.addTrim(in.Target, in.Sake.Temp, elapsed, duty == timeprop.Full || waterTarget >= waterCeiling)
+	return duty
+}
+
+// Reset 積分と時刻を消し、最初から制御し直す
+func (c *Controller) Reset() {
+	*c = Controller{}
+}
+
+// advance 前回温度を使えた Update から now までに進んだ時間を返す（初回と戻ったときは 0、maxElapsedPerUpdate で頭打ち）
+func (c *Controller) advance(now time.Time) time.Duration {
+	var elapsed time.Duration
+	if c.started {
+		elapsed = min(max(now.Sub(c.lastNow), 0), maxElapsedPerUpdate)
+	}
+	c.started = true
+	c.lastNow = now
+	return elapsed
+}
+
+// heat 水温 water を waterTarget に近づける出力率を返し、elapsed だけ積分を進める（内側の PI）
+func (c *Controller) heat(waterTarget, water temperature.MilliCelsius, elapsed time.Duration) timeprop.Permille {
+	diff := int64(waterTarget) - int64(water)
+	proportional := diff * proportionalPermillePerDegree / int64(temperature.Degree)
+	unclamped := proportional + c.integralPermille()
+	// 出力が張り付いている向きへは積分を進めない（windup を防ぐ）
+	saturatedHigh := unclamped >= int64(timeprop.Full) && diff > 0
+	saturatedLow := unclamped <= int64(timeprop.Off) && diff < 0
+	if !saturatedHigh && !saturatedLow {
+		c.integral = min(max(c.integral+diff*elapsed.Milliseconds(), 0), maxIntegral())
+	}
+	return timeprop.Permille(min(max(proportional+c.integralPermille(), int64(timeprop.Off)), int64(timeprop.Full)))
+}
+
+// addTrim 酒温 sake が目標 target の近くなら、狙い（target + trimAim）との差を elapsed だけ trim に積む
+//
+// 狙いより上なら減らし、0 より下にはしない（想定より損失が少ないときは比例分だけで目標の少し上に落ち着く）
+// stuck が true（水温の目標を上げても効かない）なら、増やす向きにだけ進めない（windup を防ぐ）
+func (c *Controller) addTrim(target, sake temperature.MilliCelsius, elapsed time.Duration, stuck bool) {
+	diff := int64(target) + int64(trimAim) - int64(sake)
+	if diff > int64(trimBand) || (diff > 0 && stuck) {
+		return
+	}
+	c.trim = min(max(c.trim+diff*elapsed.Milliseconds(), 0), maxTrim())
+}
+
+// integralPermille 積分分の出力率
+func (c *Controller) integralPermille() int64 {
+	return c.integral * integralPermillePerDegreeMinute / integralUnit
+}
+
+// trimBoost trim で水温の目標に足す量（MilliCelsius）
+func (c *Controller) trimBoost() int64 {
+	return c.trim * trimDegreesPerDegreeMinuteNum / (trimDegreesPerDegreeMinuteDen * millisPerMinute)
+}
+
+// waterTarget 目標の酒温 target と今の酒温 sake、trim から水温の目標を返す
+//
+// 酒温が目標ちょうどなら target + holdMargin + trim、足りない 1℃ ごとに sakeLeadNum / sakeLeadDen ℃ 高くし、waterCeiling を超えない
+func (c *Controller) waterTarget(target, sake temperature.MilliCelsius) temperature.MilliCelsius {
+	lead := (int64(target) - int64(sake)) * sakeLeadNum / sakeLeadDen
+	wt := int64(target) + int64(holdMargin) + lead + c.trimBoost()
+	return temperature.MilliCelsius(min(max(wt, int64(waterFloor)), int64(waterCeiling)))
+}
+
+// maxIntegral 積分分がちょうど Full になる積分の和（これより大きくしない）
+func maxIntegral() int64 {
+	return int64(timeprop.Full) * integralUnit / integralPermillePerDegreeMinute
+}
+
+// maxTrim 水温の目標に足す量がちょうど trimLimit になる trim（これより大きくしない）
+func maxTrim() int64 {
+	return int64(trimLimit) * trimDegreesPerDegreeMinuteDen * millisPerMinute / trimDegreesPerDegreeMinuteNum
+}
