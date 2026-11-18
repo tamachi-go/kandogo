@@ -47,13 +47,22 @@ func newGate(pin machine.Pin) gate {
 	return gate{pin: pin}
 }
 
+// Set on なら High（ヒーター ON）、そうでなければ Low にする
+func (g gate) Set(on bool) {
+	g.pin.Set(on)
+}
+
+// Off Low（ヒーター OFF）にする
+func (g gate) Off() {
+	g.pin.Low()
+}
+
 func main() {
 	g := newGate(gatePin)
 
 	ctrl, err := timeprop.New(controlPeriod)
 	if err != nil {
-		g.pin.Low()
-		halt(err)
+		halt(g, err)
 	}
 
 	on := false // newGate で Low にしている
@@ -75,7 +84,7 @@ func run(ctrl *timeprop.Controller, g gate, hold time.Duration, on bool) bool {
 	start := time.Now()
 	for elapsed := time.Duration(0); elapsed < hold; elapsed = time.Since(start) {
 		next := ctrl.On(time.Now())
-		g.pin.Set(next)
+		g.Set(next)
 		if next != on {
 			on = next
 			println(" ", elapsed.Milliseconds(), "ms:", onOff(on))
@@ -95,8 +104,9 @@ func onOff(on bool) string {
 
 // halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 //
-// ヒーターが ON のまま止まらないよう、呼ぶ前にゲートを Low にしておくこと
-func halt(err error) {
+// ヒーターが ON のまま止まらないよう、先に g を OFF にする
+func halt(g gate, err error) {
+	g.Off()
 	for {
 		println("timeprop config error (fix controlPeriod in the code, not the wiring):", err.Error())
 		time.Sleep(haltReportInterval)

@@ -210,20 +210,25 @@ func TestSetDutyMidCycle(t *testing.T) {
 func TestOnTimeJumps(t *testing.T) {
 	t.Parallel()
 
-	// 50% で周期の途中（ON の間）に時刻が戻ったり飛んだりしても、そこから1周期の ON 時間は出力率を超えない（ON に張り付かない）
+	// 50% の周期の ON の間（beforeAt）に時刻が戻ったり飛んだりしたときの、そこからの1周期と次の1周期の ON 時間
 	const (
 		duty     Permille = 500
 		onTime            = time.Second
 		beforeAt          = 100 * time.Millisecond
 	)
 	tests := []struct {
-		name string
-		jump time.Duration
+		name          string
+		jump          time.Duration
+		wantThisCycle time.Duration
+		wantNextCycle time.Duration
 	}{
-		{name: "back a little", jump: -50 * time.Millisecond},
-		{name: "back over a cycle", jump: -10 * testPeriod},
-		{name: "forward within cycle", jump: 300 * time.Millisecond},
-		{name: "forward over cycles", jump: 10 * testPeriod},
+		// 周期の始まりより後なので戻ったとは扱わず、今の周期を続ける
+		{name: "back within cycle", jump: -50 * time.Millisecond, wantThisCycle: onTime, wantNextCycle: onTime},
+		// 周期の始まりより前に戻ったら 1 周期まるごと OFF にし、次の周期から出力率どおりに戻る
+		{name: "back before cycle start", jump: -150 * time.Millisecond, wantThisCycle: 0, wantNextCycle: onTime},
+		{name: "back over a cycle", jump: -10 * testPeriod, wantThisCycle: 0, wantNextCycle: onTime},
+		{name: "forward within cycle", jump: 300 * time.Millisecond, wantThisCycle: onTime, wantNextCycle: onTime},
+		{name: "forward over cycles", jump: 10 * testPeriod, wantThisCycle: onTime, wantNextCycle: onTime},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -235,8 +240,11 @@ func TestOnTimeJumps(t *testing.T) {
 				t.Fatalf("On(+%v) = false, want true before the jump", beforeAt)
 			}
 			jumped := base().Add(beforeAt + tt.jump)
-			if got := onDuration(c, jumped, testPeriod); got > onTime {
-				t.Errorf("on for %v in a cycle after the jump, want at most %v", got, onTime)
+			if got := onDuration(c, jumped, testPeriod); got != tt.wantThisCycle {
+				t.Errorf("on for %v in the cycle after the jump, want %v", got, tt.wantThisCycle)
+			}
+			if got := onDuration(c, jumped.Add(testPeriod), testPeriod); got != tt.wantNextCycle {
+				t.Errorf("on for %v in the next cycle, want %v", got, tt.wantNextCycle)
 			}
 		})
 	}

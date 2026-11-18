@@ -57,7 +57,7 @@ TinyGo のターゲットは `xiao-rp2040`。ドライバは `tinygo.org/x/drive
 - [Google Go Style Guide](https://google.github.io/styleguide/go/)（Guide / Decisions / Best Practices）に従う
 - 『リーダブルコード』の原則を守る（意図が伝わる名前、浅いネスト、早期 return、1関数1タスク など）
 - パッケージは用途ごとに細かく分ける。「ロジック」「utils」のようにまとめて入れるパッケージは作らない
-  - 例: `internal/preset`（燗のプリセット）、`internal/pid`、`internal/safety`（上限温度・空焚き・タイムアウト）、`internal/heater`（時間比例制御）など
+  - 例: `internal/preset`（燗のプリセット）、`internal/pid`、`internal/safety`（上限温度・空焚き・タイムアウト）、`internal/timeprop`（時間比例制御）など
   - TinyGo（`machine`）に依存するものは、ハードウェアに依存しないパッケージから分ける。ロジック側はインターフェースで受け取り、ホストで `go test` できるようにする
 - コメントは必要なものだけ書く。名前で十分伝わる内容の説明は書かない。書くのは「なぜ」・前提・単位・安全上の理由など、コードから読み取れないこと。長くしない
   - ただし公開する識別子（関数・型・定数など）とパッケージには doc コメントを必ず書く。識別子の名前から書き始める（例: `// Foo returns ...` / `// Foo 温度を読む`）。文末の「。」や「.」は付けない
