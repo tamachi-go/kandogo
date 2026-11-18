@@ -60,3 +60,6 @@ nurukan
 jokan
 atsukan
 tobikiri
+heatercheck
+timeprop
+permille
