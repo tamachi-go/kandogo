@@ -1,4 +1,4 @@
-// Package ui 操作画面の状態遷移（プリセット選択 → 加熱中 → 保温中）
+// Package ui 操作画面の状態遷移（プリセット選択 → 加熱中 → 保温中、異常で停止 → 確認で選択に戻る）
 //
 // 入力（エンコーダー・ボタン・酒温・時刻）を受け取って状態を進め、ブザーやヒーターなどの出力は Action として返す
 // 実際の I/O は呼び出し側が行うので、machine に依存せずホストでテストできる
@@ -10,8 +10,15 @@ import (
 	"github.com/tamachi-go/kandogo/internal/debounce"
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/quadrature"
+	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
+
+// warmWaterMargin 加熱を始めたときの水温が目標をこれより超えていたら、湯が熱すぎると知らせる
+//
+// 保温中の水温の目標は目標の酒温＋約 2℃（internal/bath の holdMargin）なので、それより少し温かいだけでは知らせない
+// 目標＋この値より熱い湯は、ヒーターを切っても酒温を bath が Off にする目標＋3℃（sakeCutoff）の近くまで上げ得る
+const warmWaterMargin = 3 * temperature.Degree
 
 // LongPress 加熱・保温を中止する長押しとみなす押し続けた時間
 const LongPress = time.Second
@@ -26,6 +33,8 @@ const (
 	Heating
 	// Holding 目標に到達して保温している
 	Holding
+	// Stopped 異常でヒーターを止め、利用者がボタンを押して確かめるのを待っている（勝手に選択へは戻らない）
+	Stopped
 )
 
 // String 状態を人が読める形で返す
@@ -37,16 +46,30 @@ func (s State) String() string {
 		return "heating"
 	case Holding:
 		return "holding"
+	case Stopped:
+		return "stopped"
 	default:
 		return "unknown"
 	}
 }
 
+// Phase 状態を safety に渡す運転の段階にする（加熱中・保温中以外はヒーターを使わない Idle）
+func (s State) Phase() safety.Phase {
+	switch s {
+	case Heating:
+		return safety.Heating
+	case Holding:
+		return safety.Holding
+	case Selecting, Stopped:
+	}
+	return safety.Idle
+}
+
 // Action 呼び出し側が行う出力の組み合わせ（ビットの集合）
 //
-// ヒーター出力は Action のエッジではなく、State() が Selecting 以外かどうかから毎ループ決めること
-// Action はブザー・LED など 1 回だけの演出に使う（取りこぼしてもヒーターが ON のまま残らないようにするため）
-type Action uint8
+// ヒーター出力は Action のエッジではなく、State() が Heating か Holding かどうかから毎ループ決めること
+// Action はブザー・LED など 1 回だけの演出と、safety への 1 回だけの指示に使う（取りこぼしてもヒーターが ON のまま残らないようにするため）
+type Action uint16
 
 const (
 	// StartHeating 選んだプリセットで加熱を始める
@@ -59,6 +82,14 @@ const (
 	LightOn
 	// LightOff 到達を知らせる LED を消す
 	LightOff
+	// PlayAlarm 異常で止めたことをブザーで知らせる
+	PlayAlarm
+	// PlayWarning 保温の残り時間が少ないことをブザーで知らせる
+	PlayWarning
+	// ExtendHolding 保温中の短押しで、保温の上限を延ばすよう頼まれた（safety.Monitor.ExtendHolding を呼ぶ）
+	ExtendHolding
+	// ClearFault 停止を利用者が確かめた（safety.Monitor.Reset を呼ぶ）
+	ClearFault
 )
 
 // NoAction 出力なし
@@ -67,6 +98,14 @@ const NoAction Action = 0
 // Has a が want をすべて含むか返す
 func (a Action) Has(want Action) bool {
 	return a&want == want
+}
+
+// Fault 止めた原因
+type Fault struct {
+	// Reason safety が止めた理由（Watchdog のときは safety.None）
+	Reason safety.Reason
+	// Watchdog 前回の運転がウォッチドッグのリセットで途切れた
+	Watchdog bool
 }
 
 // Machine 操作画面の状態と、選んでいるプリセット・ボタンの押下状況を持つ
@@ -81,7 +120,16 @@ type Machine struct {
 	// held 押下を受け付けて押し続けている（長押しを数えている）
 	held      bool
 	heldSince time.Time
+	// heldIn 受け付けた押下を押し始めたときの状態（保温中に押し始めた短押しだけを延長とみなすため）
+	heldIn    State
 	reachedAt time.Time
+	fault     Fault
+	// warned 保温の残り時間の警告を鳴らした（警告が解けるまで鳴らし直さない）
+	warned bool
+	// waterPending 加熱を始めてから、まだ水温を受け取っていない
+	waterPending bool
+	// warmWater 加熱を始めたときに水温がすでに目標＋ warmWaterMargin を超えていた（その境以下に下がったら解く）
+	warmWater bool
 }
 
 // New プリセット選択の状態から始まる Machine を返す
@@ -111,6 +159,18 @@ func (m *Machine) ReachedAt() time.Time {
 	return m.reachedAt
 }
 
+// Fault 止めた原因を返す（Stopped のときだけ意味がある）
+func (m *Machine) Fault() Fault {
+	return m.fault
+}
+
+// WarmWater 加熱を始めたときに水温がすでに目標＋ warmWaterMargin を超えていて、まだその境以下に下がっていないかを返す（加熱中だけ true になる）
+//
+// 給湯器のお湯などで湯が熱すぎると、ヒーターを切っても酒温が目標を超えるので、湯をうめるよう知らせるため
+func (m *Machine) WarmWater() bool {
+	return m.state == Heating && m.warmWater
+}
+
 // Rotate エンコーダーの step だけ選択を動かす（Forward で目標の高い方へ）
 //
 // 端では止まり、選択中以外は無視する
@@ -124,24 +184,32 @@ func (m *Machine) Rotate(step quadrature.Step) {
 // Button 確定したボタンの変化 c を受け取り、必要な出力を返す
 //
 // 選択中に押すと決定して加熱を始め、加熱中・保温中は LongPress 以上押し続けると中止する
+// 保温中に LongPress より短く押して離すと保温の延長を頼み、停止中に押すと確かめたとして選択に戻る
 // cmd は毎ループ debounce の Update → Button（変化があったときだけ）→ Tick の順で呼ぶ前提
 func (m *Machine) Button(c debounce.Change) Action {
 	if !c.Active {
-		action := m.checkLongPress(c.Since)
-		m.held = false
-		m.armed = true
-		return action
+		return m.release(c.Since)
 	}
 	if !m.armed {
 		return NoAction
 	}
-	if m.state == Selecting {
+	switch m.state {
+	case Selecting:
 		m.state = Heating
 		m.armed = false
+		m.waterPending = true
+		m.warmWater = false
 		return StartHeating
+	case Stopped:
+		m.state = Selecting
+		m.armed = false
+		m.fault = Fault{}
+		return ClearFault
+	case Heating, Holding:
 	}
 	m.held = true
 	m.heldSince = c.Since
+	m.heldIn = m.state
 	return NoAction
 }
 
@@ -164,9 +232,74 @@ func (m *Machine) UpdateSake(now time.Time, sake temperature.MilliCelsius) Actio
 	return PlayReached | LightOn
 }
 
+// UpdateWater 水温 water を受け取り、加熱を始めてから最初の水温が目標＋ warmWaterMargin を超えていたら WarmWater で知らせる（その境以下に下がったら解く）
+//
+// water には検証済みの値だけ渡す（測り終えて safety.Status.Water が Valid のとき）
+func (m *Machine) UpdateWater(water temperature.MilliCelsius) {
+	if m.state != Heating {
+		return
+	}
+	if m.waterPending {
+		m.waterPending = false
+		m.warmWater = water > m.warmLimit()
+		return
+	}
+	if water <= m.warmLimit() {
+		m.warmWater = false
+	}
+}
+
+// UpdateHolding safety.Status.HoldingWarning を毎ループ受け取り、保温中に警告が出たら 1 回だけ鳴らす
+//
+// 延長して警告が解けたら、次に警告が出たときにまた鳴らす
+func (m *Machine) UpdateHolding(warning bool) Action {
+	if m.state != Holding || !warning {
+		m.warned = false
+		return NoAction
+	}
+	if m.warned {
+		return NoAction
+	}
+	m.warned = true
+	return PlayWarning
+}
+
+// Stop 異常 f でヒーターを止め、利用者が確かめるまで Stopped にする
+//
+// buttonHeld には今のボタンの押下状態を渡す
+// 押されていたら一度離されるまで確かめたとはみなさない（押している途中で止まった押下や、長押しの中止と重なった押下で、異常の表示を読まずに戻らないようにするため）
+// すでに Stopped なら何もしない（最初の原因を表示し続ける）
+func (m *Machine) Stop(f Fault, buttonHeld bool) Action {
+	if m.state == Stopped {
+		return NoAction
+	}
+	m.leave()
+	m.state = Stopped
+	m.fault = f
+	m.armed = !buttonHeld
+	return StopHeating | LightOff | PlayAlarm
+}
+
+// warmLimit 湯が熱すぎると知らせる水温の境（これより高ければ知らせる）
+func (m *Machine) warmLimit() temperature.MilliCelsius {
+	return m.Selected().Target + warmWaterMargin
+}
+
+// release 時刻 now にボタンが離された
+func (m *Machine) release(now time.Time) Action {
+	action := m.checkLongPress(now)
+	// 加熱中に押し始め、押している間に保温へ移った押下は延長にしない（延長を頼んだつもりがないため）
+	if action == NoAction && m.held && m.state == Holding && m.heldIn == Holding {
+		action = ExtendHolding
+	}
+	m.held = false
+	m.armed = true
+	return action
+}
+
 // checkLongPress 時刻 now の時点で LongPress 以上押し続けていたら中止する
 func (m *Machine) checkLongPress(now time.Time) Action {
-	if !m.held || m.state == Selecting || now.Sub(m.heldSince) < LongPress {
+	if !m.held || (m.state != Heating && m.state != Holding) || now.Sub(m.heldSince) < LongPress {
 		return NoAction
 	}
 	return m.abort()
@@ -176,9 +309,17 @@ func (m *Machine) checkLongPress(now time.Time) Action {
 //
 // 押している途中のボタンは離すまで受け付けない
 func (m *Machine) abort() Action {
+	m.leave()
 	m.state = Selecting
-	m.held = false
 	m.armed = false
-	m.reachedAt = time.Time{}
 	return StopHeating | LightOff
+}
+
+// leave 加熱・保温のための記録を消す
+func (m *Machine) leave() {
+	m.held = false
+	m.reachedAt = time.Time{}
+	m.warned = false
+	m.waterPending = false
+	m.warmWater = false
 }

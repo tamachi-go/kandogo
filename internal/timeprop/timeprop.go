@@ -32,6 +32,8 @@ type Controller struct {
 	period time.Duration
 	// next 次の周期から使う出力率
 	next Permille
+	// current 今の周期の出力率（onTime を出力率で表したもの）
+	current Permille
 	// onTime 今の周期で ON にする時間
 	onTime     time.Duration
 	cycleStart time.Time
@@ -54,12 +56,21 @@ func New(period time.Duration) (*Controller, error) {
 // 上げたときは次の周期から、下げたときは今の周期から反映する
 func (c *Controller) SetDuty(d Permille) {
 	c.next = min(max(d, Off), Full)
+	c.current = min(c.current, c.next)
 	c.onTime = min(c.onTime, c.onTimeOf(c.next))
 }
 
 // Duty 次の周期から使う出力率を返す
 func (c *Controller) Duty() Permille {
 	return c.next
+}
+
+// Current 今の周期で実際に使っている出力率を返す
+//
+// 上げた出力率は次の周期まで反映しないので、実際の出力を知りたいとき（安全判定に渡すなど）は Duty ではなくこちらを使う
+// 時刻が戻ってその周期を OFF にしたときは Off を返す
+func (c *Controller) Current() Permille {
+	return c.current
 }
 
 // On 時刻 now に出力を ON にするなら true を返す
@@ -79,6 +90,7 @@ func (c *Controller) On(now time.Time) bool {
 	case elapsed < 0:
 		c.cycleStart = now
 		c.onTime = 0
+		c.current = Off
 		elapsed = 0
 	}
 	return elapsed < c.onTime
@@ -88,6 +100,7 @@ func (c *Controller) On(now time.Time) bool {
 func (c *Controller) startCycle(now time.Time) {
 	c.cycleStart = now
 	c.started = true
+	c.current = c.next
 	c.onTime = c.onTimeOf(c.next)
 }
 
