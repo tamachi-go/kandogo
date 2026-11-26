@@ -744,6 +744,14 @@ func TestMachineExtendHolding(t *testing.T) {
 			},
 			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
 		},
+		// 加熱中に押し始め、押している間に保温へ移っても、LongPress まで押し続ければ中止する
+		{
+			name: "press started while heating aborts after reaching",
+			events: []event{
+				press(0), release(100 * ms), press(500 * ms), sake(700*ms, 30*temperature.Degree), tick(1500 * ms),
+			},
+			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, reached, StopHeating | LightOff}},
+		},
 		// 加熱中に押し始め、押している間に保温へ移って短く離しても延長しない
 		{
 			name: "press started while heating does not extend after reaching",

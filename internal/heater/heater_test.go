@@ -208,7 +208,7 @@ func TestUpdateStopsMidCycle(t *testing.T) {
 			t.Parallel()
 
 			d := newTestDriver(t)
-			// 出力率を上げた次の周期からフル出力になる
+			// 最初の Update で base から Full の周期が始まり、testPeriod 後の次の周期も Full で ON になる
 			d.Update(Input{Now: base(), Running: true, Status: cold, Measured: true, Target: nurukan})
 			on := base().Add(testPeriod)
 			full := Output{On: true, Duty: timeprop.Full}
