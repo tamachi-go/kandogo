@@ -64,7 +64,8 @@ func (b buzzer) Stop() {
 //
 // beep.Play は鳴り終わるまでブロックするので、専用の goroutine に鳴らしてもらう
 type soundPlayer struct {
-	queue   chan<- beep.Pattern
+	// queue 鳴らす順番待ち（異常音が待ちを押しのけられるよう、受け取る側も持つ）
+	queue   chan beep.Pattern
 	click   beep.Pattern
 	reached beep.Pattern
 	alarm   beep.Pattern
@@ -89,8 +90,22 @@ func startSoundPlayer(b buzzer) soundPlayer {
 }
 
 // Alarm 異常で止めたことを知らせる音を鳴らす
+//
+// 知らせ損ねないよう、待ちが埋まっていたら待っている音を捨てて差し替える（鳴らしている途中の音は鳴り終わってから鳴る）
 func (s soundPlayer) Alarm() {
-	s.play(s.alarm)
+	for {
+		select {
+		case s.queue <- s.alarm:
+			return
+		default:
+		}
+		// 待ちから 1 つ捨てる（その間に鳴らす goroutine が取り出していたら捨てずに送り直す）
+		select {
+		case <-s.queue:
+			println("sound dropped: replaced by alarm")
+		default:
+		}
+	}
 }
 
 // Warning 保温の残り時間が少ないことを知らせる音を鳴らす

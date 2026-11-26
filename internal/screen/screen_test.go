@@ -139,14 +139,15 @@ func TestRender(t *testing.T) {
 			},
 		},
 		{
-			name: "warm water is not shown while holding",
+			// 到達したループ（safety がまだ保温の判定をしていない）は残り時間を出さない
+			name: "warm water and zero left are not shown while holding",
 			view: View{State: ui.Holding, Presets: preset.All(), Selected: 0, Sake: sake, Water: water, WarmWater: true},
 			want: Lines{
 				"KEEP      00:00",
 				"HINATAKAN 30C",
 				"SAKE  32.5C",
 				"WATER 45.1C",
-				"LEFT  00:00",
+				"",
 				"HOLD BTN TO STOP",
 			},
 		},

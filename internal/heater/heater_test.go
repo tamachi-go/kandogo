@@ -177,3 +177,51 @@ func TestUpdateResetsBathOnResume(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateStopsMidCycle(t *testing.T) {
+	t.Parallel()
+
+	cold := status(20*temperature.Degree, 20*temperature.Degree)
+	notAllowed := cold
+	notAllowed.HeatAllowed = false
+	stopped := cold
+	stopped.HeatAllowed = false
+	stopped.Reason = safety.RisingTooFast
+	// HeatAllowed が true のまま理由だけ入っていても止める
+	reasonOnly := cold
+	reasonOnly.Reason = safety.WaterSensorFault
+	// midCycle フル出力の周期の途中（ON の間）
+	const midCycle = 700 * time.Millisecond
+
+	tests := []struct {
+		name    string
+		running bool
+		status  safety.Status
+	}{
+		{name: "not allowed", running: true, status: notAllowed},
+		{name: "stopped by safety", running: true, status: stopped},
+		{name: "reason without not allowed", running: true, status: reasonOnly},
+		{name: "aborted", running: false, status: cold},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := newTestDriver(t)
+			// 出力率を上げた次の周期からフル出力になる
+			d.Update(Input{Now: base(), Running: true, Status: cold, Measured: true, Target: nurukan})
+			on := base().Add(testPeriod)
+			full := Output{On: true, Duty: timeprop.Full}
+			if got := d.Update(Input{Now: on, Running: true, Status: cold, Target: nurukan}); got != full {
+				t.Fatalf("Update() at full = %+v, want %+v", got, full)
+			}
+			// 周期の途中でも、その呼び出しで OFF にする
+			mid := on.Add(midCycle)
+			want := Output{On: false, Duty: timeprop.Off}
+			in := Input{Now: mid, Running: tt.running, Status: tt.status, Target: nurukan}
+			if got := d.Update(in); got != want {
+				t.Errorf("Update() mid cycle = %+v, want %+v", got, want)
+			}
+		})
+	}
+}

@@ -79,6 +79,8 @@ type View struct {
 	// Elapsed 目標に到達してからの時間（保温中だけ使う）
 	Elapsed time.Duration
 	// HoldingLeft / HoldingWarning / CanExtend safety.Status の保温の残り時間・警告・延長できるか（保温中だけ使う）
+	//
+	// HoldingLeft が 0 のときは残り時間の行を出さない
 	HoldingLeft    time.Duration
 	HoldingWarning bool
 	CanExtend      bool
@@ -200,7 +202,12 @@ func warmWaterLine(warm bool) string {
 }
 
 // leftLine 保温を止めるまでの残り時間を "LEFT  119:59" の形で返す（warning なら後ろに印を付ける）
+//
+// left が 0 以下なら空にする（到達したループでは safety がまだ保温の判定をしておらず、LEFT 00:00 と誤って見えるため）
 func leftLine(left time.Duration, warning bool) string {
+	if left <= 0 {
+		return ""
+	}
 	line := padRight(leftLabel, labelWidth) + clock(left)
 	if warning {
 		line += warningMark

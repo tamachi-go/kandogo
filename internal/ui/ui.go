@@ -14,6 +14,12 @@ import (
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
+// warmWaterMargin 加熱を始めたときの水温が目標をこれより超えていたら、湯が熱すぎると知らせる
+//
+// 保温中の水温の目標は目標の酒温＋約 2℃（internal/bath の holdMargin）なので、それより少し温かいだけでは知らせない
+// 目標＋この値より熱い湯は、ヒーターを切っても酒温を bath が Off にする目標＋3℃（sakeCutoff）の近くまで上げ得る
+const warmWaterMargin = 3 * temperature.Degree
+
 // LongPress 加熱・保温を中止する長押しとみなす押し続けた時間
 const LongPress = time.Second
 
@@ -114,13 +120,15 @@ type Machine struct {
 	// held 押下を受け付けて押し続けている（長押しを数えている）
 	held      bool
 	heldSince time.Time
+	// heldIn 受け付けた押下を押し始めたときの状態（保温中に押し始めた短押しだけを延長とみなすため）
+	heldIn    State
 	reachedAt time.Time
 	fault     Fault
 	// warned 保温の残り時間の警告を鳴らした（警告が解けるまで鳴らし直さない）
 	warned bool
 	// waterPending 加熱を始めてから、まだ水温を受け取っていない
 	waterPending bool
-	// warmWater 加熱を始めたときに水温がすでに目標を超えていた（目標以下に下がったら解く）
+	// warmWater 加熱を始めたときに水温がすでに目標＋ warmWaterMargin を超えていた（その境以下に下がったら解く）
 	warmWater bool
 }
 
@@ -156,7 +164,7 @@ func (m *Machine) Fault() Fault {
 	return m.fault
 }
 
-// WarmWater 加熱を始めたときに水温がすでに目標を超えていて、まだ目標以下に下がっていないかを返す（加熱中だけ true になる）
+// WarmWater 加熱を始めたときに水温がすでに目標＋ warmWaterMargin を超えていて、まだその境以下に下がっていないかを返す（加熱中だけ true になる）
 //
 // 給湯器のお湯などで湯が熱すぎると、ヒーターを切っても酒温が目標を超えるので、湯をうめるよう知らせるため
 func (m *Machine) WarmWater() bool {
@@ -201,6 +209,7 @@ func (m *Machine) Button(c debounce.Change) Action {
 	}
 	m.held = true
 	m.heldSince = c.Since
+	m.heldIn = m.state
 	return NoAction
 }
 
@@ -223,7 +232,7 @@ func (m *Machine) UpdateSake(now time.Time, sake temperature.MilliCelsius) Actio
 	return PlayReached | LightOn
 }
 
-// UpdateWater 水温 water を受け取り、加熱を始めてから最初の水温が目標を超えていたら WarmWater で知らせる
+// UpdateWater 水温 water を受け取り、加熱を始めてから最初の水温が目標＋ warmWaterMargin を超えていたら WarmWater で知らせる（その境以下に下がったら解く）
 //
 // water には検証済みの値だけ渡す（測り終えて safety.Status.Water が Valid のとき）
 func (m *Machine) UpdateWater(water temperature.MilliCelsius) {
@@ -232,10 +241,10 @@ func (m *Machine) UpdateWater(water temperature.MilliCelsius) {
 	}
 	if m.waterPending {
 		m.waterPending = false
-		m.warmWater = water > m.Selected().Target
+		m.warmWater = water > m.warmLimit()
 		return
 	}
-	if water <= m.Selected().Target {
+	if water <= m.warmLimit() {
 		m.warmWater = false
 	}
 }
@@ -271,10 +280,16 @@ func (m *Machine) Stop(f Fault, buttonHeld bool) Action {
 	return StopHeating | LightOff | PlayAlarm
 }
 
+// warmLimit 湯が熱すぎると知らせる水温の境（これより高ければ知らせる）
+func (m *Machine) warmLimit() temperature.MilliCelsius {
+	return m.Selected().Target + warmWaterMargin
+}
+
 // release 時刻 now にボタンが離された
 func (m *Machine) release(now time.Time) Action {
 	action := m.checkLongPress(now)
-	if action == NoAction && m.held && m.state == Holding {
+	// 加熱中に押し始め、押している間に保温へ移った押下は延長にしない（延長を頼んだつもりがないため）
+	if action == NoAction && m.held && m.state == Holding && m.heldIn == Holding {
 		action = ExtendHolding
 	}
 	m.held = false

@@ -58,6 +58,13 @@ func (a *app) notifyRestart() {
 }
 
 // step 時刻 now のメインループ 1 周分
+//
+// 安全のため、次の順番を崩さない
+//  1. 操作（ClearFault）→ monitor.Reset を monitor.Update より前に呼ぶ
+//     後に呼ぶと、このループの判定（止める理由）を Reset で消してしまい、異常のまま加熱を許す判定をヒーターに渡し得る
+//  2. monitor.Update → react（Stop で状態を Stopped にする）→ 状態を読み直してから driver.Update
+//     react より前に読んだ状態を使うと、止めたループで加熱中のままヒーターを決めることになる
+//  3. driver には同じループの status を渡す（前のループの判定だと、止めた直後の 1 周だけゲートが ON に残り得る）
 func (a *app) step(now time.Time) {
 	rotate(a.panel, a.encoder.Take())
 
@@ -67,7 +74,7 @@ func (a *app) step(now time.Time) {
 		action |= a.panel.Button(change)
 	}
 	action |= a.panel.Tick(now)
-	// 確かめたら、このループの判定から最初からやり直す（Update より前に呼ぶ）
+	// 確かめたら、このループの判定から最初からやり直す（順番 1: Update より前に呼ぶ）
 	if action.Has(ui.ClearFault) {
 		a.monitor.Reset()
 		println("fault cleared")
@@ -87,9 +94,11 @@ func (a *app) step(now time.Time) {
 		Water:    a.probes.Water(),
 		Sake:     a.probes.Sake(),
 	})
+	// 順番 2: 止める理由があればここで Stopped にする
 	action |= react(a.panel, status, measured, a.button.Active(), now)
 
 	// ヒーターは Action のエッジではなく、このループの状態と判定から毎回決める（止めたループですぐ Low になる）
+	// 順番 2・3: react のあとの状態を読み直し、同じループの status を渡す
 	out := a.driver.Update(heater.Input{
 		Now:      now,
 		Running:  a.panel.State().Phase() != safety.Idle,

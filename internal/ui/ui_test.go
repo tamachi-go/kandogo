@@ -203,31 +203,6 @@ func TestMachine(t *testing.T) {
 			},
 			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, reached, stopped}},
 		},
-		// 保温中の短押しで延長を頼む
-		{
-			name: "short press while holding extends",
-			events: []event{
-				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
-				press(6000 * ms), release(6100 * ms), tick(8000 * ms),
-			},
-			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
-		},
-		{
-			name: "just under the long press while holding extends",
-			events: []event{
-				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
-				press(6000 * ms), tick(6999 * ms), release(6999 * ms),
-			},
-			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
-		},
-		// 決定に使った押下を保温に入ってから離しても延長しない（受け付けた押下ではないため）
-		{
-			name: "releasing the deciding press after reaching does not extend",
-			events: []event{
-				press(0), sake(500*ms, 30*temperature.Degree), release(800 * ms),
-			},
-			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached}},
-		},
 		// 中止に使った押下を離して押し直すまで決定しない
 		{
 			name: "abort press is not reused to decide",
@@ -660,39 +635,47 @@ func TestMachineWarmWater(t *testing.T) {
 	ms := time.Millisecond
 	// HINATAKAN（30℃）を選ぶ
 	target := 30 * temperature.Degree
+	// limit これより熱ければ知らせる（目標＋ warmWaterMargin）
+	limit := target + warmWaterMargin
 	tests := []struct {
 		name   string
 		events []event
 		want   bool
 	}{
-		{name: "selecting", events: []event{water(0, target+temperature.Degree)}, want: false},
-		{name: "water above target at start", events: []event{press(0), water(1000*ms, target+1)}, want: true},
-		{name: "water at target at start", events: []event{press(0), water(1000*ms, target)}, want: false},
+		{name: "selecting", events: []event{water(0, limit+1)}, want: false},
+		{name: "water above the limit at start", events: []event{press(0), water(1000*ms, limit+1)}, want: true},
+		{name: "water at the limit at start", events: []event{press(0), water(1000*ms, limit)}, want: false},
+		// 保温の水温の目標（目標＋2℃）くらいの湯は知らせない
 		{
-			name:   "cleared when water falls to target",
-			events: []event{press(0), water(1000*ms, target+1), water(2000*ms, target)},
+			name:   "slightly warm water at start",
+			events: []event{press(0), water(1000*ms, target+2*temperature.Degree)},
 			want:   false,
 		},
 		{
-			name:   "stays while water is above target",
-			events: []event{press(0), water(1000*ms, target+1), water(2000*ms, target+1)},
+			name:   "cleared when water falls to the limit",
+			events: []event{press(0), water(1000*ms, limit+1), water(2000*ms, limit)},
+			want:   false,
+		},
+		{
+			name:   "stays while water is above the limit",
+			events: []event{press(0), water(1000*ms, limit+1), water(2000*ms, limit+1)},
 			want:   true,
 		},
-		// 加熱が進んで水温が目標を超えても、始めたときに超えていなければ知らせない
+		// 加熱が進んで水温が境を超えても、始めたときに超えていなければ知らせない
 		{
-			name:   "water rising above target later",
-			events: []event{press(0), water(1000*ms, target-1), water(2000*ms, target+temperature.Degree)},
+			name:   "water rising above the limit later",
+			events: []event{press(0), water(1000*ms, target-1), water(2000*ms, limit+temperature.Degree)},
 			want:   false,
 		},
 		{
 			name:   "not shown while holding",
-			events: []event{press(0), water(1000*ms, target+1), sake(2000*ms, target)},
+			events: []event{press(0), water(1000*ms, limit+1), sake(2000*ms, target)},
 			want:   false,
 		},
 		{
 			name: "checked again on restart",
 			events: []event{
-				press(0), release(100 * ms), water(1000*ms, target+1),
+				press(0), release(100 * ms), water(1000*ms, limit+1),
 				press(2000 * ms), tick(3000 * ms), release(3100 * ms),
 				press(4000 * ms), water(5000*ms, target-1),
 			},
@@ -729,6 +712,69 @@ func TestStatePhase(t *testing.T) {
 
 			if got := tt.state.Phase(); got != tt.want {
 				t.Errorf("State(%d).Phase() = %d, want %d", int(tt.state), got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMachineExtendHolding(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	reached := PlayReached | LightOn
+	tests := []struct {
+		name   string
+		events []event
+		want   result
+	}{
+		// 保温中の短押しで延長を頼む
+		{
+			name: "short press while holding extends",
+			events: []event{
+				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
+				press(6000 * ms), release(6100 * ms), tick(8000 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
+		},
+		{
+			name: "just under the long press while holding extends",
+			events: []event{
+				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
+				press(6000 * ms), tick(6999 * ms), release(6999 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
+		},
+		// 加熱中に押し始め、押している間に保温へ移って短く離しても延長しない
+		{
+			name: "press started while heating does not extend after reaching",
+			events: []event{
+				press(0), release(100 * ms), press(500 * ms), sake(700*ms, 30*temperature.Degree), release(900 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached}},
+		},
+		{
+			name: "next press while holding extends",
+			events: []event{
+				press(0), release(100 * ms), press(500 * ms), sake(700*ms, 30*temperature.Degree), release(900 * ms),
+				press(1500 * ms), release(1600 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
+		},
+		// 決定に使った押下を保温に入ってから離しても延長しない（受け付けた押下ではないため）
+		{
+			name: "releasing the deciding press after reaching does not extend",
+			events: []event{
+				press(0), sake(500*ms, 30*temperature.Degree), release(800 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got, _ := run(false, tt.events); !equal(got, tt.want) {
+				t.Errorf("result = %+v, want %+v", got, tt.want)
 			}
 		})
 	}
