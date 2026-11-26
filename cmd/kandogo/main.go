@@ -1,18 +1,13 @@
 // Kandogo 熱燗マシンの本体
 //
 // エンコーダーで燗のプリセットを選び、決定ボタンで加熱を始め、酒温が目標に届いたらブザーと LED で知らせて保温に移る
-// 加熱中・保温中は決定ボタンの長押しで中止する
-// ステップ3ではヒーターはまだ制御せず、常に OFF のまま画面と操作だけを動かす
+// 加熱中・保温中は決定ボタンの長押しで中止し、保温中の短押しで保温の上限を延ばす
+// ヒーターは酒温・水温から出力率を決めて時間比例で ON/OFF し、safety が異常と判定したらすぐ止めて、ボタンで確かめるまで止めたままにする
 package main
 
 import (
 	"machine"
 	"time"
-
-	"github.com/tamachi-go/kandogo/internal/preset"
-	"github.com/tamachi-go/kandogo/internal/quadrature"
-	"github.com/tamachi-go/kandogo/internal/screen"
-	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
 // ピン割り当て（CLAUDE.md のピン表と同じ）
@@ -40,94 +35,35 @@ const (
 const (
 	// loopInterval メインループの間隔
 	//
-	// ボタンの settleTime より十分短くする（OLED の転送や 1-Wire の読み取りがある回はその分延びる）
+	// ボタンの settleTime と時間比例の周期より十分短くする（OLED の転送や 1-Wire の読み取りがある回はその分延びる）
 	loopInterval = time.Millisecond
+	// heaterPeriod ヒーターの時間比例制御の周期（CLAUDE.md の 1〜2 秒）
+	//
+	// 湯の温まり方（数分）より十分短く、MOSFET の切り替えが多すぎない長さ
+	heaterPeriod = 2 * time.Second
 	// haltReportInterval 止まったあとに設定の誤りを出し直す間隔
 	haltReportInterval = 2 * time.Second
 )
 
 func main() {
 	// 起動・リセット直後に何よりも先にヒーターを OFF にする
-	heater := newHeater(heaterPin)
+	g := newGate(heaterPin)
+	// startWatchdog が印を書き直す前に、前回の運転がウォッチドッグで途切れたかを読む
+	restarted := resetByWatchdog()
 
-	led := newLight(machine.PWM0, ledPin)
-	sounds := startSoundPlayer(newBuzzer(machine.PWM6, buzzerPin))
-	encoder := newEncoder(encoderPinA, encoderPinB)
-	button := newButton(buttonPin, time.Now())
-	display := newDisplay(machine.I2C1, sdaPin, sclPin)
-	probes := newProbes(oneWirePin)
-	// 毎ループ作り直さないよう一度だけ作る（ui.Machine の中と同じ並びなので SelectedIndex がそのまま使える）
-	presets := preset.All()
-
-	panel := ui.New(button.Active())
+	a := newApp(g)
 	println("kandogo start")
+	if restarted {
+		println("restarted by watchdog: heater was stopped, press the button to continue")
+		a.notifyRestart()
+	}
+
+	// ここから先は halt などで止まり続けるとリセットされる（設定の誤りで止まるのはここより前だけ）
+	startWatchdog()
 	for {
-		now := time.Now()
-		rotate(panel, encoder.Take())
-
-		// ui の前提（Update → Button → Tick）に従い、そのあとに酒温を渡す
-		var action ui.Action
-		if change, ok := button.Update(now); ok {
-			action |= panel.Button(change)
-		}
-		action |= panel.Tick(now)
-		if probes.Poll(now) && probes.Sake().Valid {
-			action |= panel.UpdateSake(now, probes.Sake().Temp)
-		}
-		perform(action, sounds, led)
-
-		// ステップ4でここから State() に応じてヒーター出力を決める（Action のエッジでは決めない）
-		heater.Update(panel.State())
-
-		if display.Due(now) {
-			display.Show(now, screen.Render(view(panel, presets, probes, now)))
-		}
+		machine.Watchdog.Update()
+		a.step(time.Now())
 		time.Sleep(loopInterval)
-	}
-}
-
-// rotate エンコーダーから受け取った steps（向き付きのクリック数）だけ選択を動かす
-func rotate(m *ui.Machine, steps int) {
-	step := quadrature.Forward
-	if steps < 0 {
-		step = quadrature.Backward
-		steps = -steps
-	}
-	for range steps {
-		m.Rotate(step)
-	}
-}
-
-// perform ui の Action のうち、ブザーと LED の演出を行う
-//
-// ヒーターはここでは触らない（State() から毎ループ決める）
-func perform(action ui.Action, sounds soundPlayer, led light) {
-	// 決定と到達が同じループで来る（決定した時点で酒温が目標以上）と、待ちに入れられるのは 1 つだけなので到達音が捨てられる
-	// 到達のほうが知らせる意味が大きいので、そのときは到達音だけ鳴らす
-	switch {
-	case action.Has(ui.PlayReached):
-		sounds.Reached()
-	case action.Has(ui.StartHeating), action.Has(ui.StopHeating):
-		sounds.Click()
-	}
-	// 点灯と消灯が同時に来ることはないが、来たら消灯を優先する
-	switch {
-	case action.Has(ui.LightOff):
-		led.Off()
-	case action.Has(ui.LightOn):
-		led.On()
-	}
-}
-
-// view 画面の組み立てに使う値を集める
-func view(m *ui.Machine, presets []preset.Preset, p *probes, now time.Time) screen.View {
-	return screen.View{
-		State:    m.State(),
-		Presets:  presets,
-		Selected: m.SelectedIndex(),
-		Sake:     p.Sake(),
-		Water:    p.Water(),
-		Elapsed:  now.Sub(m.ReachedAt()),
 	}
 }
 
@@ -135,6 +71,7 @@ func view(m *ui.Machine, presets []preset.Preset, p *probes, now time.Time) scre
 //
 // 失敗するのはピンや周波数の指定が不正なときだけで、再試行しても直らない
 // ヒーターは main の最初に OFF にしてあり、ここでは触らない
+// ウォッチドッグを動かす前にだけ呼ぶ（動かしたあとに呼ぶとリセットされる）
 func halt(what string, err error) {
 	for {
 		println(what, "config error (fix the constants in cmd/kandogo, not the wiring):", err.Error())

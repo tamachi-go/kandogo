@@ -8,6 +8,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/debounce"
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/quadrature"
+	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
@@ -54,6 +55,26 @@ func tick(after time.Duration) event {
 func sake(after time.Duration, t temperature.MilliCelsius) event {
 	return event{after: after, apply: func(m *Machine, now time.Time) Action {
 		return m.UpdateSake(now, t)
+	}}
+}
+
+func water(after time.Duration, t temperature.MilliCelsius) event {
+	return event{after: after, apply: func(m *Machine, _ time.Time) Action {
+		m.UpdateWater(t)
+		return NoAction
+	}}
+}
+
+func holdingWarning(warning bool) event {
+	return event{apply: func(m *Machine, _ time.Time) Action {
+		return m.UpdateHolding(warning)
+	}}
+}
+
+// stop 異常 f で止める（buttonHeld はそのときのボタンの押下状態）
+func stop(after time.Duration, f Fault, buttonHeld bool) event {
+	return event{after: after, apply: func(m *Machine, _ time.Time) Action {
+		return m.Stop(f, buttonHeld)
 	}}
 }
 
@@ -182,11 +203,28 @@ func TestMachine(t *testing.T) {
 			},
 			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, reached, stopped}},
 		},
+		// 保温中の短押しで延長を頼む
 		{
-			name: "short press while holding is ignored",
+			name: "short press while holding extends",
 			events: []event{
 				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
 				press(6000 * ms), release(6100 * ms), tick(8000 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
+		},
+		{
+			name: "just under the long press while holding extends",
+			events: []event{
+				press(0), release(100 * ms), sake(5000*ms, 30*temperature.Degree),
+				press(6000 * ms), tick(6999 * ms), release(6999 * ms),
+			},
+			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
+		},
+		// 決定に使った押下を保温に入ってから離しても延長しない（受け付けた押下ではないため）
+		{
+			name: "releasing the deciding press after reaching does not extend",
+			events: []event{
+				press(0), sake(500*ms, 30*temperature.Degree), release(800 * ms),
 			},
 			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached}},
 		},
@@ -399,6 +437,7 @@ func TestStateString(t *testing.T) {
 		{state: Selecting, want: "selecting"},
 		{state: Heating, want: "heating"},
 		{state: Holding, want: "holding"},
+		{state: Stopped, want: "stopped"},
 		{state: State(-1), want: "unknown"},
 	}
 	for _, tt := range tests {
@@ -407,6 +446,289 @@ func TestStateString(t *testing.T) {
 
 			if got := tt.state.String(); got != tt.want {
 				t.Errorf("State(%d).String() = %q, want %q", int(tt.state), got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMachineStop(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	reached := PlayReached | LightOn
+	stopped := StopHeating | LightOff
+	alarm := StopHeating | LightOff | PlayAlarm
+	hot := Fault{Reason: safety.WaterTooHot}
+	tests := []struct {
+		name       string
+		buttonHeld bool
+		events     []event
+		want       result
+		wantFault  Fault
+	}{
+		{
+			name:      "stop while heating",
+			events:    []event{press(0), release(100 * ms), stop(1000*ms, hot, false)},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, alarm}},
+			wantFault: hot,
+		},
+		{
+			name: "stop while holding",
+			events: []event{
+				press(0), release(100 * ms), sake(1000*ms, 30*temperature.Degree),
+				stop(2000*ms, Fault{Reason: safety.HoldingTimeout}, false),
+			},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, reached, alarm}},
+			wantFault: Fault{Reason: safety.HoldingTimeout},
+		},
+		// 起動時にウォッチドッグのリセットを知らせる
+		{
+			name:      "stop while selecting",
+			events:    []event{stop(0, Fault{Watchdog: true}, false)},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{alarm}},
+			wantFault: Fault{Watchdog: true},
+		},
+		{
+			name: "second stop keeps the first fault",
+			events: []event{
+				press(0), release(100 * ms), stop(1000*ms, hot, false),
+				stop(2000*ms, Fault{Reason: safety.WaterSensorFault}, false),
+			},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, alarm}},
+			wantFault: hot,
+		},
+		// 確かめる
+		{
+			name:   "press clears the fault",
+			events: []event{press(0), release(100 * ms), stop(1000*ms, hot, false), press(2000 * ms)},
+			want:   result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, alarm, ClearFault}},
+		},
+		{
+			name: "the clearing press does not start heating",
+			events: []event{
+				press(0), release(100 * ms), stop(1000*ms, hot, false),
+				press(2000 * ms), tick(4000 * ms), release(4000 * ms),
+			},
+			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, alarm, ClearFault}},
+		},
+		{
+			name: "can start again after clearing",
+			events: []event{
+				press(0), release(100 * ms), stop(1000*ms, hot, false),
+				press(2000 * ms), release(2100 * ms), press(3000 * ms),
+			},
+			want: result{
+				state: Heating, name: "HINATAKAN", actions: []Action{StartHeating, alarm, ClearFault, StartHeating},
+			},
+		},
+		{
+			name:      "stays stopped without a press",
+			events:    []event{press(0), release(100 * ms), stop(1000*ms, hot, false), tick(time.Hour)},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, alarm}},
+			wantFault: hot,
+		},
+		// 止まったときに押していた押下は、離して押し直すまで確かめたとみなさない
+		{
+			name: "press held when stopped does not clear",
+			events: []event{
+				press(0), release(100 * ms), press(500 * ms), stop(1000*ms, hot, true), tick(3000 * ms),
+			},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, alarm}},
+			wantFault: hot,
+		},
+		{
+			name: "release and press after a held stop clears",
+			events: []event{
+				press(0), release(100 * ms), press(500 * ms), stop(1000*ms, hot, true),
+				release(1200 * ms), press(2000 * ms),
+			},
+			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, alarm, ClearFault}},
+		},
+		// 長押しを数えている途中で止まっても、離したときに中止や延長は起きない
+		{
+			name: "release after a stop during a long press",
+			events: []event{
+				press(0), release(100 * ms), sake(500*ms, 30*temperature.Degree), press(600 * ms),
+				stop(1000*ms, hot, true), release(1700 * ms),
+			},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, reached, alarm}},
+			wantFault: hot,
+		},
+		// 起動時の押しっぱなしのまま止まっても、離すまで確かめたとみなさない
+		{
+			name:       "held at startup then stopped",
+			buttonHeld: true,
+			events:     []event{stop(0, Fault{Watchdog: true}, true), press(100 * ms)},
+			want:       result{state: Stopped, name: "HINATAKAN", actions: []Action{alarm}},
+			wantFault:  Fault{Watchdog: true},
+		},
+		{
+			name:      "rotation while stopped is ignored",
+			events:    slices.Concat([]event{stop(0, hot, false)}, rotateTimes(quadrature.Forward, 2)),
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{alarm}},
+			wantFault: hot,
+		},
+		{
+			name: "reading while stopped does not reach",
+			events: []event{
+				press(0), release(100 * ms), stop(1000*ms, hot, false), sake(2000*ms, 60*temperature.Degree),
+			},
+			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, alarm}},
+			wantFault: hot,
+		},
+		{
+			name: "abort is unaffected",
+			events: []event{
+				press(0), release(100 * ms), press(200 * ms), tick(1200 * ms),
+			},
+			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, stopped}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, m := run(tt.buttonHeld, tt.events)
+			if !equal(got, tt.want) {
+				t.Errorf("result = %+v, want %+v", got, tt.want)
+			}
+			if got := m.Fault(); got != tt.wantFault {
+				t.Errorf("Fault() = %+v, want %+v", got, tt.wantFault)
+			}
+		})
+	}
+}
+
+func TestMachineUpdateHolding(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	reached := PlayReached | LightOn
+	holding := []event{press(0), release(100 * ms), sake(1000*ms, 30*temperature.Degree)}
+	tests := []struct {
+		name   string
+		events []event
+		want   []Action
+	}{
+		{
+			name:   "warns once",
+			events: slices.Concat(holding, []event{holdingWarning(true), holdingWarning(true)}),
+			want:   []Action{StartHeating, reached, PlayWarning},
+		},
+		{
+			name: "warns again after extension clears the warning",
+			events: slices.Concat(holding, []event{
+				holdingWarning(true), holdingWarning(false), holdingWarning(true),
+			}),
+			want: []Action{StartHeating, reached, PlayWarning, PlayWarning},
+		},
+		{
+			name:   "no warning",
+			events: slices.Concat(holding, []event{holdingWarning(false)}),
+			want:   []Action{StartHeating, reached},
+		},
+		{
+			name:   "ignored while heating",
+			events: []event{press(0), holdingWarning(true)},
+			want:   []Action{StartHeating},
+		},
+		{
+			name: "warns again after restart",
+			events: slices.Concat(holding, []event{
+				holdingWarning(true), press(2000 * ms), tick(3000 * ms), release(3100 * ms),
+				press(4000 * ms), sake(5000*ms, 30*temperature.Degree), holdingWarning(true),
+			}),
+			want: []Action{
+				StartHeating, reached, PlayWarning, StopHeating | LightOff, StartHeating, reached, PlayWarning,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got, _ := run(false, tt.events); !slices.Equal(got.actions, tt.want) {
+				t.Errorf("actions = %v, want %v", got.actions, tt.want)
+			}
+		})
+	}
+}
+
+func TestMachineWarmWater(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	// HINATAKAN（30℃）を選ぶ
+	target := 30 * temperature.Degree
+	tests := []struct {
+		name   string
+		events []event
+		want   bool
+	}{
+		{name: "selecting", events: []event{water(0, target+temperature.Degree)}, want: false},
+		{name: "water above target at start", events: []event{press(0), water(1000*ms, target+1)}, want: true},
+		{name: "water at target at start", events: []event{press(0), water(1000*ms, target)}, want: false},
+		{
+			name:   "cleared when water falls to target",
+			events: []event{press(0), water(1000*ms, target+1), water(2000*ms, target)},
+			want:   false,
+		},
+		{
+			name:   "stays while water is above target",
+			events: []event{press(0), water(1000*ms, target+1), water(2000*ms, target+1)},
+			want:   true,
+		},
+		// 加熱が進んで水温が目標を超えても、始めたときに超えていなければ知らせない
+		{
+			name:   "water rising above target later",
+			events: []event{press(0), water(1000*ms, target-1), water(2000*ms, target+temperature.Degree)},
+			want:   false,
+		},
+		{
+			name:   "not shown while holding",
+			events: []event{press(0), water(1000*ms, target+1), sake(2000*ms, target)},
+			want:   false,
+		},
+		{
+			name: "checked again on restart",
+			events: []event{
+				press(0), release(100 * ms), water(1000*ms, target+1),
+				press(2000 * ms), tick(3000 * ms), release(3100 * ms),
+				press(4000 * ms), water(5000*ms, target-1),
+			},
+			want: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if _, m := run(false, tt.events); m.WarmWater() != tt.want {
+				t.Errorf("WarmWater() = %t, want %t", m.WarmWater(), tt.want)
+			}
+		})
+	}
+}
+
+func TestStatePhase(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		state State
+		want  safety.Phase
+	}{
+		{state: Selecting, want: safety.Idle},
+		{state: Heating, want: safety.Heating},
+		{state: Holding, want: safety.Holding},
+		{state: Stopped, want: safety.Idle},
+		{state: State(-1), want: safety.Idle},
+	}
+	for _, tt := range tests {
+		t.Run(tt.state.String(), func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.state.Phase(); got != tt.want {
+				t.Errorf("State(%d).Phase() = %d, want %d", int(tt.state), got, tt.want)
 			}
 		})
 	}

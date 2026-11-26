@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/preset"
+	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
@@ -113,14 +114,113 @@ func TestRender(t *testing.T) {
 				Sake:     Reading{Temp: 50 * temperature.Degree, Valid: true},
 				Water:    Reading{Temp: -1250, Valid: true},
 				Elapsed:  5*time.Minute + 7*time.Second + 900*time.Millisecond,
+				// 延長しきったあと（CanExtend が false）
+				HoldingLeft: 54*time.Minute + 53*time.Second,
 			},
 			want: Lines{
 				"KEEP      05:07",
 				"ATSUKAN   50C",
 				"SAKE  50.0C",
 				"WATER -1.3C",
-				"",
+				"LEFT  54:53",
 				"HOLD BTN TO STOP",
+			},
+		},
+		{
+			name: "heating with warm water",
+			view: View{State: ui.Heating, Presets: preset.All(), Selected: 0, Sake: sake, Water: water, WarmWater: true},
+			want: Lines{
+				"HEATING",
+				"HINATAKAN 30C",
+				"SAKE  32.5C",
+				"WATER 45.1C",
+				"WATER TOO WARM",
+				"HOLD BTN TO STOP",
+			},
+		},
+		{
+			name: "warm water is not shown while holding",
+			view: View{State: ui.Holding, Presets: preset.All(), Selected: 0, Sake: sake, Water: water, WarmWater: true},
+			want: Lines{
+				"KEEP      00:00",
+				"HINATAKAN 30C",
+				"SAKE  32.5C",
+				"WATER 45.1C",
+				"LEFT  00:00",
+				"HOLD BTN TO STOP",
+			},
+		},
+		{
+			name: "holding can extend",
+			view: View{
+				State:       ui.Holding,
+				Presets:     preset.All(),
+				Selected:    2,
+				Sake:        sake,
+				Water:       water,
+				Elapsed:     time.Minute,
+				HoldingLeft: 119 * time.Minute,
+				CanExtend:   true,
+			},
+			want: Lines{
+				"KEEP      01:00",
+				"NURUKAN   40C",
+				"SAKE  32.5C",
+				"WATER 45.1C",
+				"LEFT  119:00",
+				"TAP:MORE HOLD:STOP",
+			},
+		},
+		{
+			name: "holding warning",
+			view: View{
+				State:          ui.Holding,
+				Presets:        preset.All(),
+				Selected:       2,
+				Sake:           sake,
+				Water:          water,
+				Elapsed:        115 * time.Minute,
+				HoldingLeft:    4*time.Minute + 59*time.Second,
+				HoldingWarning: true,
+				CanExtend:      true,
+			},
+			want: Lines{
+				"KEEP      115:00",
+				"NURUKAN   40C",
+				"SAKE  32.5C",
+				"WATER 45.1C",
+				"LEFT  04:59 !",
+				"TAP:MORE HOLD:STOP",
+			},
+		},
+		{
+			name: "stopped",
+			view: View{
+				State:    ui.Stopped,
+				Presets:  preset.All(),
+				Selected: 2,
+				Water:    water,
+				Fault:    ui.Fault{Reason: safety.SakeSensorFault},
+			},
+			want: Lines{
+				"STOPPED",
+				"SAKE SENSOR ERR",
+				"CHECK SAKE PROBE",
+				"SAKE  --.-C",
+				"WATER 45.1C",
+				"PRESS BTN TO OK",
+			},
+		},
+		{
+			name: "stopped by watchdog",
+			view: View{State: ui.Stopped, Presets: preset.All(), Fault: ui.Fault{Watchdog: true}},
+			want: Lines{
+				"STOPPED",
+				"WATCHDOG RESET",
+				"HEATER WAS STOPPED",
+				"SAKE  --.-C",
+				"WATER --.-C",
+				"PRESS BTN TO OK",
 			},
 		},
 	}
@@ -157,6 +257,7 @@ func TestRenderFitsColumns(t *testing.T) {
 		{name: "selecting", state: ui.Selecting},
 		{name: "heating", state: ui.Heating},
 		{name: "holding", state: ui.Holding},
+		{name: "stopped", state: ui.Stopped},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -165,12 +266,17 @@ func TestRenderFitsColumns(t *testing.T) {
 			for i, p := range preset.All() {
 				for _, r := range readings {
 					v := View{
-						State:    tt.state,
-						Presets:  preset.All(),
-						Selected: i,
-						Sake:     r,
-						Water:    r,
-						Elapsed:  999 * time.Minute,
+						State:          tt.state,
+						Presets:        preset.All(),
+						Selected:       i,
+						Sake:           r,
+						Water:          r,
+						Elapsed:        999 * time.Minute,
+						HoldingLeft:    999 * time.Minute,
+						HoldingWarning: true,
+						CanExtend:      true,
+						WarmWater:      true,
+						Fault:          ui.Fault{Reason: safety.WaterSensorFault},
 					}
 					for i, line := range Render(v) {
 						if len(line) > Columns {
@@ -204,6 +310,42 @@ func TestClock(t *testing.T) {
 
 			if got := clock(tt.in); got != tt.want {
 				t.Errorf("clock(%v) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFaultText(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		fault     ui.Fault
+		wantCause string
+	}{
+		{name: "water sensor", fault: ui.Fault{Reason: safety.WaterSensorFault}, wantCause: "WATER SENSOR ERR"},
+		{name: "sake sensor", fault: ui.Fault{Reason: safety.SakeSensorFault}, wantCause: "SAKE SENSOR ERR"},
+		{name: "water too hot", fault: ui.Fault{Reason: safety.WaterTooHot}, wantCause: "WATER TOO HOT"},
+		{name: "rising too fast", fault: ui.Fault{Reason: safety.RisingTooFast}, wantCause: "DRY HEAT?"},
+		{name: "not rising", fault: ui.Fault{Reason: safety.NotRising}, wantCause: "NOT HEATING"},
+		{name: "heating timeout", fault: ui.Fault{Reason: safety.HeatingTimeout}, wantCause: "TIMEOUT"},
+		{name: "holding timeout", fault: ui.Fault{Reason: safety.HoldingTimeout}, wantCause: "HOLD TIMEOUT"},
+		{name: "watchdog", fault: ui.Fault{Watchdog: true}, wantCause: "WATCHDOG RESET"},
+		{name: "none", fault: ui.Fault{}, wantCause: "UNKNOWN ERROR"},
+		{name: "unknown", fault: ui.Fault{Reason: safety.Reason(-1)}, wantCause: "UNKNOWN ERROR"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cause, hint := faultText(tt.fault)
+			if cause != tt.wantCause {
+				t.Errorf("faultText(%+v) cause = %q, want %q", tt.fault, cause, tt.wantCause)
+			}
+			for _, text := range []string{cause, hint} {
+				if len(text) > Columns {
+					t.Errorf("faultText(%+v) %q has %d chars, want at most %d", tt.fault, text, len(text), Columns)
+				}
 			}
 		})
 	}

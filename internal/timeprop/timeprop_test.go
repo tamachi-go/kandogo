@@ -300,3 +300,65 @@ func TestZeroValueNeverOn(t *testing.T) {
 		})
 	}
 }
+
+func TestCurrent(t *testing.T) {
+	t.Parallel()
+
+	// 25% で周期を始め、周期の途中（midCycle）で出力率を変えたあとの Current
+	const midCycle = 250 * time.Millisecond
+	tests := []struct {
+		name          string
+		to            Permille
+		wantThisCycle Permille
+		wantNextCycle Permille
+	}{
+		{name: "raise waits for next cycle", to: 750, wantThisCycle: 250, wantNextCycle: 750},
+		{name: "lower applies now", to: 100, wantThisCycle: 100, wantNextCycle: 100},
+		{name: "off applies now", to: Off, wantThisCycle: Off, wantNextCycle: Off},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newTestController(t, 250)
+			if got := c.Current(); got != Off {
+				t.Errorf("Current() before the first On = %v, want %v", got, Off)
+			}
+			c.On(base())
+			c.SetDuty(tt.to)
+			c.On(base().Add(midCycle))
+			if got := c.Current(); got != tt.wantThisCycle {
+				t.Errorf("Current() in this cycle = %v, want %v", got, tt.wantThisCycle)
+			}
+			c.On(base().Add(testPeriod))
+			if got := c.Current(); got != tt.wantNextCycle {
+				t.Errorf("Current() in the next cycle = %v, want %v", got, tt.wantNextCycle)
+			}
+		})
+	}
+}
+
+func TestCurrentAfterGoingBack(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		duty Permille
+	}{
+		{name: "50%", duty: 500},
+		{name: "full", duty: Full},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newTestController(t, tt.duty)
+			c.On(base())
+			// 周期の始まりより前に戻るとその周期は OFF にするので、Current も Off にする
+			c.On(base().Add(-testStep))
+			if got := c.Current(); got != Off {
+				t.Errorf("Current() after going back = %v, want %v", got, Off)
+			}
+		})
+	}
+}

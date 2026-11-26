@@ -1,0 +1,88 @@
+// Package heater 安全判定と操作画面の状態から、ヒーターのゲートを今 ON にするかを決める
+//
+// 出力率は internal/bath で決め、internal/timeprop の時間比例で ON/OFF にする
+// ゲートを ON にするのは「運転中（加熱中・保温中）」かつ「safety が ON にしてよいと判定した」かつ「時間比例で ON の時間」のときだけ
+// 実際のピンは呼び出し側が動かすので、machine に依存せずホストでテストできる
+package heater
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/tamachi-go/kandogo/internal/bath"
+	"github.com/tamachi-go/kandogo/internal/safety"
+	"github.com/tamachi-go/kandogo/internal/temperature"
+	"github.com/tamachi-go/kandogo/internal/timeprop"
+)
+
+// Input Update に渡す、その時点の状況
+type Input struct {
+	Now time.Time
+	// Running 操作画面が加熱中か保温中か（ui.Heating / ui.Holding）
+	Running bool
+	// Status 同じループで safety.Monitor.Update が返した判定
+	Status safety.Status
+	// Measured 同じループで温度を測り終えたか（bath はこのときだけ進める）
+	Measured bool
+	// Target 目標の酒温
+	Target temperature.MilliCelsius
+}
+
+// Output Update の結果
+type Output struct {
+	// On ゲートを High（ヒーター ON）にするか
+	On bool
+	// Duty 実際にゲートを動かしている出力率（次のループで safety.Input.Duty に渡す）
+	//
+	// ゲートを止めているときは timeprop.Off
+	Duty timeprop.Permille
+}
+
+// Driver 出力率を決めてゲートの ON/OFF に変える
+//
+// 運転を始めるとき・safety が ON を許さなかったあとに再開するときに bath を Reset する
+// （bath は返した出力率がそのままヒーターに出る前提で積分するため、止めている間は進めない）
+// 排他しないので goroutine 間で共有しない
+type Driver struct {
+	bath bath.Controller
+	prop *timeprop.Controller
+	// driving 前回の Update でゲートを動かしていた（false から true になったら bath を Reset する）
+	driving bool
+}
+
+// New 時間比例の周期 period の Driver を返す
+//
+// period が 0 以下ならエラーを返す
+func New(period time.Duration) (*Driver, error) {
+	prop, err := timeprop.New(period)
+	if err != nil {
+		return nil, fmt.Errorf("heater: %w", err)
+	}
+	return &Driver{prop: prop}, nil
+}
+
+// Update in から今ゲートを ON にするかと、そのときの出力率を返す
+//
+// メインループで毎回呼び、返した On をそのままゲートに出す（周期より十分短い間隔で呼ぶこと）
+func (d *Driver) Update(in Input) Output {
+	if !in.Running || !in.Status.HeatAllowed || in.Status.Reason != safety.None {
+		d.driving = false
+		// 再開したとき、測るまでの間に前の出力率で ON にしないよう落としておく
+		d.prop.SetDuty(timeprop.Off)
+		return Output{Duty: timeprop.Off}
+	}
+	if !d.driving {
+		d.driving = true
+		d.bath.Reset()
+	}
+	if in.Measured {
+		d.prop.SetDuty(d.bath.Update(bath.Input{
+			Now:    in.Now,
+			Target: in.Target,
+			Water:  in.Status.Water,
+			Sake:   in.Status.Sake,
+		}))
+	}
+	on := d.prop.On(in.Now)
+	return Output{On: on, Duty: d.prop.Current()}
+}

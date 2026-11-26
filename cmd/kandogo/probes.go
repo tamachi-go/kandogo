@@ -8,7 +8,6 @@ import (
 	"tinygo.org/x/drivers/onewire"
 
 	"github.com/tamachi-go/kandogo/internal/romcode"
-	"github.com/tamachi-go/kandogo/internal/screen"
 	"github.com/tamachi-go/kandogo/internal/thermometer"
 )
 
@@ -32,11 +31,13 @@ const (
 )
 
 // probes 水温と酒温のプローブを、メインループを止めずに測る
+//
+// 読み取りの検証（跳んだ値や続けて読めないこと）は internal/safety が行うので、ここでは結果をそのまま渡す
 type probes struct {
 	poller *thermometer.Poller
-	// water / sake 最後に測った温度（読めなかったら Valid が false）
-	water screen.Reading
-	sake  screen.Reading
+	// water / sake 最後に測った結果（読めなかったら Err が nil 以外）
+	water thermometer.Result
+	sake  thermometer.Result
 }
 
 // newProbes pin の 1-Wire バス上の水温・酒温のプローブを測る probes を返す
@@ -55,27 +56,26 @@ func (p *probes) Poll(now time.Time) bool {
 	if !ok {
 		return false
 	}
-	p.water = reading("water", results[waterIndex])
-	p.sake = reading("sake", results[sakeIndex])
+	p.water = report("water", results[waterIndex])
+	p.sake = report("sake", results[sakeIndex])
 	return true
 }
 
-// reading r を画面に出す値にし、読めなかったときは理由をシリアルに出す
-func reading(name string, r thermometer.Result) screen.Reading {
+// report 読めなかったときは理由をシリアルに出し、r をそのまま返す
+func report(name string, r thermometer.Result) thermometer.Result {
 	if r.Err != nil {
 		println(name, "probe:", r.Err.Error())
-		return screen.Reading{}
 	}
-	return screen.Reading{Temp: r.Temp, Valid: true}
+	return r
 }
 
-// Sake 最後に測った酒温を返す（読めなかったら Valid が false）
-func (p *probes) Sake() screen.Reading {
+// Sake 最後に測った酒温の結果を返す
+func (p *probes) Sake() thermometer.Result {
 	return p.sake
 }
 
-// Water 最後に測った水温を返す（読めなかったら Valid が false）
-func (p *probes) Water() screen.Reading {
+// Water 最後に測った水温の結果を返す
+func (p *probes) Water() thermometer.Result {
 	return p.water
 }
 

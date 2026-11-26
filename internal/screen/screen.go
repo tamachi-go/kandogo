@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/preset"
+	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
@@ -40,6 +41,17 @@ const (
 	heatingTitle = "HEATING"
 	keepTitle    = "KEEP"
 	stopHint     = "HOLD BTN TO STOP"
+	// extendHint 保温を延ばせるとき、短押しで延長・長押しで中止を 1 行で知らせる
+	extendHint = "TAP:MORE HOLD:STOP"
+	// warmWaterNotice 加熱を始めたときに湯が目標より熱かった（湯をうめてもらう）
+	warmWaterNotice = "WATER TOO WARM"
+	// leftLabel 保温を止めるまでの残り時間の名前
+	leftLabel = "LEFT"
+	// warningMark 残り時間が少ないときに残り時間の後ろに付ける
+	warningMark = " !"
+
+	stoppedTitle = "STOPPED"
+	confirmHint  = "PRESS BTN TO OK"
 
 	secondsPerMinute = 60
 	// clockDigits 経過時間の分・秒をゼロ埋めする桁数
@@ -66,6 +78,14 @@ type View struct {
 	Water    Reading
 	// Elapsed 目標に到達してからの時間（保温中だけ使う）
 	Elapsed time.Duration
+	// HoldingLeft / HoldingWarning / CanExtend safety.Status の保温の残り時間・警告・延長できるか（保温中だけ使う）
+	HoldingLeft    time.Duration
+	HoldingWarning bool
+	CanExtend      bool
+	// WarmWater 加熱を始めたときに湯が目標より熱かった（ui.Machine.WarmWater、加熱中だけ使う）
+	WarmWater bool
+	// Fault 止めた原因（停止中だけ使う）
+	Fault ui.Fault
 }
 
 // Lines 画面の上から順に並べた行（空文字列の行は何も出さない）
@@ -82,6 +102,8 @@ func Render(v View) Lines {
 		return heating(v)
 	case ui.Holding:
 		return holding(v)
+	case ui.Stopped:
+		return stopped(v)
 	case ui.Selecting:
 	}
 	return selecting(v)
@@ -110,21 +132,80 @@ func heating(v View) Lines {
 		presetLine(v.Presets[v.Selected]),
 		sakeLine(v.Sake),
 		waterLine(v.Water),
-		"",
+		warmWaterLine(v.WarmWater),
 		stopHint,
 	}
 }
 
-// holding 到達からの経過時間、決めたプリセットと目標、酒温・水温
+// holding 到達からの経過時間、決めたプリセットと目標、酒温・水温、保温を止めるまでの残り時間
 func holding(v View) Lines {
+	hint := stopHint
+	if v.CanExtend {
+		hint = extendHint
+	}
 	return Lines{
 		padRight(keepTitle, nameWidth) + clock(v.Elapsed),
 		presetLine(v.Presets[v.Selected]),
 		sakeLine(v.Sake),
 		waterLine(v.Water),
-		"",
-		stopHint,
+		leftLine(v.HoldingLeft, v.HoldingWarning),
+		hint,
 	}
+}
+
+// stopped 止めた原因と確かめ方、酒温・水温
+func stopped(v View) Lines {
+	cause, hint := faultText(v.Fault)
+	return Lines{
+		stoppedTitle,
+		cause,
+		hint,
+		sakeLine(v.Sake),
+		waterLine(v.Water),
+		confirmHint,
+	}
+}
+
+// faultText 止めた原因 f の短い説明と、利用者に確かめてほしいことを返す
+func faultText(f ui.Fault) (cause, hint string) {
+	if f.Watchdog {
+		return "WATCHDOG RESET", "HEATER WAS STOPPED"
+	}
+	switch f.Reason {
+	case safety.WaterSensorFault:
+		return "WATER SENSOR ERR", "CHECK WATER PROBE"
+	case safety.SakeSensorFault:
+		return "SAKE SENSOR ERR", "CHECK SAKE PROBE"
+	case safety.WaterTooHot:
+		return "WATER TOO HOT", "LET IT COOL DOWN"
+	case safety.RisingTooFast:
+		return "DRY HEAT?", "CHECK WATER LEVEL"
+	case safety.NotRising:
+		return "NOT HEATING", "CHECK HEATER"
+	case safety.HeatingTimeout:
+		return "TIMEOUT", "HEATING TOO LONG"
+	case safety.HoldingTimeout:
+		return "HOLD TIMEOUT", "CHECK WATER LEVEL"
+	case safety.None:
+	}
+	return "UNKNOWN ERROR", ""
+}
+
+// warmWaterLine 加熱を始めたときに湯が熱すぎたら知らせる行（そうでなければ空）
+func warmWaterLine(warm bool) string {
+	if !warm {
+		return ""
+	}
+	return warmWaterNotice
+}
+
+// leftLine 保温を止めるまでの残り時間を "LEFT  119:59" の形で返す（warning なら後ろに印を付ける）
+func leftLine(left time.Duration, warning bool) string {
+	line := padRight(leftLabel, labelWidth) + clock(left)
+	if warning {
+		line += warningMark
+	}
+	return line
 }
 
 // listStart 選んでいる位置 selected が見えるよう、count 個のプリセットのうち一覧の先頭に出す位置を返す

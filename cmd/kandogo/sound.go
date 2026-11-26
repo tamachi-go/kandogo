@@ -18,6 +18,12 @@ const (
 	shortBeep    = 100 * time.Millisecond
 	shortGap     = 100 * time.Millisecond
 	reachedCount = 3
+	// alarmBeep 異常で止めたときに鳴らす長さ（ほかの音と聞き分けられるよう 1 回を長くする）
+	alarmBeep = time.Second
+	// warningBeep / warningGap / warningCount 保温の残りが少ないときの音（到達音より長めの 2 回）
+	warningBeep  = 300 * time.Millisecond
+	warningGap   = 200 * time.Millisecond
+	warningCount = 2
 	// soundQueueSize 鳴らしている途中に待たせておけるパターンの数（あふれた分は鳴らさない）
 	soundQueueSize = 1
 )
@@ -61,6 +67,8 @@ type soundPlayer struct {
 	queue   chan<- beep.Pattern
 	click   beep.Pattern
 	reached beep.Pattern
+	alarm   beep.Pattern
+	warning beep.Pattern
 }
 
 // startSoundPlayer b を鳴らす goroutine を起動して soundPlayer を返す
@@ -75,10 +83,22 @@ func startSoundPlayer(b buzzer) soundPlayer {
 		queue:   queue,
 		click:   beep.Pattern{{On: shortBeep}},
 		reached: beep.Repeat(beep.Tone{On: shortBeep, Off: shortGap}, reachedCount),
+		alarm:   beep.Pattern{{On: alarmBeep}},
+		warning: beep.Repeat(beep.Tone{On: warningBeep, Off: warningGap}, warningCount),
 	}
 }
 
-// Click 決定・中止の操作音を鳴らす
+// Alarm 異常で止めたことを知らせる音を鳴らす
+func (s soundPlayer) Alarm() {
+	s.play(s.alarm)
+}
+
+// Warning 保温の残り時間が少ないことを知らせる音を鳴らす
+func (s soundPlayer) Warning() {
+	s.play(s.warning)
+}
+
+// Click 決定・中止・確認・延長の操作音を鳴らす
 func (s soundPlayer) Click() {
 	s.play(s.click)
 }
