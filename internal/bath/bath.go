@@ -119,6 +119,9 @@ type Controller struct {
 	// lastNow 最後に温度を使えた Update の時刻（started が false なら使わない）
 	lastNow time.Time
 	started bool
+	// setpoint 最後の Update で狙った水温の目標（aiming が false なら使わない）
+	setpoint temperature.MilliCelsius
+	aiming   bool
 }
 
 // Update in の温度から、次の周期の出力率を返す
@@ -127,6 +130,7 @@ type Controller struct {
 // 水温か酒温が読めないときは Off を返し、積分は進めない
 // 酒温が目標を sakeCutoff 以上超えたときも Off を返す
 func (c *Controller) Update(in Input) timeprop.Permille {
+	c.aiming = false
 	if !in.Water.Valid || !in.Sake.Valid {
 		return timeprop.Off
 	}
@@ -135,10 +139,19 @@ func (c *Controller) Update(in Input) timeprop.Permille {
 		return timeprop.Off
 	}
 	waterTarget := c.waterTarget(in.Target, in.Sake.Temp)
+	c.setpoint, c.aiming = waterTarget, true
 	duty := c.heat(waterTarget, in.Water.Temp, elapsed)
 	// フル出力のときと水温の目標が上限のときは、水温の目標を上げても効かないので trim を増やさない
 	c.addTrim(in.Target, in.Sake.Temp, elapsed, duty == timeprop.Full || waterTarget >= waterCeiling)
 	return duty
+}
+
+// WaterSetpoint 最後の Update で狙った水温の目標を返す
+//
+// その Update が水温の目標を決めずに Off を返したとき（読めない温度・酒温が目標を sakeCutoff 以上超えた）と、
+// Reset のあとまだ Update していないときは false を返す
+func (c *Controller) WaterSetpoint() (temperature.MilliCelsius, bool) {
+	return c.setpoint, c.aiming
 }
 
 // Reset 積分と時刻を消し、最初から制御し直す

@@ -8,6 +8,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/screen"
+	"github.com/tamachi-go/kandogo/internal/telemetry"
 	"github.com/tamachi-go/kandogo/internal/timeprop"
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
@@ -28,6 +29,8 @@ type app struct {
 	monitor safety.Monitor
 	// duty 前のループからこのループまでゲートを動かしていた出力率（safety に渡す）
 	duty timeprop.Permille
+	// start 起動した時刻（記録の経過時間の起点）
+	start time.Time
 }
 
 // newApp OFF にしてある g と、ほかの機器を用意した app を返す
@@ -49,6 +52,7 @@ func newApp(g gate) *app {
 		presets: preset.All(),
 		panel:   ui.New(b.Active()),
 		duty:    timeprop.Off,
+		start:   time.Now(),
 	}
 }
 
@@ -108,9 +112,29 @@ func (a *app) step(now time.Time) {
 	})
 	a.gate.Set(out.On)
 	a.duty = out.Duty
+	if measured {
+		a.record(now, out, status)
+	}
 
 	perform(action, extended, a.sounds, a.led)
 	if a.display.Due(now) {
 		a.display.Show(now, screen.Render(view(a.panel, a.presets, status, now)))
 	}
+}
+
+// record 測り終えた回の状態を、制御の調整のために CSV の 1 行でシリアルに出す（列は telemetry.Header）
+func (a *app) record(now time.Time, out heater.Output, status safety.Status) {
+	setpoint, aiming := a.driver.WaterSetpoint()
+	println(telemetry.Record{
+		Uptime:        now.Sub(a.start),
+		State:         a.panel.State(),
+		Target:        a.panel.Selected().Target,
+		Water:         a.probes.Water(),
+		Sake:          a.probes.Sake(),
+		WaterSetpoint: setpoint,
+		Aiming:        aiming,
+		Duty:          out.Duty,
+		On:            out.On,
+		Stop:          status.Reason,
+	}.Line())
 }

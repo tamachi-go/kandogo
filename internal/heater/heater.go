@@ -93,3 +93,13 @@ func (d *Driver) Update(in Input) Output {
 	on := d.prop.On(in.Now)
 	return Output{On: on, Duty: d.prop.Current()}
 }
+
+// WaterSetpoint bath が今狙っている水温の目標を返す（制御の調整のための記録用）
+//
+// 前回の Update でゲートを動かしていなかったときと、bath が水温の目標を決めずに Off にしているときは false を返す
+func (d *Driver) WaterSetpoint() (temperature.MilliCelsius, bool) {
+	if !d.driving {
+		return 0, false
+	}
+	return d.bath.WaterSetpoint()
+}
