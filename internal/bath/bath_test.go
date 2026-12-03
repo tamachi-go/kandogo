@@ -130,6 +130,64 @@ func TestUpdateFirstCall(t *testing.T) {
 	}
 }
 
+func TestWaterSetpoint(t *testing.T) {
+	t.Parallel()
+
+	cold := 20 * temperature.Degree
+	tests := []struct {
+		name string
+		// inputs 順に Update に渡す入力
+		inputs []Input
+		reset  bool
+		want   temperature.MilliCelsius
+		wantOK bool
+	}{
+		{name: "before update", inputs: nil, want: 0, wantOK: false},
+		{
+			name:   "aiming",
+			inputs: []Input{input(0, cold, steadySake)},
+			want:   steadyWater(),
+			wantOK: true,
+		},
+		{
+			name: "invalid reading after aiming",
+			inputs: []Input{
+				input(0, cold, steadySake),
+				{Now: base().Add(testInterval), Target: testTarget, Water: safety.Reading{}, Sake: valid(steadySake)},
+			},
+			want:   steadyWater(),
+			wantOK: false,
+		},
+		{
+			name: "sake cutoff after aiming",
+			inputs: []Input{
+				input(0, cold, steadySake),
+				input(testInterval, cold, testTarget+sakeCutoff),
+			},
+			want:   steadyWater(),
+			wantOK: false,
+		},
+		{name: "reset", inputs: []Input{input(0, cold, steadySake)}, reset: true, want: 0, wantOK: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var c Controller
+			for _, in := range tt.inputs {
+				c.Update(in)
+			}
+			if tt.reset {
+				c.Reset()
+			}
+			got, ok := c.WaterSetpoint()
+			if ok != tt.wantOK || (ok && got != tt.want) {
+				t.Errorf("WaterSetpoint() = %v, %t, want %v, %t", got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
+
 func TestUpdateInvalidReading(t *testing.T) {
 	t.Parallel()
 

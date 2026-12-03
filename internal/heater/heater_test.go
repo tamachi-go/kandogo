@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/bath"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 	"github.com/tamachi-go/kandogo/internal/timeprop"
@@ -94,6 +95,54 @@ func TestUpdateGate(t *testing.T) {
 			got := d.Update(Input{Now: base(), Running: tt.running, Status: tt.status, Measured: true, Target: nurukan})
 			if got != tt.want {
 				t.Errorf("Update() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWaterSetpoint(t *testing.T) {
+	t.Parallel()
+
+	cold := status(20*temperature.Degree, 20*temperature.Degree)
+	notAllowed := cold
+	notAllowed.HeatAllowed = false
+	// 同じ入力を渡した bath が狙う水温の目標
+	var fresh bath.Controller
+	fresh.Update(bath.Input{Now: base(), Target: nurukan, Water: cold.Water, Sake: cold.Sake})
+	coldSetpoint, _ := fresh.WaterSetpoint()
+
+	tests := []struct {
+		name string
+		// running / statuses 順に Update に渡す入力（測り終えた回として渡す）
+		running  bool
+		statuses []safety.Status
+		want     temperature.MilliCelsius
+		wantOK   bool
+	}{
+		{name: "before update", running: true, statuses: nil, want: 0, wantOK: false},
+		{name: "selecting", running: false, statuses: []safety.Status{cold}, want: 0, wantOK: false},
+		{name: "heating", running: true, statuses: []safety.Status{cold}, want: coldSetpoint, wantOK: true},
+		{
+			name:     "not allowed after heating",
+			running:  true,
+			statuses: []safety.Status{cold, notAllowed},
+			want:     0,
+			wantOK:   false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := newTestDriver(t)
+			now := base()
+			for _, st := range tt.statuses {
+				d.Update(Input{Now: now, Running: tt.running, Status: st, Measured: true, Target: nurukan})
+				now = now.Add(measureInterval)
+			}
+			got, ok := d.WaterSetpoint()
+			if ok != tt.wantOK || (ok && got != tt.want) {
+				t.Errorf("WaterSetpoint() = %v, %t, want %v, %t", got, ok, tt.want, tt.wantOK)
 			}
 		})
 	}
