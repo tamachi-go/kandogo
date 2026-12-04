@@ -1,6 +1,7 @@
 package heater
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -100,34 +101,77 @@ func TestUpdateGate(t *testing.T) {
 	}
 }
 
+// bathSetpoint 新しい bath に st の温度を 1 回渡したときに狙う水温の目標
+func bathSetpoint(t *testing.T, st safety.Status) temperature.MilliCelsius {
+	t.Helper()
+
+	var c bath.Controller
+	c.Update(bath.Input{Now: base(), Target: nurukan, Water: st.Water, Sake: st.Sake})
+	setpoint, ok := c.WaterSetpoint()
+	if !ok {
+		t.Fatalf("bath.Controller.WaterSetpoint() ok = false for %+v", st)
+	}
+	return setpoint
+}
+
 func TestWaterSetpoint(t *testing.T) {
 	t.Parallel()
 
 	cold := status(20*temperature.Degree, 20*temperature.Degree)
+	// 酒温が目標を少し超え、保温している
+	holding := status(42*temperature.Degree, nurukan+temperature.Degree/2)
+	// 酒温が目標を bath の sakeCutoff（3℃）より大きく超え、bath が水温の目標を決めずに Off にする
+	sakeTooHot := status(45*temperature.Degree, nurukan+4*temperature.Degree)
 	notAllowed := cold
 	notAllowed.HeatAllowed = false
-	// 同じ入力を渡した bath が狙う水温の目標
-	var fresh bath.Controller
-	fresh.Update(bath.Input{Now: base(), Target: nurukan, Water: cold.Water, Sake: cold.Sake})
-	coldSetpoint, _ := fresh.WaterSetpoint()
+	stopped := cold
+	stopped.HeatAllowed = false
+	stopped.Reason = safety.RisingTooFast
+	// 酒温が目標ちょうどで、bath の trim（水温の目標に足す積分）が溜まる
+	near := status(42*temperature.Degree, nurukan)
+	// trimSteps trim が水温の目標を目に見えて上げるまで near を渡す回数（測る間隔で 5 分）
+	const trimSteps = int(5 * time.Minute / measureInterval)
+
+	// step Update に 1 回渡す入力（時刻は測る間隔ずつ進める）
+	type step struct {
+		running  bool
+		measured bool
+		status   safety.Status
+	}
+	run := func(st safety.Status) step { return step{running: true, measured: true, status: st} }
+	idle := step{running: false, measured: true, status: cold}
+	unmeasured := step{running: true, measured: false, status: cold}
 
 	tests := []struct {
-		name string
-		// running / statuses 順に Update に渡す入力（測り終えた回として渡す）
-		running  bool
-		statuses []safety.Status
-		want     temperature.MilliCelsius
-		wantOK   bool
+		name  string
+		steps []step
+		// want wantOK が true のときだけ比べる（false のときの値は使わない）
+		want   temperature.MilliCelsius
+		wantOK bool
 	}{
-		{name: "before update", running: true, statuses: nil, want: 0, wantOK: false},
-		{name: "selecting", running: false, statuses: []safety.Status{cold}, want: 0, wantOK: false},
-		{name: "heating", running: true, statuses: []safety.Status{cold}, want: coldSetpoint, wantOK: true},
+		{name: "before update", steps: nil, wantOK: false},
+		{name: "selecting", steps: []step{idle}, wantOK: false},
+		{name: "heating", steps: []step{run(cold)}, want: bathSetpoint(t, cold), wantOK: true},
+		{name: "holding", steps: []step{run(holding)}, want: bathSetpoint(t, holding), wantOK: true},
+		// 運転を始めて bath を Reset したが、まだ測っていないので目標を決めていない
+		{name: "started before measuring", steps: []step{unmeasured}, wantOK: false},
+		// 測っていない回は bath を進めないので、その回に別の温度を渡しても前に測った回の目標のまま
 		{
-			name:     "not allowed after heating",
-			running:  true,
-			statuses: []safety.Status{cold, notAllowed},
-			want:     0,
-			wantOK:   false,
+			name:   "keeps setpoint until next measurement",
+			steps:  []step{run(cold), {running: true, measured: false, status: holding}},
+			want:   bathSetpoint(t, cold),
+			wantOK: true,
+		},
+		{name: "sake cutoff while heating", steps: []step{run(cold), run(sakeTooHot)}, wantOK: false},
+		{name: "not allowed after heating", steps: []step{run(cold), run(notAllowed)}, wantOK: false},
+		{name: "stopped by safety after heating", steps: []step{run(cold), run(stopped)}, wantOK: false},
+		{name: "aborted after heating", steps: []step{run(cold), idle}, wantOK: false},
+		// 再開で bath を Reset するので、止める前に溜めた trim を持ち越さず、新しい bath と同じ目標になる
+		{
+			name:   "resumed after not allowed",
+			steps:  append(slices.Repeat([]step{run(near)}, trimSteps), run(notAllowed), run(cold)),
+			want:   bathSetpoint(t, cold),
+			wantOK: true,
 		},
 	}
 	for _, tt := range tests {
@@ -136,8 +180,8 @@ func TestWaterSetpoint(t *testing.T) {
 
 			d := newTestDriver(t)
 			now := base()
-			for _, st := range tt.statuses {
-				d.Update(Input{Now: now, Running: tt.running, Status: st, Measured: true, Target: nurukan})
+			for _, s := range tt.steps {
+				d.Update(Input{Now: now, Running: s.running, Status: s.status, Measured: s.measured, Target: nurukan})
 				now = now.Add(measureInterval)
 			}
 			got, ok := d.WaterSetpoint()

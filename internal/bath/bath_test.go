@@ -139,10 +139,11 @@ func TestWaterSetpoint(t *testing.T) {
 		// inputs 順に Update に渡す入力
 		inputs []Input
 		reset  bool
+		// want wantOK が true のときだけ比べる（false のときの値は使わない）
 		want   temperature.MilliCelsius
 		wantOK bool
 	}{
-		{name: "before update", inputs: nil, want: 0, wantOK: false},
+		{name: "before update", inputs: nil, wantOK: false},
 		{
 			name:   "aiming",
 			inputs: []Input{input(0, cold, steadySake)},
@@ -155,7 +156,6 @@ func TestWaterSetpoint(t *testing.T) {
 				input(0, cold, steadySake),
 				{Now: base().Add(testInterval), Target: testTarget, Water: safety.Reading{}, Sake: valid(steadySake)},
 			},
-			want:   steadyWater(),
 			wantOK: false,
 		},
 		{
@@ -164,10 +164,9 @@ func TestWaterSetpoint(t *testing.T) {
 				input(0, cold, steadySake),
 				input(testInterval, cold, testTarget+sakeCutoff),
 			},
-			want:   steadyWater(),
 			wantOK: false,
 		},
-		{name: "reset", inputs: []Input{input(0, cold, steadySake)}, reset: true, want: 0, wantOK: false},
+		{name: "reset", inputs: []Input{input(0, cold, steadySake)}, reset: true, wantOK: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
