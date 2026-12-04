@@ -11,7 +11,7 @@ const (
 	//
 	// 普段のメインループの 1 周は長くても約 50ms（OLED の 1 フレーム転送 約 25ms と DS18B20 ×2 の読み取り）で、
 	// OLED や I2C の不調で 1 回の転送が TinyGo の I2C のタイムアウト（最大 500ms）まで延びても届かない長さにする
-	// 止まったときにヒーターが ON のまま残るのはこの時間までで、45W × 3 秒（約 135J）は湯 500ml を約 0.06℃ 上げる程度
+	// 止まったときにヒーターが ON のまま残るのはこの時間までで、約 38W × 3 秒（約 115J）は湯 500ml を約 0.05℃ 上げる程度
 	// リセットで GPIO も初期化され、ゲートは 10kΩ のプルダウンで OFF になり、起動後は newGate で Low から始める
 	watchdogTimeout = 3 * time.Second
 	// watchdogTimeoutMillis machine.WatchdogConfig に渡す watchdogTimeout（ms）
