@@ -35,6 +35,23 @@ func TestRecordLine(t *testing.T) {
 	}
 	waterError := heating
 	waterError.Water = thermometer.Result{Temp: 85 * temperature.Degree, Err: errors.New("crc mismatch")}
+	// 氷水などで 0℃ を下回る読み取り（DS18B20 は −55℃ まで測れる）
+	belowZero := heating
+	belowZero.Water = readOK(-5125)
+	belowZero.Sake = readOK(-62)
+	// 丸めて 0 になる負の値は "-0.0" にしない
+	roundsToZero := heating
+	roundsToZero.Water = readOK(-40)
+	sakeError := heating
+	sakeError.Sake = thermometer.Result{Temp: -10 * temperature.Degree, Err: errors.New("no presence")}
+	bothErrors := heating
+	bothErrors.State = ui.Stopped
+	bothErrors.Water = thermometer.Result{Err: errors.New("crc mismatch")}
+	bothErrors.Sake = thermometer.Result{Err: errors.New("no presence")}
+	bothErrors.Aiming = false
+	bothErrors.Duty = timeprop.Off
+	bothErrors.On = false
+	bothErrors.Stop = safety.WaterSensorFault
 	stopped := heating
 	stopped.State = ui.Stopped
 	stopped.Aiming = false
@@ -50,6 +67,10 @@ func TestRecordLine(t *testing.T) {
 		{name: "zero value", in: Record{}, want: "log,0.0,selecting,0.0,0.0,0.0,,0,0,"},
 		{name: "heating", in: heating, want: "log,83.4,heating,50.0,58.6,41.3,56.5,1000,1,"},
 		{name: "water probe error", in: waterError, want: "log,83.4,heating,50.0,err,41.3,56.5,1000,1,"},
+		{name: "below zero", in: belowZero, want: "log,83.4,heating,50.0,-5.1,-0.1,56.5,1000,1,"},
+		{name: "negative rounding to zero", in: roundsToZero, want: "log,83.4,heating,50.0,0.0,41.3,56.5,1000,1,"},
+		{name: "sake probe error", in: sakeError, want: "log,83.4,heating,50.0,58.6,err,56.5,1000,1,"},
+		{name: "both probe errors", in: bothErrors, want: "log,83.4,stopped,50.0,err,err,,0,0,water sensor fault"},
 		{name: "stopped", in: stopped, want: "log,83.4,stopped,50.0,58.6,41.3,,0,0,water too hot"},
 		{name: "negative uptime", in: Record{Uptime: -time.Second}, want: "log,0.0,selecting,0.0,0.0,0.0,,0,0,"},
 	}

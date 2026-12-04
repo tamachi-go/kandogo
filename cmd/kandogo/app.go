@@ -123,6 +123,11 @@ func (a *app) step(now time.Time) {
 }
 
 // record 測り終えた回の状態を、制御の調整のために CSV の 1 行でシリアルに出す（列は telemetry.Header）
+//
+// println は USB CDC（machine.Serial）に書き、送信バッファ（TinyGo 0.44 で 512 バイト）に空きができるまで戻らない
+// ホストの DTR か RTS が立っていないとき（ポートを開いていない）は書かずに捨てるので止まらないが、
+// 立ったままホストが読まないとき（ポートを開いたまま読まない・開いたままケーブルを抜いた）はバッファが埋まった時点でメインループが止まる
+// そうなるとゲートは最後の状態のまま残り、watchdogTimeout（3 秒）でチップごとリセットされる
 func (a *app) record(now time.Time, out heater.Output, status safety.Status) {
 	setpoint, aiming := a.driver.WaterSetpoint()
 	println(telemetry.Record{
