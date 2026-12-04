@@ -450,6 +450,38 @@ func TestNotRising(t *testing.T) {
 	}
 }
 
+func TestNotRisingMeasuredRates(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		// rise per の間の水温の上昇（実機でフル出力のときの実測）
+		rise temperature.MilliCelsius
+		per  time.Duration
+		want Reason
+	}{
+		// 熱燗（50℃）で 49.6℃→51.5℃ と 5 分で 1.9℃ 上がっていたのに、窓が 5 分・2℃ のときは止めてしまった
+		{name: "atsukan field case", rise: 1900, per: 5 * time.Minute, want: None},
+		// 50℃ 付近の実測（約 0.38℃/分）
+		{name: "slow rise near 50C", rise: 380, per: time.Minute, want: None},
+		// 50℃ 付近の実測から外挿した 65℃ 付近（約 0.23℃/分）
+		{name: "slow rise near 65C", rise: 230, per: time.Minute, want: None},
+		{name: "heater open", rise: 0, per: time.Minute, want: NotRising},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var m Monitor
+			span := 2 * stallWindow
+			st := run(&m, base(), span, Heating, timeprop.Full, ramp(tt.rise, tt.per))
+			if st.Reason != tt.want {
+				t.Errorf("after %v: reason = %v, want %v", span, st.Reason, tt.want)
+			}
+		})
+	}
+}
+
 func TestNotRisingAfterHeaterBreaks(t *testing.T) {
 	t.Parallel()
 
