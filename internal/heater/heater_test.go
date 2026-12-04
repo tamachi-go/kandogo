@@ -1,6 +1,7 @@
 package heater
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -126,6 +127,10 @@ func TestWaterSetpoint(t *testing.T) {
 	stopped := cold
 	stopped.HeatAllowed = false
 	stopped.Reason = safety.RisingTooFast
+	// 酒温が目標ちょうどで、bath の trim（水温の目標に足す積分）が溜まる
+	near := status(42*temperature.Degree, nurukan)
+	// trimSteps trim が水温の目標を目に見えて上げるまで near を渡す回数（測る間隔で 5 分）
+	const trimSteps = int(5 * time.Minute / measureInterval)
 
 	// step Update に 1 回渡す入力（時刻は測る間隔ずつ進める）
 	type step struct {
@@ -150,10 +155,10 @@ func TestWaterSetpoint(t *testing.T) {
 		{name: "holding", steps: []step{run(holding)}, want: bathSetpoint(t, holding), wantOK: true},
 		// 運転を始めて bath を Reset したが、まだ測っていないので目標を決めていない
 		{name: "started before measuring", steps: []step{unmeasured}, wantOK: false},
-		// 測っていない回は bath を進めないので、前に測った回の目標のまま
+		// 測っていない回は bath を進めないので、その回に別の温度を渡しても前に測った回の目標のまま
 		{
 			name:   "keeps setpoint until next measurement",
-			steps:  []step{run(cold), unmeasured},
+			steps:  []step{run(cold), {running: true, measured: false, status: holding}},
 			want:   bathSetpoint(t, cold),
 			wantOK: true,
 		},
@@ -161,10 +166,10 @@ func TestWaterSetpoint(t *testing.T) {
 		{name: "not allowed after heating", steps: []step{run(cold), run(notAllowed)}, wantOK: false},
 		{name: "stopped by safety after heating", steps: []step{run(cold), run(stopped)}, wantOK: false},
 		{name: "aborted after heating", steps: []step{run(cold), idle}, wantOK: false},
-		// 再開で bath を Reset するので、新しい bath と同じ目標になる
+		// 再開で bath を Reset するので、止める前に溜めた trim を持ち越さず、新しい bath と同じ目標になる
 		{
 			name:   "resumed after not allowed",
-			steps:  []step{run(holding), run(notAllowed), run(cold)},
+			steps:  append(slices.Repeat([]step{run(near)}, trimSteps), run(notAllowed), run(cold)),
 			want:   bathSetpoint(t, cold),
 			wantOK: true,
 		},
