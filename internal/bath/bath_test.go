@@ -375,19 +375,33 @@ func learning(span time.Duration) (Controller, time.Duration) {
 func TestResume(t *testing.T) {
 	t.Parallel()
 
+	// shortPause 手動で止めてすぐ再開したときの、止めていた時間
+	const shortPause = 18 * time.Second
+
 	tests := []struct {
 		name string
-		// pause 最後の Update から Resume のあと最初の Update までの時間
-		pause  time.Duration
+		// pauses Resume のあとの Update の時刻（最後に溜めた Update からの時間）
+		pauses []time.Duration
 		target temperature.MilliCelsius
 		// wantKept 積分（内側の積分と trim）を残すか
 		wantKept bool
 	}{
-		{name: "short pause keeps", pause: 18 * time.Second, target: testTarget, wantKept: true},
-		{name: "pause at limit keeps", pause: resumeWithin, target: testTarget, wantKept: true},
-		{name: "long pause forgets", pause: resumeWithin + time.Second, target: testTarget, wantKept: false},
-		{name: "target changed forgets", pause: 18 * time.Second, target: testTarget + temperature.Degree, wantKept: false},
-		{name: "clock went back forgets", pause: -time.Hour, target: testTarget, wantKept: false},
+		{name: "short pause keeps", pauses: []time.Duration{shortPause}, target: testTarget, wantKept: true},
+		{name: "pause at limit keeps", pauses: []time.Duration{resumeWithin}, target: testTarget, wantKept: true},
+		{
+			name: "long pause forgets", pauses: []time.Duration{resumeWithin + time.Second},
+			target: testTarget, wantKept: false,
+		},
+		{
+			name: "target changed forgets", pauses: []time.Duration{shortPause},
+			target: testTarget + temperature.Degree, wantKept: false,
+		},
+		{name: "clock went back forgets", pauses: []time.Duration{-time.Hour}, target: testTarget, wantKept: false},
+		// 止めていた時間を測るのは Resume のあと最初の Update だけで、そのあと時刻が戻っても再開し直したとはみなさない
+		{
+			name: "clock went back after resumed keeps", pauses: []time.Duration{shortPause, shortPause - time.Hour},
+			target: testTarget, wantKept: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -406,10 +420,12 @@ func TestResume(t *testing.T) {
 			if _, ok := c.WaterSetpoint(); ok {
 				t.Error("WaterSetpoint() ok = true right after Resume, want false")
 			}
-			// Resume のあと最初の Update は経過時間 0 なので、残したなら積分は変わらない
-			in := input(last+tt.pause, testTarget, testTarget)
-			in.Target = tt.target
-			c.Update(in)
+			// Resume のあと最初の Update と時刻が戻った Update は経過時間 0 なので、残したなら積分は変わらない
+			for _, pause := range tt.pauses {
+				in := input(last+pause, testTarget, testTarget)
+				in.Target = tt.target
+				c.Update(in)
+			}
 			if c.integral != wantIntegral || c.trim != wantTrim {
 				t.Errorf("integral, trim = %d, %d, want %d, %d", c.integral, c.trim, wantIntegral, wantTrim)
 			}

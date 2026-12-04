@@ -101,15 +101,40 @@ func TestUpdateGate(t *testing.T) {
 	}
 }
 
-// bathSetpoint 新しい bath に st の温度を 1 回渡したときに狙う水温の目標
-func bathSetpoint(t *testing.T, st safety.Status) temperature.MilliCelsius {
+// bathSetpoint 新しい bath に目標 target で st の温度を 1 回渡したときに狙う水温の目標
+func bathSetpoint(t *testing.T, st safety.Status, target temperature.MilliCelsius) temperature.MilliCelsius {
 	t.Helper()
 
 	var c bath.Controller
-	c.Update(bath.Input{Now: base(), Target: nurukan, Water: st.Water, Sake: st.Sake})
+	return updatedSetpoint(t, &c, bath.Input{Now: base(), Target: target, Water: st.Water, Sake: st.Sake})
+}
+
+// resumedSetpoint bath に learn の温度を測る間隔ずつ n 回渡し、1 回分止めて Resume したあと、
+// 止めてから gap 後に st の温度を渡したときに狙う水温の目標（目標は nurukan）
+func resumedSetpoint(
+	t *testing.T, learn safety.Status, n int, gap time.Duration, st safety.Status,
+) temperature.MilliCelsius {
+	t.Helper()
+
+	var c bath.Controller
+	now := base()
+	for range n {
+		c.Update(bath.Input{Now: now, Target: nurukan, Water: learn.Water, Sake: learn.Sake})
+		now = now.Add(measureInterval)
+	}
+	c.Resume()
+	in := bath.Input{Now: now.Add(measureInterval + gap), Target: nurukan, Water: st.Water, Sake: st.Sake}
+	return updatedSetpoint(t, &c, in)
+}
+
+// updatedSetpoint c に in を渡したときに狙う水温の目標
+func updatedSetpoint(t *testing.T, c *bath.Controller, in bath.Input) temperature.MilliCelsius {
+	t.Helper()
+
+	c.Update(in)
 	setpoint, ok := c.WaterSetpoint()
 	if !ok {
-		t.Fatalf("bath.Controller.WaterSetpoint() ok = false for %+v", st)
+		t.Fatalf("bath.Controller.WaterSetpoint() ok = false for %+v", in)
 	}
 	return setpoint
 }
@@ -137,8 +162,20 @@ func TestWaterSetpoint(t *testing.T) {
 		running  bool
 		measured bool
 		status   safety.Status
+		// gap この入力の前に、測る間隔に加えて進める時間
+		gap time.Duration
+		// target 目標の酒温（0 なら nurukan）
+		target temperature.MilliCelsius
 	}
 	run := func(st safety.Status) step { return step{running: true, measured: true, status: st} }
+	// later 止めていた時間 gap のあとに、目標 target で st を渡して再開する
+	later := func(st safety.Status, gap time.Duration, target temperature.MilliCelsius) step {
+		return step{running: true, measured: true, status: st, gap: gap, target: target}
+	}
+	learnTrim := slices.Repeat([]step{run(near)}, trimSteps)
+	// longPause bath が積分を残す時間（5 分）より長く止める
+	const longPause = 10 * time.Minute
+	another := nurukan + temperature.Degree
 	idle := step{running: false, measured: true, status: cold}
 	unmeasured := step{running: true, measured: false, status: cold}
 
@@ -151,26 +188,52 @@ func TestWaterSetpoint(t *testing.T) {
 	}{
 		{name: "before update", steps: nil, wantOK: false},
 		{name: "selecting", steps: []step{idle}, wantOK: false},
-		{name: "heating", steps: []step{run(cold)}, want: bathSetpoint(t, cold), wantOK: true},
-		{name: "holding", steps: []step{run(holding)}, want: bathSetpoint(t, holding), wantOK: true},
-		// 運転を始めて bath を Reset したが、まだ測っていないので目標を決めていない
+		{name: "heating", steps: []step{run(cold)}, want: bathSetpoint(t, cold, nurukan), wantOK: true},
+		{name: "holding", steps: []step{run(holding)}, want: bathSetpoint(t, holding, nurukan), wantOK: true},
+		// 運転を始めて bath を Resume したが、まだ測っていないので目標を決めていない
 		{name: "started before measuring", steps: []step{unmeasured}, wantOK: false},
 		// 測っていない回は bath を進めないので、その回に別の温度を渡しても前に測った回の目標のまま
 		{
 			name:   "keeps setpoint until next measurement",
 			steps:  []step{run(cold), {running: true, measured: false, status: holding}},
-			want:   bathSetpoint(t, cold),
+			want:   bathSetpoint(t, cold, nurukan),
 			wantOK: true,
 		},
 		{name: "sake cutoff while heating", steps: []step{run(cold), run(sakeTooHot)}, wantOK: false},
 		{name: "not allowed after heating", steps: []step{run(cold), run(notAllowed)}, wantOK: false},
 		{name: "stopped by safety after heating", steps: []step{run(cold), run(stopped)}, wantOK: false},
 		{name: "aborted after heating", steps: []step{run(cold), idle}, wantOK: false},
-		// 再開で bath を Reset するので、止める前に溜めた trim を持ち越さず、新しい bath と同じ目標になる
+		// 理由のない不許可で短く止めただけなら、止める前に溜めた trim を持ち越す
 		{
 			name:   "resumed after not allowed",
-			steps:  append(slices.Repeat([]step{run(near)}, trimSteps), run(notAllowed), run(cold)),
-			want:   bathSetpoint(t, cold),
+			steps:  append(slices.Clone(learnTrim), run(notAllowed), run(cold)),
+			want:   resumedSetpoint(t, near, trimSteps, 0, cold),
+			wantOK: true,
+		},
+		// safety が止めたあとに確かめて再開した印は、その再開で消える（次に短く止めたときは trim を持ち越す）
+		{
+			name:   "resumed after not allowed, following a cleared safety stop",
+			steps:  append(append([]step{run(stopped), idle}, learnTrim...), run(notAllowed), run(cold)),
+			want:   resumedSetpoint(t, near, trimSteps, 0, cold),
+			wantOK: true,
+		},
+		// 長く止めたとき・目標を変えたとき・safety が理由を付けて止めたあとは trim を持ち越さず、新しい bath と同じ目標になる
+		{
+			name:   "resumed after long pause",
+			steps:  append(slices.Clone(learnTrim), idle, later(cold, longPause, 0)),
+			want:   bathSetpoint(t, cold, nurukan),
+			wantOK: true,
+		},
+		{
+			name:   "resumed with another target",
+			steps:  append(slices.Clone(learnTrim), idle, later(cold, 0, another)),
+			want:   bathSetpoint(t, cold, another),
+			wantOK: true,
+		},
+		{
+			name:   "resumed after stopped by safety",
+			steps:  append(slices.Clone(learnTrim), run(stopped), idle, run(cold)),
+			want:   bathSetpoint(t, cold, nurukan),
 			wantOK: true,
 		},
 	}
@@ -181,7 +244,12 @@ func TestWaterSetpoint(t *testing.T) {
 			d := newTestDriver(t)
 			now := base()
 			for _, s := range tt.steps {
-				d.Update(Input{Now: now, Running: s.running, Status: s.status, Measured: s.measured, Target: nurukan})
+				now = now.Add(s.gap)
+				target := nurukan
+				if s.target != 0 {
+					target = s.target
+				}
+				d.Update(Input{Now: now, Running: s.running, Status: s.status, Measured: s.measured, Target: target})
 				now = now.Add(measureInterval)
 			}
 			got, ok := d.WaterSetpoint()
@@ -232,6 +300,8 @@ func TestUpdateResumesBath(t *testing.T) {
 	near := status(41*temperature.Degree, 39*temperature.Degree)
 	notAllowed := near
 	notAllowed.HeatAllowed = false
+	faulted := notAllowed
+	faulted.Reason = safety.NotRising
 	const (
 		warmUp    = 5 * time.Minute
 		shortStop = testPeriod
@@ -239,24 +309,44 @@ func TestUpdateResumesBath(t *testing.T) {
 		longStop = 10 * time.Minute
 	)
 
-	tests := []struct {
-		name  string
-		pause safety.Status
-		// running 止めている間の操作画面の状態
+	// pause 止めている間に Update に渡す、操作画面の状態と safety の判定
+	type pause struct {
 		running bool
-		// stop 止めておく時間
+		status  safety.Status
+	}
+	aborted := []pause{{running: false, status: near}}
+
+	tests := []struct {
+		name string
+		// pauses 止めている間に測る間隔ずつ渡す入力
+		pauses []pause
+		// stop 最後の pauses から再開するまでの時間
 		stop time.Duration
 		// resumeTarget 再開したときの目標
 		resumeTarget temperature.MilliCelsius
 		// wantFresh 再開したときの出力率が、積分を持たない新しい Driver と同じになるか（false なら積分が残って高くなる）
 		wantFresh bool
 	}{
-		{name: "safety did not allow briefly", pause: notAllowed, running: true, stop: shortStop, resumeTarget: nurukan},
-		{name: "aborted then restarted soon", pause: near, running: false, stop: shortStop, resumeTarget: nurukan},
-		{name: "aborted for long", pause: near, running: false, stop: longStop, resumeTarget: nurukan, wantFresh: true},
+		// 理由のない一時的な不許可（読めないなど）は、手動で止めたときと同じく積分を残す
 		{
-			name: "restarted with another target", pause: near, running: false, stop: shortStop,
+			name: "safety did not allow briefly", pauses: []pause{{running: true, status: notAllowed}},
+			stop: shortStop, resumeTarget: nurukan,
+		},
+		{name: "aborted then restarted soon", pauses: aborted, stop: shortStop, resumeTarget: nurukan},
+		{name: "aborted for long", pauses: aborted, stop: longStop, resumeTarget: nurukan, wantFresh: true},
+		{
+			name: "restarted with another target", pauses: aborted, stop: shortStop,
 			resumeTarget: nurukan + temperature.Degree, wantFresh: true,
+		},
+		// safety が理由を付けて止める → 操作画面が Stopped → 確かめて（ClearFault）理由が消える → 再開
+		{
+			name: "stopped by safety, cleared, then restarted",
+			pauses: []pause{
+				{running: true, status: faulted},
+				{running: false, status: faulted},
+				{running: false, status: near},
+			},
+			stop: shortStop, resumeTarget: nurukan, wantFresh: true,
 		},
 	}
 	for _, tt := range tests {
@@ -269,7 +359,10 @@ func TestUpdateResumesBath(t *testing.T) {
 				d.Update(Input{Now: now.Add(at), Running: true, Status: near, Measured: true, Target: nurukan})
 			}
 			now = now.Add(warmUp)
-			d.Update(Input{Now: now, Running: tt.running, Status: tt.pause, Measured: true, Target: nurukan})
+			for _, p := range tt.pauses {
+				d.Update(Input{Now: now, Running: p.running, Status: p.status, Measured: true, Target: nurukan})
+				now = now.Add(measureInterval)
+			}
 
 			resumeAt := now.Add(tt.stop)
 			d.Update(Input{Now: resumeAt, Running: true, Status: near, Measured: true, Target: tt.resumeTarget})

@@ -59,6 +59,10 @@ const (
 	stopFor   = 18 * time.Second
 	// maxSlowerAfterStop 止めて再開したときの近づく時間が、止めなかったときより長くなってよい量
 	maxSlowerAfterStop = time.Minute
+	// maxExtraOvershootAfterStop 止めて再開したときのオーバーシュートが、止めなかったときより大きくなってよい量
+	//
+	// 積分を残して続きから制御すれば、止めなかったときとほぼ同じになる（シミュレーションでは差は 0.02℃ 以内）
+	maxExtraOvershootAfterStop = 200 * temperature.MilliCelsius(1)
 )
 
 // model 湯と酒の 2 つの熱容量からなる簡単な湯煎の熱モデルの定数
@@ -105,6 +109,7 @@ func nominal() model {
 // measured 実測（heat-test12〜14 の CSV、水 500ml・酒 1 合）に当てはめた熱モデル
 //
 // 湯の熱容量は nominal と同じとし、ヒーターの出力率と水温・酒温の推移から残りを決めた（誤差は二乗平均で約 0.6℃）
+// 周囲を 20〜21℃（ログの始めの水温・酒温）として当てはめたので、simAmbient（20℃）の周囲で使う前提
 // フル出力で湯が上がる速さ（損失を除く）約 0.9℃/分、酒温が水温を追う時定数約 3.2 分、
 // 酒の損失と伝熱の比は nominal の約 2.7 倍（目標 50℃ の保温で湯と酒の差が約 2.3℃ 要る。実測は約 2℃）
 func measured() model {
@@ -388,9 +393,10 @@ func TestSimulateStopAndResume(t *testing.T) {
 					t.Errorf("approach after resume = %v, want <= %v (straight %v + %v)",
 						resumed.approach, straight.approach+maxSlowerAfterStop, straight.approach, maxSlowerAfterStop)
 				}
-				if resumed.overshoot > straight.overshoot+maxHoldDrop {
+				if resumed.overshoot > straight.overshoot+maxExtraOvershootAfterStop {
 					t.Errorf("overshoot after resume = %v, want <= %v (straight %v + %v)",
-						resumed.overshoot, straight.overshoot+maxHoldDrop, straight.overshoot, maxHoldDrop)
+						resumed.overshoot, straight.overshoot+maxExtraOvershootAfterStop, straight.overshoot,
+						maxExtraOvershootAfterStop)
 				}
 			})
 		}

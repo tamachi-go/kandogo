@@ -112,8 +112,9 @@ type Input struct {
 // Controller 水温と酒温から、酒温を目標に合わせるヒーターの出力率を決める
 //
 // 加熱を始めるとき（目標を変えたとき、止めたあとに再開するときも）に Resume を呼ぶ
+// 異常で止めたあとなど、溜めた積分を信用できないときは Reset を呼ぶ
 // 積分の windup 対策は「返した出力率がそのままヒーターに出る」前提なので、safety.Status.HeatAllowed が false の間は
-// Update を呼ばず（または結果を捨て）、再開するときに Resume する
+// Update を呼ばず（または結果を捨て）、再開するときに Resume（または Reset）する
 // 加熱中も保温中も同じ式で動き、酒温が目標に近づくと水温の目標が下がって自然に保温に移る
 // ゼロ値ですぐ使える
 // 排他しないので goroutine 間で共有しない
@@ -160,7 +161,7 @@ func (c *Controller) Update(in Input) timeprop.Permille {
 // WaterSetpoint 最後の Update で狙った水温の目標を返す
 //
 // その Update が水温の目標を決めずに Off を返したとき（読めない温度・酒温が目標を sakeCutoff 以上超えた）と、
-// Reset のあとまだ Update していないときは false を返す
+// Reset・Resume のあとまだ Update していないときは false を返す
 func (c *Controller) WaterSetpoint() (temperature.MilliCelsius, bool) {
 	return c.setpoint, c.aiming
 }

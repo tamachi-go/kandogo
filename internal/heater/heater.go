@@ -47,15 +47,19 @@ type Output struct {
 
 // Driver 出力率を決めてゲートの ON/OFF に変える
 //
-// 運転を始めるとき・safety が ON を許さなかったあとに再開するときに bath を Resume する
+// 運転を始めるとき・止めたあとに再開するときに bath を Resume か Reset する
 // （bath は返した出力率がそのままヒーターに出る前提で積分するため、止めている間は進めない）
-// 同じ目標で短く止めただけなら、bath は積分を残して続きから制御する
+// 手動で止めたときと、safety が理由を付けずに ON を許さなかったとき（一時的に読めないなど）は Resume し、
+// 同じ目標で短く止めただけなら bath は積分を残して続きから制御する
+// safety が理由を付けて止めたあとは Reset する（異常の間に溜めた積分は、湯と酒の状況を表しているとは限らないため）
 // 排他しないので goroutine 間で共有しない
 type Driver struct {
 	bath bath.Controller
 	prop *timeprop.Controller
-	// driving 前回の Update でゲートを動かしていた（false から true になったら bath を Resume する）
+	// driving 前回の Update でゲートを動かしていた（false から true になったら bath を Resume か Reset する）
 	driving bool
+	// faulted 最後にゲートを動かしてから、safety が理由を付けて止めた（再開するときに bath を Reset する）
+	faulted bool
 }
 
 // New 時間比例の周期 period の Driver を返す
@@ -75,13 +79,15 @@ func New(period time.Duration) (*Driver, error) {
 func (d *Driver) Update(in Input) Output {
 	if !in.Running || !in.Status.HeatAllowed || in.Status.Reason != safety.None {
 		d.driving = false
+		// 確かめて再開する前に理由が消えても、再開するまで覚えておく
+		d.faulted = d.faulted || in.Status.Reason != safety.None
 		// 再開したとき、測るまでの間に前の出力率で ON にしないよう落としておく
 		d.prop.SetDuty(timeprop.Off)
 		return Output{Duty: timeprop.Off}
 	}
 	if !d.driving {
 		d.driving = true
-		d.bath.Resume()
+		d.restartBath()
 	}
 	if in.Measured {
 		d.prop.SetDuty(d.bath.Update(bath.Input{
@@ -103,4 +109,14 @@ func (d *Driver) WaterSetpoint() (temperature.MilliCelsius, bool) {
 		return 0, false
 	}
 	return d.bath.WaterSetpoint()
+}
+
+// restartBath 止めていた bath を再開する（safety が理由を付けて止めたあとなら最初から制御し直す）
+func (d *Driver) restartBath() {
+	if d.faulted {
+		d.bath.Reset()
+	} else {
+		d.bath.Resume()
+	}
+	d.faulted = false
 }
