@@ -18,6 +18,10 @@ const (
 	roomTemp = 20 * temperature.Degree
 	// lowDuty stallMinDuty 未満の出力率（目標付近で絞っているとき）
 	lowDuty = stallMinDuty - 1
+	// fieldPartialDuty 熱燗で水温の目標の近くに出ていた出力率（実測）
+	fieldPartialDuty timeprop.Permille = 819
+	// ditherBelowFull Full の少し下で揺れているときの出力率（stallMinDuty 以上）
+	ditherBelowFull timeprop.Permille = 960
 )
 
 // errRead テスト用の読み取りエラー
@@ -428,6 +432,13 @@ func TestNotRising(t *testing.T) {
 		},
 		{name: "at min duty", phase: Heating, duty: stallMinDuty, rise: 0, span: stallWindow, want: NotRising},
 		{name: "low duty is not judged", phase: Heating, duty: lowDuty, rise: 0, span: 2 * stallWindow, want: None},
+		// 熱燗で水温の目標の近くに出ていた出力率では、上がらなくても判定しない
+		{
+			name: "field partial duty is not judged", phase: Heating, duty: fieldPartialDuty,
+			rise: 0, span: 2 * stallWindow, want: None,
+		},
+		// Full の少し下で揺れていても、ほぼ全開なので判定する
+		{name: "dither below full", phase: Heating, duty: ditherBelowFull, rise: 0, span: stallWindow, want: NotRising},
 		{
 			name: "holding is not judged", phase: Holding, duty: timeprop.Full,
 			rise: 0, span: 2 * stallWindow, want: None,
@@ -466,9 +477,9 @@ func TestNotRisingMeasuredRates(t *testing.T) {
 			name: "atsukan field case", duty: timeprop.Full,
 			rise: 19 * temperature.Degree / 10, per: 5 * time.Minute, want: None,
 		},
-		// 出力を少し絞ったとき（819‰）の実測
+		// 出力を少し絞ったときの実測（stallMinDuty 未満なので上がり方によらず判定しないことを示す）
 		{
-			name: "partial duty field case", duty: 819,
+			name: "partial duty field case", duty: fieldPartialDuty,
 			rise: 3 * temperature.Degree / 10, per: time.Minute, want: None,
 		},
 		// 50℃ 付近の実測（約 0.38℃/分）
@@ -480,6 +491,11 @@ func TestNotRisingMeasuredRates(t *testing.T) {
 		{
 			name: "65C rate", duty: timeprop.Full,
 			rise: 23 * temperature.Degree / 100, per: time.Minute, want: None,
+		},
+		// 実測からの近似で一番上がりにくい stallMinDuty・水温 70℃（約 0.14℃/分）
+		{
+			name: "95% at 70C rate", duty: stallMinDuty,
+			rise: 14 * temperature.Degree / 100, per: time.Minute, want: None,
 		},
 		{name: "heater open", duty: timeprop.Full, rise: 0, per: time.Minute, want: NotRising},
 	}
