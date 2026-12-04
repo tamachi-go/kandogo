@@ -10,7 +10,7 @@ import (
 const (
 	// fastRisePerMinute 水温がこの上昇率（℃/分）以上なら空焚き・湯が少なすぎるとみなす
 	//
-	// フル出力で正常なら概ね 1℃/分なので、その 3 倍を大幅に速いとする
+	// 実測ではフル出力で正常でも 1℃/分未満（室温付近で約 0.68℃/分）なので、1℃/分の 3 倍を大幅に速いとする
 	fastRisePerMinute = 3 * temperature.Degree
 	// riseWindowSpan 上昇率を見る窓の長さ
 	//
