@@ -428,6 +428,10 @@ func TestNotRising(t *testing.T) {
 		},
 		{name: "at min duty", phase: Heating, duty: stallMinDuty, rise: 0, span: stallWindow, want: NotRising},
 		{name: "low duty is not judged", phase: Heating, duty: lowDuty, rise: 0, span: 2 * stallWindow, want: None},
+		// 熱燗で水温の目標の近くに出ていた出力率（819‰）では、上がらなくても判定しない
+		{name: "field partial duty is not judged", phase: Heating, duty: 819, rise: 0, span: 2 * stallWindow, want: None},
+		{name: "nearly full duty", phase: Heating, duty: 960, rise: 0, span: stallWindow, want: NotRising},
+		{name: "full duty", phase: Heating, duty: timeprop.Full, rise: 0, span: stallWindow, want: NotRising},
 		{
 			name: "holding is not judged", phase: Holding, duty: timeprop.Full,
 			rise: 0, span: 2 * stallWindow, want: None,
