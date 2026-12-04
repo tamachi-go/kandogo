@@ -61,7 +61,7 @@ const (
 	maxSlowerAfterStop = time.Minute
 	// maxExtraOvershootAfterStop 止めて再開したときのオーバーシュートが、止めなかったときより大きくなってよい量
 	//
-	// 積分を残して続きから制御すれば、止めなかったときとほぼ同じになる（シミュレーションでは差は 0.02℃ 以内）
+	// 積分を残して続きから制御すれば、止めなかったときとほぼ同じになる（シミュレーションでは差は 0.03℃ 以内）
 	maxExtraOvershootAfterStop = 200 * temperature.MilliCelsius(1)
 )
 
