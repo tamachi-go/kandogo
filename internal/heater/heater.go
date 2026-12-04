@@ -47,13 +47,14 @@ type Output struct {
 
 // Driver 出力率を決めてゲートの ON/OFF に変える
 //
-// 運転を始めるとき・safety が ON を許さなかったあとに再開するときに bath を Reset する
+// 運転を始めるとき・safety が ON を許さなかったあとに再開するときに bath を Resume する
 // （bath は返した出力率がそのままヒーターに出る前提で積分するため、止めている間は進めない）
+// 同じ目標で短く止めただけなら、bath は積分を残して続きから制御する
 // 排他しないので goroutine 間で共有しない
 type Driver struct {
 	bath bath.Controller
 	prop *timeprop.Controller
-	// driving 前回の Update でゲートを動かしていた（false から true になったら bath を Reset する）
+	// driving 前回の Update でゲートを動かしていた（false から true になったら bath を Resume する）
 	driving bool
 }
 
@@ -80,7 +81,7 @@ func (d *Driver) Update(in Input) Output {
 	}
 	if !d.driving {
 		d.driving = true
-		d.bath.Reset()
+		d.bath.Resume()
 	}
 	if in.Measured {
 		d.prop.SetDuty(d.bath.Update(bath.Input{

@@ -360,6 +360,63 @@ func TestReset(t *testing.T) {
 	}
 }
 
+// learning 水温・酒温とも目標の少し下で span の間 Update し、内側の積分と trim の両方を溜めた Controller と、最後の Update の時刻を返す
+func learning(span time.Duration) (Controller, time.Duration) {
+	var c Controller
+	sake := testTarget - temperature.Degree
+	water := c.waterTarget(testTarget, sake) - halfDegree
+	last := span - testInterval
+	for at := time.Duration(0); at <= last; at += testInterval {
+		c.Update(input(at, water, sake))
+	}
+	return c, last
+}
+
+func TestResume(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		// pause 最後の Update から Resume のあと最初の Update までの時間
+		pause  time.Duration
+		target temperature.MilliCelsius
+		// wantKept 積分（内側の積分と trim）を残すか
+		wantKept bool
+	}{
+		{name: "short pause keeps", pause: 18 * time.Second, target: testTarget, wantKept: true},
+		{name: "pause at limit keeps", pause: resumeWithin, target: testTarget, wantKept: true},
+		{name: "long pause forgets", pause: resumeWithin + time.Second, target: testTarget, wantKept: false},
+		{name: "target changed forgets", pause: 18 * time.Second, target: testTarget + temperature.Degree, wantKept: false},
+		{name: "clock went back forgets", pause: -time.Hour, target: testTarget, wantKept: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			c, last := learning(time.Minute)
+			if c.integral == 0 || c.trim == 0 {
+				t.Fatalf("before Resume: integral = %d, trim = %d, want both > 0", c.integral, c.trim)
+			}
+			var wantIntegral, wantTrim int64
+			if tt.wantKept {
+				wantIntegral, wantTrim = c.integral, c.trim
+			}
+
+			c.Resume()
+			if _, ok := c.WaterSetpoint(); ok {
+				t.Error("WaterSetpoint() ok = true right after Resume, want false")
+			}
+			// Resume のあと最初の Update は経過時間 0 なので、残したなら積分は変わらない
+			in := input(last+tt.pause, testTarget, testTarget)
+			in.Target = tt.target
+			c.Update(in)
+			if c.integral != wantIntegral || c.trim != wantTrim {
+				t.Errorf("integral, trim = %d, %d, want %d, %d", c.integral, c.trim, wantIntegral, wantTrim)
+			}
+		})
+	}
+}
+
 func TestUpdateSakeCutoff(t *testing.T) {
 	t.Parallel()
 
@@ -452,7 +509,7 @@ func TestUpdateTrim(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			c := Controller{trim: tt.startTrim}
+			c := Controller{trim: tt.startTrim, learnedTarget: testTarget}
 			for at := time.Duration(0); at < 10*time.Minute; at += testInterval {
 				// 水温は水温の目標ちょうど（出力は積分分だけで Full にならない）か、そこから waterOffset 下げる
 				water := c.waterTarget(testTarget, tt.sake) - tt.waterOffset

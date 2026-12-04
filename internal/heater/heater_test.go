@@ -225,23 +225,39 @@ func TestUpdateWaitsForMeasurement(t *testing.T) {
 	}
 }
 
-func TestUpdateResetsBathOnResume(t *testing.T) {
+func TestUpdateResumesBath(t *testing.T) {
 	t.Parallel()
 
 	// 酒温が目標の少し下で、bath の積分が溜まる状況
 	near := status(41*temperature.Degree, 39*temperature.Degree)
 	notAllowed := near
 	notAllowed.HeatAllowed = false
-	const warmUp = 5 * time.Minute
+	const (
+		warmUp    = 5 * time.Minute
+		shortStop = testPeriod
+		// longStop bath が積分を残す時間（5 分）より長く止める
+		longStop = 10 * time.Minute
+	)
 
 	tests := []struct {
 		name  string
 		pause safety.Status
 		// running 止めている間の操作画面の状態
 		running bool
+		// stop 止めておく時間
+		stop time.Duration
+		// resumeTarget 再開したときの目標
+		resumeTarget temperature.MilliCelsius
+		// wantFresh 再開したときの出力率が、積分を持たない新しい Driver と同じになるか（false なら積分が残って高くなる）
+		wantFresh bool
 	}{
-		{name: "safety did not allow", pause: notAllowed, running: true},
-		{name: "aborted then restarted", pause: near, running: false},
+		{name: "safety did not allow briefly", pause: notAllowed, running: true, stop: shortStop, resumeTarget: nurukan},
+		{name: "aborted then restarted soon", pause: near, running: false, stop: shortStop, resumeTarget: nurukan},
+		{name: "aborted for long", pause: near, running: false, stop: longStop, resumeTarget: nurukan, wantFresh: true},
+		{
+			name: "restarted with another target", pause: near, running: false, stop: shortStop,
+			resumeTarget: nurukan + temperature.Degree, wantFresh: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -255,17 +271,19 @@ func TestUpdateResetsBathOnResume(t *testing.T) {
 			now = now.Add(warmUp)
 			d.Update(Input{Now: now, Running: tt.running, Status: tt.pause, Measured: true, Target: nurukan})
 
-			// 再開したときの出力率は、積分を持たない新しい Driver と同じになる
-			resumeAt := now.Add(testPeriod)
-			d.Update(Input{Now: resumeAt, Running: true, Status: near, Measured: true, Target: nurukan})
+			resumeAt := now.Add(tt.stop)
+			d.Update(Input{Now: resumeAt, Running: true, Status: near, Measured: true, Target: tt.resumeTarget})
 			fresh := newTestDriver(t)
-			fresh.Update(Input{Now: resumeAt, Running: true, Status: near, Measured: true, Target: nurukan})
+			fresh.Update(Input{Now: resumeAt, Running: true, Status: near, Measured: true, Target: tt.resumeTarget})
 			// 上げた出力率は次の周期から使うので、1 周期進めて比べる
 			next := resumeAt.Add(testPeriod)
-			got := d.Update(Input{Now: next, Running: true, Status: near, Measured: false, Target: nurukan})
-			want := fresh.Update(Input{Now: next, Running: true, Status: near, Measured: false, Target: nurukan})
-			if got != want {
+			got := d.Update(Input{Now: next, Running: true, Status: near, Measured: false, Target: tt.resumeTarget})
+			want := fresh.Update(Input{Now: next, Running: true, Status: near, Measured: false, Target: tt.resumeTarget})
+			if tt.wantFresh && got != want {
 				t.Errorf("Update() after resume = %+v, want %+v (same as a fresh Driver)", got, want)
+			}
+			if !tt.wantFresh && got.Duty <= want.Duty {
+				t.Errorf("Update() after resume = %+v, want duty > %d (a fresh Driver, without the integral)", got, want.Duty)
 			}
 		})
 	}
