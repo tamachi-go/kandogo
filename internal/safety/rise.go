@@ -30,11 +30,15 @@ const (
 	// 目標の近くで出力を絞っているときは上がらなくて正常なので、ほぼ全開のときに限る
 	stallMinDuty timeprop.Permille = 800
 	// stallWindow stallMinDuty 以上の出力をこの時間続けたら、水温が上がったか確かめる
-	stallWindow = 5 * time.Minute
+	//
+	// 実測ではフル出力でも水温が高いほど上がりにくく（21℃ 付近 約 0.68℃/分・50℃ 付近 約 0.38℃/分）、
+	// 5 分では熱燗（50℃）の正常な加熱（5 分で 1.9℃）を止めてしまったため長めにとる
+	// 空焚き（3℃/分）・水温の上限・加熱時間の上限は別にあるので、断線に気づくのが遅れても危なくない
+	stallWindow = 10 * time.Minute
 	// stallMinRise stallWindow の間に水温がこれ未満しか上がらなければ断線・接触不良とみなす
 	//
-	// 正常なら 1℃/分 × 80% × 5 分で約 4℃ 上がるので、その半分にする
-	stallMinRise = 2 * temperature.Degree
+	// 実測から外挿すると湯が 65〜70℃ でも 10 分で約 2℃ 上がり、ヒーターが断線・剥がれていればほぼ 0℃ なので、その間にとる
+	stallMinRise = 1 * temperature.Degree
 	// stallResetAfter 出力が stallMinDuty を下回ったままこの時間続いたら追跡をやめる
 	//
 	// PID が stallMinDuty 前後で揺れるたびに測り直して、いつまでも判定しないことがないよう、短く下回る間は一時停止にとどめる
