@@ -80,3 +80,8 @@ udevadm
 usermod
 dialout
 plugdev
+gopls
+goroot
+goarch
+goflags
+gsub

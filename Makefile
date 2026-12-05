@@ -103,6 +103,11 @@ fmt: ## gofmt / goimports / shfmt で整形する
 spell: $(CSPELL_STAMP) ## cspell でスペルチェックする（SPELL_FILES で対象を指定）
 	$(RUN) ./$(CSPELL_DIR)/node_modules/.bin/cspell --config ./cspell.config.yaml --no-progress --no-must-find-files --dot --gitignore --exclude ".git/**" $(SPELL_FILES)
 
+# 作る中身と既にあるときの扱いは scripts/vscode.sh を参照
+.PHONY: vscode
+vscode: ## VS Code の Go 拡張向けの .vscode/settings.json を作る（既にあれば中身を出すだけ、FORCE=1 で上書き）
+	$(RUN) ./scripts/vscode.sh $(TARGET) $(if $(filter command line,$(origin FORCE)),--force)
+
 .PHONY: clean
 clean: ## ビルド成果物を消す
 	rm -rf $(BUILD_DIR)
