@@ -8,7 +8,7 @@ TinyGoで熱燗をつける湯煎マシン（燗銅壺）
 
 ```sh
 brew install mise   # 未導入の場合
-make setup          # go / tinygo / golangci-lint / lefthook / node を入れ、Git フックを設定
+make setup          # go / tinygo / golangci-lint / lefthook / node / shellcheck / shfmt / actionlint を入れ、Git フックを設定
 make help           # コマンド一覧
 ```
 

@@ -4,11 +4,16 @@ lefthook: mise exec -- lefthook
 pre-commit:
   commands:
     fmt:
-      glob: "*.go"
+      glob:
+        - "*.go"
+        - "*.sh"
       run: make fmt
       stage_fixed: true
     lint:
-      glob: "*.go"
+      glob:
+        - "*.go"
+        - "*.sh"
+        - ".github/workflows/*.yml"
       run: make lint
     spell:
       run: make spell

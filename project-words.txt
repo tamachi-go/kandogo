@@ -65,3 +65,5 @@ timeprop
 permille
 caffeinate
 localtime
+shellcheck
+shfmt

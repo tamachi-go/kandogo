@@ -83,6 +83,7 @@ TinyGo のターゲットは `xiao-rp2040`。ドライバは `tinygo.org/x/drive
 - 標準ライブラリ（`slices` / `maps` / `min` / `max` など）で素直に書けるものは自前のループにしない。ただし読みやすさが落ちるなら無理に使わない
   - 決まった形のループは lint の `modernize` が指摘するが、自前のソートや重複除去などは拾えないので書くときに気をつける
 - lint（golangci-lint、`default: all`）は `nolint` で黙らせず、コードを直して通す。どうしても必要なときは理由を書く
+  - `scripts/*.sh` は shellcheck と shfmt、`.github/workflows/*.yml` は actionlint で `make lint` にかける。`# shellcheck disable=` も同じく理由を書く
 - テストは基本的に書く。テーブル駆動にして `t.Parallel()` で並列化する（サブテストも）
   - `t.Setenv` などグローバルな状態を触るため並列にできないものだけ、並列化を外してよい
 
