@@ -67,3 +67,8 @@ caffeinate
 localtime
 shellcheck
 shfmt
+doccheck
+noinline
+reportf
+fsys
+gosmopolitan

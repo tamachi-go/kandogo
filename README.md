@@ -80,6 +80,7 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 - `internal/...`: 用途ごとのパッケージ。`machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
 - `scripts/`: Makefile から呼ぶスクリプト。`flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
+- `tools/doccheck`: `make lint` で CLAUDE.md のコメントの規約（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）を確かめるツール
 
 ## 使用しているフォント
 
