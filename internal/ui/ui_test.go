@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -869,6 +870,304 @@ func TestMachineExtendHolding(t *testing.T) {
 
 			if got, _ := run(false, tt.events); !equal(got, tt.want) {
 				t.Errorf("result = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+// rotateOneByOne RotateBy を入れる前に cmd/kandogo で行っていたのと同じく、steps の向きに Rotate を |steps| 回呼ぶ
+func rotateOneByOne(m *Machine, steps int) {
+	step := quadrature.Forward
+	if steps < 0 {
+		step = quadrature.Backward
+		steps = -steps
+	}
+	for range steps {
+		m.Rotate(step)
+	}
+}
+
+func TestMachineRotateBy(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		events []event
+		steps  int
+		want   int
+	}{
+		{name: "zero", steps: 0, want: 0},
+		{name: "forward one", steps: 1, want: 1},
+		{name: "forward many", steps: 3, want: 3},
+		{name: "stops at the last", steps: 10, want: 5},
+		{name: "stops at the first", steps: -1, want: 0},
+		{name: "backward", events: rotateTimes(quadrature.Forward, 4), steps: -2, want: 2},
+		{name: "backward past the first", events: rotateTimes(quadrature.Forward, 2), steps: -10, want: 0},
+		{name: "forward from the last", events: rotateTimes(quadrature.Forward, 5), steps: 1, want: 5},
+		{
+			name:   "ignored while heating",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0)}),
+			steps:  2,
+			want:   2,
+		},
+		{
+			name:   "ignored while stopped",
+			events: slices.Concat(rotateTimes(quadrature.Forward, 1), []event{stop(0, Fault{Watchdog: true}, false)}),
+			steps:  -1,
+			want:   1,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, got := run(false, tt.events)
+			got.RotateBy(tt.steps)
+			if got.SelectedIndex() != tt.want {
+				t.Errorf("RotateBy(%d): SelectedIndex() = %d, want %d", tt.steps, got.SelectedIndex(), tt.want)
+			}
+			_, want := run(false, tt.events)
+			rotateOneByOne(want, tt.steps)
+			if got.SelectedIndex() != want.SelectedIndex() || got.State() != want.State() {
+				t.Errorf("RotateBy(%d) = (%d, %v), Rotate one by one = (%d, %v)",
+					tt.steps, got.SelectedIndex(), got.State(), want.SelectedIndex(), want.State())
+			}
+		})
+	}
+}
+
+func TestMachinePresets(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		events []event
+	}{
+		{name: "initial"},
+		{name: "after rotating", events: rotateTimes(quadrature.Forward, 3)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, m := run(false, tt.events)
+			if got := m.Presets(); !slices.Equal(got, preset.All()) {
+				t.Errorf("Presets() = %+v, want preset.All() = %+v", got, preset.All())
+			}
+			if got, want := m.Presets()[m.SelectedIndex()], m.Selected(); got != want {
+				t.Errorf("Presets()[SelectedIndex()] = %+v, want Selected() = %+v", got, want)
+			}
+		})
+	}
+}
+
+// reactOneByOne React を入れる前に cmd/kandogo の react で行っていたのと同じ順に、Machine の各メソッドを呼ぶ
+func reactOneByOne(m *Machine, st safety.Status, measured, buttonHeld bool, now time.Time) (Action, bool) {
+	var action Action
+	stopped := false
+	if st.Reason != safety.None {
+		action |= m.Stop(Fault{Reason: st.Reason}, buttonHeld)
+		stopped = action != NoAction
+	}
+	if measured && st.Water.Valid {
+		m.UpdateWater(st.Water.Temp)
+	}
+	if measured && st.Sake.Valid {
+		action |= m.UpdateSake(now, st.Sake.Temp)
+	}
+	return action | m.UpdateHolding(st.HoldingWarning), stopped
+}
+
+func TestMachineReact(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	// HINATAKAN（30℃）を選ぶ
+	target := 30 * temperature.Degree
+	warm := bath.WarmWaterLimit(target) + 1
+	cool := 20 * temperature.Degree
+	alarm := StopHeating | LightOff | PlayAlarm
+	reached := PlayReached | LightOn
+	heating := []event{press(0), release(100 * ms)}
+	holding := []event{press(0), release(100 * ms), sake(200*ms, target)}
+	hot := safety.Status{Reason: safety.WaterTooHot}
+	tests := []struct {
+		name       string
+		events     []event
+		st         safety.Status
+		measured   bool
+		buttonHeld bool
+		want       Action
+		wantStop   bool
+		wantState  State
+		wantFault  Fault
+		wantWarm   bool
+	}{
+		{name: "nothing while selecting", want: NoAction, wantState: Selecting},
+		{name: "nothing while heating", events: heating, want: NoAction, wantState: Heating},
+		// 止める
+		{
+			name:      "stop while heating",
+			events:    heating,
+			st:        hot,
+			want:      alarm,
+			wantStop:  true,
+			wantState: Stopped,
+			wantFault: Fault{Reason: safety.WaterTooHot},
+		},
+		{
+			name:      "stop while selecting",
+			st:        safety.Status{Reason: safety.WaterSensorFault},
+			want:      alarm,
+			wantStop:  true,
+			wantState: Stopped,
+			wantFault: Fault{Reason: safety.WaterSensorFault},
+		},
+		// すでに止めていれば、止めたとはみなさない（記録は 1 回だけ）
+		{
+			name:      "already stopped",
+			events:    slices.Concat(heating, []event{stop(time.Second, Fault{Reason: safety.WaterTooHot}, false)}),
+			st:        safety.Status{Reason: safety.WaterTooHot},
+			want:      NoAction,
+			wantStop:  false,
+			wantState: Stopped,
+			wantFault: Fault{Reason: safety.WaterTooHot},
+		},
+		// 押している途中で止めても、離すまで確かめたとはみなさない
+		{
+			name:       "stop with the button held",
+			events:     heating,
+			st:         hot,
+			buttonHeld: true,
+			want:       alarm,
+			wantStop:   true,
+			wantState:  Stopped,
+			wantFault:  Fault{Reason: safety.WaterTooHot},
+		},
+		// 測り終えた回だけ酒温で到達する
+		{
+			name:      "reached when measured",
+			events:    heating,
+			st:        safety.Status{Sake: safety.Reading{Temp: target, Valid: true}},
+			measured:  true,
+			want:      reached,
+			wantState: Holding,
+		},
+		{
+			name:      "not reached when not measured",
+			events:    heating,
+			st:        safety.Status{Sake: safety.Reading{Temp: target, Valid: true}},
+			want:      NoAction,
+			wantState: Heating,
+		},
+		{
+			name:      "not reached with an invalid sake",
+			events:    heating,
+			st:        safety.Status{Sake: safety.Reading{Temp: target}},
+			measured:  true,
+			want:      NoAction,
+			wantState: Heating,
+		},
+		// 測り終えた回だけ水温を渡す
+		{
+			name:      "warm water when measured",
+			events:    heating,
+			st:        safety.Status{Water: safety.Reading{Temp: warm, Valid: true}},
+			measured:  true,
+			want:      NoAction,
+			wantState: Heating,
+			wantWarm:  true,
+		},
+		{
+			name:      "water ignored when not measured",
+			events:    heating,
+			st:        safety.Status{Water: safety.Reading{Temp: warm, Valid: true}},
+			want:      NoAction,
+			wantState: Heating,
+		},
+		{
+			name:      "water ignored when invalid",
+			events:    heating,
+			st:        safety.Status{Water: safety.Reading{Temp: warm}},
+			measured:  true,
+			want:      NoAction,
+			wantState: Heating,
+		},
+		{
+			name:      "cool water",
+			events:    heating,
+			st:        safety.Status{Water: safety.Reading{Temp: cool, Valid: true}},
+			measured:  true,
+			want:      NoAction,
+			wantState: Heating,
+		},
+		// 保温の警告は測り終えていなくても毎回渡す
+		{
+			name:      "holding warning",
+			events:    holding,
+			st:        safety.Status{HoldingWarning: true},
+			want:      PlayWarning,
+			wantState: Holding,
+		},
+		{
+			name:      "holding warning only once",
+			events:    slices.Concat(holding, []event{holdingWarning(true)}),
+			st:        safety.Status{HoldingWarning: true},
+			want:      NoAction,
+			wantState: Holding,
+		},
+		// 止めたあとに届いた酒温では到達せず、保温の警告も鳴らさない
+		{
+			name:   "stop wins over reaching",
+			events: heating,
+			st: safety.Status{
+				Reason:         safety.SakeSensorFault,
+				Sake:           safety.Reading{Temp: target, Valid: true},
+				HoldingWarning: true,
+			},
+			measured:  true,
+			want:      alarm,
+			wantStop:  true,
+			wantState: Stopped,
+			wantFault: Fault{Reason: safety.SakeSensorFault},
+		},
+		{
+			name:   "stop while holding",
+			events: holding,
+			st: safety.Status{
+				Reason:         safety.HoldingTimeout,
+				HoldingWarning: true,
+			},
+			want:      alarm,
+			wantStop:  true,
+			wantState: Stopped,
+			wantFault: Fault{Reason: safety.HoldingTimeout},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			now := startTime().Add(time.Second)
+			_, m := run(false, tt.events)
+			got, gotStop := m.React(tt.st, tt.measured, tt.buttonHeld, now)
+			if got != tt.want || gotStop != tt.wantStop {
+				t.Errorf("React() = (%v, %t), want (%v, %t)", got, gotStop, tt.want, tt.wantStop)
+			}
+			if m.State() != tt.wantState {
+				t.Errorf("State() = %v, want %v", m.State(), tt.wantState)
+			}
+			if m.Fault() != tt.wantFault {
+				t.Errorf("Fault() = %+v, want %+v", m.Fault(), tt.wantFault)
+			}
+			if m.WarmWater() != tt.wantWarm {
+				t.Errorf("WarmWater() = %t, want %t", m.WarmWater(), tt.wantWarm)
+			}
+
+			_, ref := run(false, tt.events)
+			want, wantStop := reactOneByOne(ref, tt.st, tt.measured, tt.buttonHeld, now)
+			if got != want || gotStop != wantStop || !reflect.DeepEqual(m, ref) {
+				t.Errorf("React() = (%v, %t, %+v), calling one by one = (%v, %t, %+v)", got, gotStop, *m, want, wantStop, *ref)
 			}
 		})
 	}

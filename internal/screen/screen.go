@@ -74,7 +74,7 @@ type Reading struct {
 // View 画面を組み立てるのに使う値
 type View struct {
 	State ui.State
-	// Presets 一覧に並べるプリセット（ui.Machine と同じ preset.All() の並び）
+	// Presets 一覧に並べるプリセット（ui.Machine.Presets。Machine の中身をそのまま指すので書き換えない）
 	Presets []preset.Preset
 	// Selected 選んでいる（加熱中・保温中は決定した）プリセットの Presets での位置（ui.Machine.SelectedIndex）
 	//
@@ -101,6 +101,28 @@ type View struct {
 	WarmWater bool
 	// Fault 止めた原因（停止中だけ使う）
 	Fault ui.Fault
+}
+
+// NewView 操作画面 m・safety の判定 st・時刻 now から View を組み立てる
+//
+// heatingLeft / heatingLeftKnown には目標に届くまでの残り時間の見込み（eta.Estimator.Left）を渡す
+func NewView(m *ui.Machine, st safety.Status, heatingLeft time.Duration, heatingLeftKnown bool, now time.Time) View {
+	return View{
+		State:            m.State(),
+		Presets:          m.Presets(),
+		Selected:         m.SelectedIndex(),
+		Sake:             Reading(st.Sake),
+		Water:            Reading(st.Water),
+		Elapsed:          now.Sub(m.ReachedAt()),
+		HeatingElapsed:   now.Sub(m.HeatingAt()),
+		HeatingLeft:      heatingLeft,
+		HeatingLeftKnown: heatingLeftKnown,
+		HoldingLeft:      st.HoldingLeft,
+		HoldingWarning:   st.HoldingWarning,
+		CanExtend:        st.CanExtend,
+		WarmWater:        m.WarmWater(),
+		Fault:            m.Fault(),
+	}
 }
 
 // Lines 画面の上から順に並べた行（空文字列の行は何も出さない）
