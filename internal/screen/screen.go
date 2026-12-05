@@ -74,13 +74,6 @@ const (
 	clockDigits = 2
 )
 
-// Reading 画面に出す温度 1 つ
-type Reading struct {
-	Temp temperature.MilliCelsius
-	// Valid false なら Temp は使わず、読めなかったことを表示する
-	Valid bool
-}
-
 // View 画面を組み立てるのに使う値
 type View struct {
 	State ui.State
@@ -91,8 +84,9 @@ type View struct {
 	//
 	// 0 以上 len(Presets) 未満であること（範囲外だと加熱中・保温中の表示で panic する）
 	Selected int
-	Sake     Reading
-	Water    Reading
+	// Sake / Water Valid が false なら Temp は使わず、読めなかったことを表示する
+	Sake  safety.Reading
+	Water safety.Reading
 	// Elapsed 目標に到達してからの時間（保温中だけ使う）
 	Elapsed time.Duration
 	// HeatingElapsed 加熱を始めてからの時間（加熱中だけ使う）
@@ -122,8 +116,8 @@ func NewView(m *ui.Machine, st safety.Status, heatingLeft time.Duration, heating
 		State:            m.State(),
 		Presets:          m.Presets(),
 		Selected:         m.SelectedIndex(),
-		Sake:             Reading(st.Sake),
-		Water:            Reading(st.Water),
+		Sake:             st.Sake,
+		Water:            st.Water,
 		Elapsed:          now.Sub(m.ReachedAt()),
 		HeatingElapsed:   now.Sub(m.HeatingAt()),
 		HeatingLeft:      heatingLeft,
@@ -279,16 +273,16 @@ func presetLine(p preset.Preset) string {
 	return padRight(p.Name, nameWidth) + strconv.Itoa(int(p.Target/temperature.Degree)) + celsius
 }
 
-func sakeLine(r Reading) string {
+func sakeLine(r safety.Reading) string {
 	return padRight("SAKE", labelWidth) + readingText(r)
 }
 
-func waterLine(r Reading) string {
+func waterLine(r safety.Reading) string {
 	return padRight("WATER", labelWidth) + readingText(r)
 }
 
 // readingText 温度を "32.5C" の形で、読めないときは "--.-C" で返す
-func readingText(r Reading) string {
+func readingText(r safety.Reading) string {
 	if !r.Valid {
 		return unknownTemp + celsius
 	}
