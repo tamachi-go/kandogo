@@ -36,6 +36,12 @@ const (
 // onewire の Reset は Low をプレゼンスとみなすので、Low 張り付きでもここに来る
 var ErrParasitePower = errors.New("parasite-powered DS18B20 or bus stuck low (check VDD to 3V3 and DQ)")
 
+// ErrNotConverting Convert T を送った直後の読み取りスロットが 1 だった
+//
+// 変換を始めた DS18B20 が 1 つもない（命令が届かなかった）ので、スクラッチパッドには前回の値が残っている
+// 前回の値は CRC も正しいので、Read では気づけない
+var ErrNotConverting = errors.New("no DS18B20 started converting after Convert T")
+
 // Bus 1-Wire バス（tinygo.org/x/drivers/onewire の Device が満たす）
 type Bus interface {
 	// Select バスをリセットして rom のデバイスを選ぶ（rom が空なら全デバイス）
@@ -89,14 +95,21 @@ func CheckPower(bus Bus) error {
 	return nil
 }
 
-// ConvertAll バス上の全 DS18B20 に温度変換を始めさせる
+// ConvertAll バス上の全 DS18B20 に温度変換を始めさせ、始まったことを確かめる
 //
 // 変換には最大 ConversionTime かかる
+// CheckPower で全 DS18B20 が VDD から給電されていると確かめてから呼ぶ前提
+// VDD から給電された DS18B20 は変換中の読み取りスロットに 0 を返すので、直後の 1 ビットが 1 なら変換が始まっていない
+// 寄生電源では変換中に強いプルアップが要って読み取りスロットを出せないので、この確かめ方は使えない
+// 読み取りスロットはバス上で AND になるので、一部の DS18B20 だけが始めなかったときは見分けられない
 func ConvertAll(bus Bus) error {
 	if err := bus.Select(nil); err != nil {
 		return fmt.Errorf("select all: %w", err)
 	}
 	bus.Write(convertT)
+	if bus.ReadBit() != 0 {
+		return ErrNotConverting
+	}
 	return nil
 }
 
