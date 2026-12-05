@@ -3,6 +3,7 @@ package main
 import (
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/eta"
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/quadrature"
 	"github.com/tamachi-go/kandogo/internal/safety"
@@ -69,18 +70,22 @@ func perform(action ui.Action, extended bool, sounds soundPlayer, led light) {
 }
 
 // view 画面の組み立てに使う値を集める
-func view(m *ui.Machine, presets []preset.Preset, st safety.Status, now time.Time) screen.View {
+func view(m *ui.Machine, presets []preset.Preset, st safety.Status, est *eta.Estimator, now time.Time) screen.View {
+	left, leftKnown := est.Left(now)
 	return screen.View{
-		State:          m.State(),
-		Presets:        presets,
-		Selected:       m.SelectedIndex(),
-		Sake:           screen.Reading(st.Sake),
-		Water:          screen.Reading(st.Water),
-		Elapsed:        now.Sub(m.ReachedAt()),
-		HoldingLeft:    st.HoldingLeft,
-		HoldingWarning: st.HoldingWarning,
-		CanExtend:      st.CanExtend,
-		WarmWater:      m.WarmWater(),
-		Fault:          m.Fault(),
+		State:            m.State(),
+		Presets:          presets,
+		Selected:         m.SelectedIndex(),
+		Sake:             screen.Reading(st.Sake),
+		Water:            screen.Reading(st.Water),
+		Elapsed:          now.Sub(m.ReachedAt()),
+		HeatingElapsed:   now.Sub(m.HeatingAt()),
+		HeatingLeft:      left,
+		HeatingLeftKnown: leftKnown,
+		HoldingLeft:      st.HoldingLeft,
+		HoldingWarning:   st.HoldingWarning,
+		CanExtend:        st.CanExtend,
+		WarmWater:        m.WarmWater(),
+		Fault:            m.Fault(),
 	}
 }

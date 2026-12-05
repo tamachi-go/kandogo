@@ -116,7 +116,9 @@ type Machine struct {
 	held      bool
 	heldSince time.Time
 	// heldIn 受け付けた押下を押し始めたときの状態（保温中に押し始めた短押しだけを延長とみなすため）
-	heldIn    State
+	heldIn State
+	// heatingAt 加熱を始めた（決定ボタンを押した）時刻
+	heatingAt time.Time
 	reachedAt time.Time
 	fault     Fault
 	// warned 保温の残り時間の警告を鳴らした（警告が解けるまで鳴らし直さない）
@@ -147,6 +149,13 @@ func (m *Machine) Selected() preset.Preset {
 // SelectedIndex 選んでいるプリセットが preset.All() の何番目かを返す
 func (m *Machine) SelectedIndex() int {
 	return m.selected
+}
+
+// HeatingAt 加熱を始めた（決定ボタンを押し始めた）時刻を返す（加熱中・保温中のときだけ意味がある）
+//
+// 止めてから加熱し直したときは、し直した時刻になる
+func (m *Machine) HeatingAt() time.Time {
+	return m.heatingAt
 }
 
 // ReachedAt 目標に到達した時刻を返す（保温中のときだけ意味がある）
@@ -192,6 +201,7 @@ func (m *Machine) Button(c debounce.Change) Action {
 	case Selecting:
 		m.state = Heating
 		m.armed = false
+		m.heatingAt = c.Since
 		m.waterPending = true
 		m.warmWater = false
 		return StartHeating
@@ -315,6 +325,7 @@ func (m *Machine) abort() Action {
 // leave 加熱・保温のための記録を消す
 func (m *Machine) leave() {
 	m.held = false
+	m.heatingAt = time.Time{}
 	m.reachedAt = time.Time{}
 	m.warned = false
 	m.waterPending = false

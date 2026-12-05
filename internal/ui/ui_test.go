@@ -377,6 +377,61 @@ func TestMachineReachedAt(t *testing.T) {
 	}
 }
 
+func TestMachineHeatingAt(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	target := 30 * temperature.Degree
+	tests := []struct {
+		name   string
+		events []event
+		want   time.Duration
+		zero   bool
+	}{
+		{name: "selecting", events: nil, zero: true},
+		{name: "time of the press", events: []event{press(500 * ms), release(600 * ms)}, want: 500 * ms},
+		{
+			name:   "kept while holding",
+			events: []event{press(500 * ms), release(600 * ms), sake(1000*ms, target)},
+			want:   500 * ms,
+		},
+		{
+			name: "restarted after abort",
+			events: []event{
+				press(0), release(100 * ms), press(2000 * ms), tick(3000 * ms), release(3100 * ms), press(4000 * ms),
+			},
+			want: 4000 * ms,
+		},
+		{
+			name:   "cleared by abort",
+			events: []event{press(0), release(100 * ms), press(2000 * ms), tick(3000 * ms)},
+			zero:   true,
+		},
+		{
+			name:   "cleared by stop",
+			events: []event{press(0), release(100 * ms), stop(1000*ms, Fault{Reason: safety.NotRising}, false)},
+			zero:   true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, m := run(false, tt.events)
+			got := m.HeatingAt()
+			if tt.zero {
+				if !got.IsZero() {
+					t.Errorf("HeatingAt() = %v, want zero", got)
+				}
+				return
+			}
+			if want := startTime().Add(tt.want); !got.Equal(want) {
+				t.Errorf("HeatingAt() = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
 func TestActionHas(t *testing.T) {
 	t.Parallel()
 

@@ -45,8 +45,14 @@ const (
 	extendHint = "TAP:MORE HOLD:STOP"
 	// warmWaterNotice 加熱を始めたときに湯が目標より熱かった（湯をうめてもらう）
 	warmWaterNotice = "WATER TOO WARM"
-	// leftLabel 保温を止めるまでの残り時間の名前
+	// leftLabel 保温を止めるまでの残り時間・目標に届くまでの残り時間の見込みの名前
 	leftLabel = "LEFT"
+	// aboutMark 見込みの残り時間の前に付ける（見積もりなので「約」の意味）
+	aboutMark = "~"
+	// minuteUnit 見込みの残り時間の単位（分）
+	minuteUnit = " MIN"
+	// unknownLeft 見込みの残り時間を見積もれないときに出す
+	unknownLeft = "--"
 	// warningMark 残り時間が少ないときに残り時間の後ろに付ける
 	warningMark = " !"
 
@@ -78,6 +84,13 @@ type View struct {
 	Water    Reading
 	// Elapsed 目標に到達してからの時間（保温中だけ使う）
 	Elapsed time.Duration
+	// HeatingElapsed 加熱を始めてからの時間（加熱中だけ使う）
+	HeatingElapsed time.Duration
+	// HeatingLeft / HeatingLeftKnown 目標に届くまでの残り時間の見込みと、見積もれたか（eta.Estimator.Left、加熱中だけ使う）
+	//
+	// HeatingLeft は分単位であること（秒は出さない）
+	HeatingLeft      time.Duration
+	HeatingLeftKnown bool
 	// HoldingLeft / HoldingWarning / CanExtend safety.Status の保温の残り時間・警告・延長できるか（保温中だけ使う）
 	//
 	// HoldingLeft が 0 のときは残り時間の行を出さない
@@ -127,14 +140,20 @@ func selecting(v View) Lines {
 	return lines
 }
 
-// heating 決めたプリセットと目標、酒温・水温
+// heating 加熱を始めてからの経過時間、決めたプリセットと目標、酒温・水温、目標に届くまでの残り時間の見込み
+//
+// 湯が熱すぎるときは見込みの代わりにそれを知らせる（湯をうめないと酒温が目標を超えるので、見込みより大事なため）
 func heating(v View) Lines {
+	notice := heatingLeftLine(v.HeatingLeft, v.HeatingLeftKnown)
+	if v.WarmWater {
+		notice = warmWaterNotice
+	}
 	return Lines{
-		heatingTitle,
+		padRight(heatingTitle, nameWidth) + clock(v.HeatingElapsed),
 		presetLine(v.Presets[v.Selected]),
 		sakeLine(v.Sake),
 		waterLine(v.Water),
-		warmWaterLine(v.WarmWater),
+		notice,
 		stopHint,
 	}
 }
@@ -193,12 +212,13 @@ func faultText(f ui.Fault) (cause, hint string) {
 	return "UNKNOWN ERROR", ""
 }
 
-// warmWaterLine 加熱を始めたときに湯が熱すぎたら知らせる行（そうでなければ空）
-func warmWaterLine(warm bool) string {
-	if !warm {
-		return ""
+// heatingLeftLine 目標に届くまでの残り時間の見込みを "LEFT  ~18 MIN" の形で、見積もれないときは "LEFT  --" で返す
+func heatingLeftLine(left time.Duration, known bool) string {
+	label := padRight(leftLabel, labelWidth)
+	if !known {
+		return label + unknownLeft
 	}
-	return warmWaterNotice
+	return label + aboutMark + strconv.Itoa(int(left/time.Minute)) + minuteUnit
 }
 
 // leftLine 保温を止めるまでの残り時間を "LEFT  119:59" の形で返す（warning なら後ろに印を付ける）
