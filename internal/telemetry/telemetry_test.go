@@ -13,7 +13,6 @@ import (
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
-// readOK 読めた温度 t の読み取り
 func readOK(t temperature.MilliCelsius) thermometer.Result {
 	return thermometer.Result{Temp: t}
 }

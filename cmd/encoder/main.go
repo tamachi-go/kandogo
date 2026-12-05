@@ -20,9 +20,7 @@ const (
 	//
 	// EC12 の 1 クリック 1 パルス品は接点が開いていて、プルアップで A/B とも High になる（実機で確認済み）
 	detentPhase = quadrature.PhaseAHighBHigh
-	// pollInterval A/B を読む間隔
-	//
-	// 確認用なので 1ms ポーリングにする（本番の cmd/kandogo は割り込みで読む）
+	// pollInterval 確認用なので 1ms ポーリングにする（本番の cmd/kandogo は割り込みで読む）
 	// 速回しでの取りこぼしはデコーダーがデテントで吸収する
 	pollInterval = time.Millisecond
 )

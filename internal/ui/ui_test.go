@@ -169,7 +169,6 @@ func TestMachine(t *testing.T) {
 			events:     []event{release(500 * ms), press(800 * ms)},
 			want:       result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
 		},
-		// 決定に使った押下を押し続けても中止しない
 		{
 			name:   "holding the deciding press does not abort",
 			events: []event{press(0), tick(1500 * ms), release(3000 * ms)},
@@ -205,7 +204,6 @@ func TestMachine(t *testing.T) {
 			},
 			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, reached, stopped}},
 		},
-		// 中止に使った押下を離して押し直すまで決定しない
 		{
 			name: "abort press is not reused to decide",
 			events: []event{
@@ -228,13 +226,11 @@ func TestMachine(t *testing.T) {
 			events: []event{press(0), release(100 * ms), press(200 * ms), release(1200 * ms)},
 			want:   result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, stopped}},
 		},
-		// 時刻が押し始めより前に戻っても中止しない
 		{
 			name:   "tick before the press started does not abort",
 			events: []event{press(0), release(100 * ms), press(2000 * ms), tick(500 * ms)},
 			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
 		},
-		// 加熱中に押し始め、押したまま到達しても長押しは数え続ける
 		{
 			name: "long press started while heating aborts after reaching",
 			events: []event{
@@ -559,7 +555,6 @@ func TestMachineStop(t *testing.T) {
 			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{StartHeating, alarm}},
 			wantFault: hot,
 		},
-		// 止まったときに押していた押下は、離して押し直すまで確かめたとみなさない
 		{
 			name: "press held when stopped does not clear",
 			events: []event{
@@ -831,7 +826,6 @@ func TestMachineExtendHolding(t *testing.T) {
 			},
 			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
 		},
-		// 加熱中に押し始め、押している間に保温へ移っても、LongPress まで押し続ければ中止する
 		{
 			name: "press started while heating aborts after reaching",
 			events: []event{
@@ -839,7 +833,6 @@ func TestMachineExtendHolding(t *testing.T) {
 			},
 			want: result{state: Selecting, name: "HINATAKAN", actions: []Action{StartHeating, reached, StopHeating | LightOff}},
 		},
-		// 加熱中に押し始め、押している間に保温へ移って短く離しても延長しない
 		{
 			name: "press started while heating does not extend after reaching",
 			events: []event{
@@ -855,7 +848,7 @@ func TestMachineExtendHolding(t *testing.T) {
 			},
 			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached, ExtendHolding}},
 		},
-		// 決定に使った押下を保温に入ってから離しても延長しない（受け付けた押下ではないため）
+		// 受け付けた押下ではないため
 		{
 			name: "releasing the deciding press after reaching does not extend",
 			events: []event{
@@ -1044,7 +1037,6 @@ func TestMachineReact(t *testing.T) {
 			wantState:  Stopped,
 			wantFault:  Fault{Reason: safety.WaterTooHot},
 		},
-		// 測り終えた回だけ酒温で到達する
 		{
 			name:      "reached when measured",
 			events:    heating,
@@ -1068,7 +1060,6 @@ func TestMachineReact(t *testing.T) {
 			want:      NoAction,
 			wantState: Heating,
 		},
-		// 測り終えた回だけ水温を渡す
 		{
 			name:      "warm water when measured",
 			events:    heating,

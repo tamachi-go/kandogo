@@ -25,7 +25,6 @@ const (
 	ditherBelowFull timeprop.Permille = 960
 )
 
-// errRead テスト用の読み取りエラー
 var errRead = errors.New("crc mismatch")
 
 // base テストの時刻の起点（値に意味はない）
@@ -51,7 +50,6 @@ func ramp(rise temperature.MilliCelsius, span time.Duration) func(time.Duration)
 	}
 }
 
-// valid 読めた結果
 func valid(t temperature.MilliCelsius) thermometer.Result {
 	return thermometer.Result{Temp: t}
 }
@@ -61,7 +59,6 @@ func measured(now time.Time, phase Phase, duty timeprop.Permille, water temperat
 	return Input{Now: now, Phase: phase, Duty: duty, Measured: true, Water: valid(water), Sake: valid(roomTemp)}
 }
 
-// run 出力率 duty のまま runDuty を呼ぶ
 func run(m *Monitor, start time.Time, span time.Duration, phase Phase, duty timeprop.Permille,
 	water func(time.Duration) temperature.MilliCelsius,
 ) Status {

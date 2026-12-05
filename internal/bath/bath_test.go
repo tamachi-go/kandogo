@@ -15,8 +15,7 @@ const (
 	testTarget = 50 * temperature.Degree
 	// testInterval Update を呼ぶ間隔
 	testInterval = time.Second
-	// halfDegree 0.5℃
-	halfDegree = temperature.Degree / 2
+	halfDegree   = temperature.Degree / 2
 	// steadySake trim が増えも減りもしない酒温
 	steadySake = testTarget + trimAim
 )
@@ -85,9 +84,8 @@ func TestControllerWaterTarget(t *testing.T) {
 		name   string
 		target temperature.MilliCelsius
 		sake   temperature.MilliCelsius
-		// trim Controller の trim
-		trim int64
-		want temperature.MilliCelsius
+		trim   int64
+		want   temperature.MilliCelsius
 	}{
 		{name: "sake at target", target: testTarget, sake: testTarget, want: testTarget + holdMargin(testTarget)},
 		{
@@ -496,10 +494,9 @@ func TestUpdateTrim(t *testing.T) {
 		sake temperature.MilliCelsius
 		// waterOffset 水温を水温の目標からどれだけ下げるか（0 なら目標ちょうどでフル出力にならない、大きくするとフル出力になる）
 		waterOffset temperature.MilliCelsius
-		// startTrim 始める前の trim
-		startTrim int64
-		want      func(trim int64) bool
-		wantText  string
+		startTrim   int64
+		want        func(trim int64) bool
+		wantText    string
 	}{
 		{
 			name:     "below target in band builds up",

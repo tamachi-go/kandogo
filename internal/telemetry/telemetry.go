@@ -23,7 +23,6 @@ const Prefix = "log"
 const Header = Prefix + ",t_s,state,target,water,sake,water_target,duty,on,stop"
 
 const (
-	// separator 列の区切り
 	separator = ","
 	// readError 温度が読めなかった列に出す値
 	readError = "err"
@@ -34,7 +33,6 @@ const (
 	// gateOn / gateOff ゲートの状態の列に出す値（グラフにそのまま描けるよう数字にする）
 	gateOn  = "1"
 	gateOff = "0"
-	// decimal 整数を出すときの基数
 	decimal = 10
 )
 

@@ -137,7 +137,6 @@ type tick struct {
 	measured bool
 	water    temperature.MilliCelsius
 	sake     temperature.MilliCelsius
-	// waterErr 水温が読めなかった
 	waterErr bool
 	// due 画面を組み立て直す回か
 	due bool
@@ -146,7 +145,6 @@ type tick struct {
 // errRead 読めなかったプローブの結果
 var errRead = errors.New("read failed")
 
-// testStart テストの起動時刻
 func testStart() time.Time {
 	return time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC)
 }
@@ -247,7 +245,6 @@ func reachTicks() []tick {
 	return ticks
 }
 
-// lastAt ticks の最後の時刻
 func lastAt(ticks []tick) time.Duration {
 	return ticks[len(ticks)-1].at
 }

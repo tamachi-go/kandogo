@@ -14,16 +14,13 @@ import (
 const (
 	// buttonPin 決定ボタン（もう一方は GND、内蔵プルアップで読むので押すと Low）
 	buttonPin = machine.D10
-	// pollInterval ボタンを読む間隔
-	//
-	// 確認用なので 1ms ポーリング（cmd/encoder と同じ）
+	// pollInterval 確認用なので 1ms ポーリング（cmd/encoder と同じ）
 	pollInterval = time.Millisecond
 	// settleTime 押した・離したと確定するまで入力が変わらずに続く時間
 	//
 	// タクトスイッチのチャタリングは数 ms 程度なので余裕を見ている
 	settleTime = 20 * time.Millisecond
-	// decimal 数値を文字列にするときの基数
-	decimal = 10
+	decimal    = 10
 )
 
 func main() {

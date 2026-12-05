@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	// simAmbient 周囲の温度
 	simAmbient = 20 * temperature.Degree
 	// simResolution DS18B20 の分解能（1/16℃）の分母
 	simResolution = 16
@@ -33,8 +32,7 @@ const (
 	coldStart = "cold"
 	hotStart  = "hot tap water"
 	// microPerMilli MilliCelsius をマイクロ℃ にする倍率（1 秒ごとの小さな変化を切り捨てないため）
-	microPerMilli = 1000
-	// microPerDegree 1℃ のマイクロ℃
+	microPerMilli  = 1000
 	microPerDegree = int64(temperature.Degree) * microPerMilli
 	// microPerMilliJoule 熱量（mJ）を熱容量（J/K）で割ったときにマイクロ℃ にする倍率
 	microPerMilliJoule = microPerDegree / 1000
@@ -94,8 +92,7 @@ type model struct {
 	probeLag time.Duration
 	// heaterLag ヒーターの熱が水マスの壁を通って湯に届くまでの時定数（0 なら遅れなし）
 	heaterLag time.Duration
-	// ambient 周囲の温度
-	ambient temperature.MilliCelsius
+	ambient   temperature.MilliCelsius
 }
 
 // nominal 実測（heat-test12〜15c の CSV、水 500ml・酒 1 合・室温 20〜21℃）に当てはめた熱モデル
@@ -172,7 +169,6 @@ func milli(micro int64) temperature.MilliCelsius {
 	return temperature.MilliCelsius(min(max(micro/microPerMilli, math.MinInt32), math.MaxInt32))
 }
 
-// simResult シミュレーションの結果
 type simResult struct {
 	// reached 酒温の読み取りが目標に届いた（届かなければ reachedAt・approach・holdMin は使わない）
 	reached   bool
