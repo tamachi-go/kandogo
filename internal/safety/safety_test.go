@@ -481,6 +481,8 @@ func TestNotRising(t *testing.T) {
 
 // TestNotRisingStartsFromFirstReading 「上がらない」の基準を、まだ読めていない水温（ゼロ値の 0℃）ではなく最初に読めた水温から取る
 //
+// 呼び出し側が Input.Duty の約束（前のループで実際に出した出力を渡す）を破り、読めないうちに高い出力を渡したときの守り
+// loop は水温が使えるときしか出力を出さないので、loop からは届かない
 // 0℃ を基準にすると最初の窓では室温の湯でも上がったように見え、断線に気づくのが 1 窓分遅れる
 func TestNotRisingStartsFromFirstReading(t *testing.T) {
 	t.Parallel()
