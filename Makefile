@@ -12,7 +12,7 @@ DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 # streetsidesoftware/cspell-action@v9.2.0 が使う版に合わせる
 CSPELL       := npx --yes cspell@10.4.0
-# shfmt はオプションなしで今の書き方（タブでインデント、case の中の分岐は字下げしない、#!/bin/sh から POSIX と判定）に合う
+# shfmt の書き方は .editorconfig（タブでインデント）と既定（case の中の分岐は字下げしない、#!/bin/sh から POSIX と判定）で決める
 SH_FILES     := $(wildcard scripts/*.sh)
 
 # mise を有効化していないシェル（lefthook など）からでも固定バージョンのツールを使う
