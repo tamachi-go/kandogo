@@ -301,6 +301,8 @@ func TestEstimatorLeftStale(t *testing.T) {
 		{name: "just recorded", after: 0, wantKnown: true},
 		{name: "at stale limit", after: staleAfter, wantKnown: true},
 		{name: "stale", after: staleAfter + time.Second, wantKnown: false},
+		// 時刻が最後の記録より前に戻ったら、未来の記録による見込みを出さない
+		{name: "clock went back", after: -time.Second, wantKnown: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

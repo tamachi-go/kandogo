@@ -148,9 +148,13 @@ func settle(shown time.Duration, shownKnown bool, next time.Duration, nextKnown 
 
 // Left 時刻 now の時点で、見積もった残り時間を分単位に切り上げて返す
 //
-// 見積もれないとき（記録が足りない・上がり方が小さい・上がり方が落ち着いていない・maxLeft より長い・最後の記録が古い・見積もれた回が minStreak 続いていない）は false を返す
+// 見積もれないとき（記録が足りない・上がり方が小さい・上がり方が落ち着いていない・maxLeft より長い・最後の記録が古い・時刻が最後の記録より前に戻った・見積もれた回が minStreak 続いていない）は false を返す
+// 記録を消すのは次の Add に任せ、ここでは読むだけにする
 func (e *Estimator) Left(now time.Time) (time.Duration, bool) {
-	if !e.known || now.Sub(e.samples[e.count-1].at) > staleAfter {
+	if !e.known {
+		return 0, false
+	}
+	if since := now.Sub(e.samples[e.count-1].at); since < 0 || since > staleAfter {
 		return 0, false
 	}
 	return e.left, true
