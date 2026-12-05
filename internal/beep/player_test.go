@@ -136,7 +136,10 @@ func TestPlayerRun(t *testing.T) {
 	}
 }
 
-// TestPlayerInterruptWhileRunning Run が取り出している最中に Interrupt しても戻り、最後に鳴るのが割り込んだ音になるか（-race で確かめる）
+// TestPlayerInterruptWhileRunning Run と並行して Interrupt しても戻り、最後に鳴るのが割り込んだ音になるか（-race で確かめる）
+//
+// Run が 2 つの select の間に割り込んで送り直しになる道は、窓が狭くてこのテストではほぼ通らない
+// その道は元の soundPlayer.Alarm から構造を変えていないことで担保する
 func TestPlayerInterruptWhileRunning(t *testing.T) {
 	t.Parallel()
 

@@ -19,7 +19,9 @@ type Sounds interface {
 
 // Light 到達を知らせる LED
 type Light interface {
+	// On 点ける
 	On()
+	// Off 消す
 	Off()
 }
 
