@@ -321,8 +321,7 @@ func TestUpdateResumesBath(t *testing.T) {
 		// pauses 止めている間に測る間隔ずつ渡す入力
 		pauses []pause
 		// stop 最後の pauses から再開するまでの時間
-		stop time.Duration
-		// resumeTarget 再開したときの目標
+		stop         time.Duration
 		resumeTarget temperature.MilliCelsius
 		// wantFresh 再開したときの出力率が、積分を持たない新しい Driver と同じになるか（false なら積分が残って高くなる）
 		wantFresh bool

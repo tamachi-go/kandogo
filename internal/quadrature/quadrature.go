@@ -52,9 +52,7 @@ const (
 	PhaseALowBHigh
 )
 
-// phaseCount 位相の数
-//
-// Phase 型にすると列挙の一員として扱われるので int にしている
+// phaseCount Phase 型にすると列挙の一員として扱われるので int にしている
 const phaseCount = int(PhaseALowBHigh) + 1
 
 // PhaseOf A/B の読み取り値（High が true）から位相を返す

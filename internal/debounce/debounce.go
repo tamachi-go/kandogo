@@ -20,8 +20,7 @@ type Filter struct {
 	settle time.Duration
 	stable bool
 	// raw 最後に受け取った入力
-	raw bool
-	// rawSince raw になった時刻
+	raw      bool
 	rawSince time.Time
 }
 

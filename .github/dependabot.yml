@@ -1,4 +1,3 @@
-# GitHub Actions だけ Dependabot で更新する
 # Dependabot は actions のバージョンを上げる PR で .github/workflows/actions.lock (gh actions-lock) も同時に再生成できるので任せる
 # それ以外 (Go モジュール・mise.toml) は Renovate (renovate.json) が担当する
 version: 2

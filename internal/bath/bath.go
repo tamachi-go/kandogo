@@ -250,7 +250,6 @@ func (c *Controller) addTrim(target, sake temperature.MilliCelsius, elapsed time
 	c.trim = min(max(c.trim+diff*elapsed.Milliseconds(), 0), maxTrim())
 }
 
-// integralPermille 積分分の出力率
 func (c *Controller) integralPermille() int64 {
 	return c.integral * integralPermillePerDegreeMinute / integralUnit
 }

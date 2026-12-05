@@ -24,7 +24,6 @@ linters:
     - wsl_v5 # 空行の好みで、gofmt にも Google Go Style Guide にもない規則
   settings:
     errcheck:
-      # 型アサーションの失敗も握りつぶさない
       # `_ =` での明示的な無視は許す
       check-type-assertions: true
     godox:
