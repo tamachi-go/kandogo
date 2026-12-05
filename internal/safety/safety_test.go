@@ -807,7 +807,7 @@ func TestHotWaterBeforeHeating(t *testing.T) {
 func TestHugeClockJump(t *testing.T) {
 	t.Parallel()
 
-	// far time.Duration で表せないほど先（now.Sub が最大値で頭打ちになる）
+	// farYears time.Duration で表せないほど先までの年数（now.Sub が最大値で頭打ちになる）
 	const farYears = 300
 	tests := []struct {
 		name  string
