@@ -52,6 +52,11 @@ flash: build ## ビルドして picotool で書き込む（APP=blink, PORT=<ポ�
 monitor: ## シリアルモニタを開く
 	$(RUN) tinygo monitor -target=$(TARGET)
 
+# ポートの決め方と行の形式は scripts/log.sh を参照（PORT=<ポート> で指定可）
+.PHONY: log
+log: ## シリアルの出力を PC の時刻つきで logs/ に記録する（NAME=<接尾辞>, PORT=<ポート>）
+	$(if $(filter undefined,$(origin PORT)),,PORT='$(PORT)') $(if $(filter undefined,$(origin NAME)),,NAME='$(NAME)') $(RUN) ./scripts/log.sh
+
 .PHONY: test
 test: ## ホストで動くパッケージをテストする
 	@$(call ON_PACKAGES,host,$(RUN) go test -race)

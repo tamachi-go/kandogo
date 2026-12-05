@@ -19,6 +19,7 @@ make build APP=blink   # build/blink.uf2 を生成
 make build-all         # cmd/ 以下のすべてをビルドする（CI と同じ）
 make flash APP=blink   # ビルドして picotool で XIAO RP2040 に書き込む
 make monitor           # シリアルモニタ
+make log               # シリアルの出力を PC の時刻つきで logs/ に記録する（下の「ログを取る」）
 ```
 
 | APP           | 内容                                                                                                       |
@@ -41,11 +42,35 @@ make monitor           # シリアルモニタ
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
 - macOS では `RPI-RP2` ドライブがマウントされないことがあるが、picotool は USB で直接書き込むので問題ない
 
+## ログを取る
+
+`kandogo` が温度を測るたびにシリアルへ出す `log,` の CSV 行を、PC の時刻を付けてファイルに記録する。
+
+```sh
+make log                 # logs/2026-12-06T13-05-12.log に記録（Ctrl+C か USB を抜くと終わる）
+make log NAME=tobikiri   # logs/2026-12-06T13-05-12-tobikiri.log
+make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
+```
+
+- 各行は「PC の時刻（ミリ秒までのローカル時刻）、空白1つ、シリアルの1行そのまま」。行末の `\r` は落とす
+
+  ```text
+  2026-12-06T13:05:12.345 log,t_s,state,target,water,sake,water_target,duty,on,stop
+  2026-12-06T13:05:13.351 log,83.4,heating,50.0,58.6,41.3,56.5,1000,1,
+  ```
+
+- ボードの `t_s` は再起動で 0 に戻るので、前後関係は PC の時刻で見る（再起動すると見出しの行がもう一度出る）
+- 時刻が付いた CSV にするには `grep ' log,' logs/<ファイル>.log | sed 's/ /,/'`（1列目が PC の時刻になる。見出しの行の1列目も時刻なので、読み込むときに列名を付け直す）。元のシリアルの出力だけに戻すには `cut -d ' ' -f 2-`
+- ポートは `make flash` と同じ方法で探し、1台に決められないときは中止する。ほかのプログラム（`make monitor` や `cat` など）がポートを開いているときも、行を取り合って両方の記録が欠けるので中止する
+- 記録中は `caffeinate -i` で PC をスリープさせない（読み取りが止まるとボードの送信が詰まり、ウォッチドッグで再起動するため）。ノートの蓋を閉じるとスリープするので開けたままにする
+- 画面には記録中のファイル名だけを出す。見ながら取るときは別の端末で `tail -f logs/<ファイル>.log`（端末への出力が止まると読み取りも止まるので、記録とは分けている）
+- 同じ名前のファイルがあれば上書きせずに中止する。`logs/` は Git で管理しない
+
 ## 構成
 
 - `cmd/<name>`: 動作確認用プログラムとファームウェア（TinyGo でビルド）
 - `internal/...`: 用途ごとのパッケージ。`machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
-- `scripts/`: Makefile から呼ぶスクリプト。`flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
+- `scripts/`: Makefile から呼ぶスクリプト。`flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
 
 ## 使用しているフォント
