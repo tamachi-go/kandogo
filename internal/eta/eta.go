@@ -188,7 +188,6 @@ func (e *Estimator) push(s sample) {
 	e.count -= stale
 }
 
-// estimate 今の記録から残り時間を見積もる
 func (e *Estimator) estimate() (time.Duration, bool) {
 	recorded := e.samples[:e.count]
 	if e.count < 2 || recorded[e.count-1].at.Sub(recorded[0].at) < minSpan {

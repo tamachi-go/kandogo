@@ -20,9 +20,7 @@ const (
 	displayWidth   = 128
 	displayHeight  = 64
 
-	// renderInterval 画面を組み立て直す間隔
-	//
-	// 組み立てで文字列をアロケーションするので、毎ループではなくこの間隔にする
+	// renderInterval 組み立てで文字列をアロケーションするので、毎ループではなくこの間隔にする
 	renderInterval = 50 * time.Millisecond
 	// refreshInterval 内容が変わらなくても OLED に送り直す間隔（経過時間の秒を進め、OLED の再起動からも戻す）
 	//

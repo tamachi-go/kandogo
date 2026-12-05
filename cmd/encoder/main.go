@@ -14,7 +14,6 @@ import (
 const (
 	// encoderPinA エンコーダーの A 相（C は GND、内蔵プルアップで読む）
 	encoderPinA = machine.D8
-	// encoderPinB エンコーダーの B 相
 	encoderPinB = machine.D9
 	// detentPhase デテント位置での A/B の位相
 	//
