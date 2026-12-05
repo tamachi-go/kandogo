@@ -19,10 +19,11 @@ make help           # コマンド一覧
 `make vscode` で、手元の TinyGo と Go に合わせた `.vscode/settings.json`（gitignore 済み）を作る
 
 - 既にあれば上書きせず中身を出すので、見比べて手で合わせる（`make vscode FORCE=1` で上書き）
-- `GOROOT` は TinyGo の版ごとに変わるので、TinyGo を上げたら流し直す
+- `GOROOT` と Go のパスは版で変わるので、TinyGo か Go を上げたら（`mise.toml` の版を変えたら）流し直す
 - 作る設定と、それぞれが要る理由
   - `go.toolsEnvVars` の `GOROOT`: `machine` などは TinyGo のキャッシュの GOROOT（`<TinyGo のキャッシュ>/goroot-<ハッシュ>`）にしかない
-  - `go.toolsEnvVars` の `GOOS`・`GOARCH`・`GOFLAGS`: TinyGo がこのボードでビルドするときと同じファイルを選ばせる（値は `tinygo info -target xiao-rp2040` から取る）
+  - `go.toolsEnvVars` の `GOOS`・`GOARCH`・`GOFLAGS`: TinyGo がこのボードでビルドするときと同じファイルを選ばせる（値は `tinygo info -json -target <TARGET>` から取る）
+  - `go.toolsEnvVars` の `GOARM`: gopls の既定（7）ではなく TinyGo の値に合わせる
   - `go.alternateTools` の `go`: mise の shim は mise の Go の `GOROOT` を入れ直して起動し、上の `GOROOT` が効かなくなるので、Go の本体（`mise which go`）を渡す
   - `gopls` の `build.directoryFilters`: `build/`（lint で TinyGo が作ったファイルのキャッシュ）を読ませない
   - `search.exclude`: 検索の結果に `build/` を出さない
