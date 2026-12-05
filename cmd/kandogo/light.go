@@ -3,6 +3,8 @@ package main
 import (
 	"machine"
 	"time"
+
+	"github.com/tamachi-go/kandogo/internal/board"
 )
 
 const (
@@ -17,22 +19,14 @@ const (
 	percent              = 100
 )
 
-// pwmGroup machine の PWM スライスのうち、ここで使う操作
-type pwmGroup interface {
-	Configure(config machine.PWMConfig) error
-	Channel(pin machine.Pin) (uint8, error)
-	Top() uint32
-	Set(channel uint8, value uint32)
-}
-
 // light 目標到達を知らせるエンコーダー内蔵の LED（notify.Light）
 type light struct {
-	pwm     pwmGroup
+	pwm     board.PWM
 	channel uint8
 }
 
 // newLight pwm のスライスで pin の LED を消灯した状態で返す
-func newLight(pwm pwmGroup, pin machine.Pin) light {
+func newLight(pwm board.PWM, pin machine.Pin) light {
 	if err := pwm.Configure(machine.PWMConfig{Period: ledPeriod}); err != nil {
 		halt("led pwm", err)
 	}

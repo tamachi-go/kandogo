@@ -4,25 +4,23 @@
 package main
 
 import (
-	"machine"
 	"time"
 
 	"tinygo.org/x/drivers/onewire"
 
+	"github.com/tamachi-go/kandogo/internal/board"
 	"github.com/tamachi-go/kandogo/internal/romcode"
 	"github.com/tamachi-go/kandogo/internal/thermometer"
 )
 
 const (
-	// oneWirePin DS18B20 ×2 のデータ線（4.7kΩで3.3Vにプルアップ済み）
-	oneWirePin = machine.D1
 	// expectedSensors 水温と酒温
 	expectedSensors = 2
 	readInterval    = time.Second
 )
 
 func main() {
-	bus := onewire.New(oneWirePin)
+	bus := onewire.New(board.OneWirePin)
 	var sensors []romcode.Code
 	for {
 		start := time.Now()

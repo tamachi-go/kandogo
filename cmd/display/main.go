@@ -13,21 +13,13 @@ import (
 	"tinygo.org/x/tinyfont"
 	"tinygo.org/x/tinyfont/proggy"
 
+	"github.com/tamachi-go/kandogo/internal/board"
+	"github.com/tamachi-go/kandogo/internal/screen"
 	"github.com/tamachi-go/kandogo/internal/sweep"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
 const (
-	// sdaPin ボード定義の I2C1_SDA_PIN（GP6）と同じ
-	sdaPin = machine.D4
-	// sclPin ボード定義の I2C1_SCL_PIN（GP7）と同じ
-	sclPin       = machine.D5
-	i2cFrequency = 400 * machine.KHz
-	// displayAddress モジュールの I2C アドレス（ドライバの既定は 0x3D なので明示する）
-	displayAddress = 0x3C
-	displayWidth   = 128
-	displayHeight  = 64
-
 	updateInterval = time.Second
 	retryInterval  = 2 * time.Second
 	// haltReportInterval 止まったあとに設定の誤りを出し直す間隔
@@ -50,7 +42,8 @@ const (
 func main() {
 	bus := machine.I2C1
 	// 失敗するのはピンや周波数の指定が不正なときだけで、再試行しても直らない
-	if err := bus.Configure(machine.I2CConfig{Frequency: i2cFrequency, SDA: sdaPin, SCL: sclPin}); err != nil {
+	config := machine.I2CConfig{Frequency: board.I2CFrequency, SDA: board.SDAPin, SCL: board.SCLPin}
+	if err := bus.Configure(config); err != nil {
 		halt(err)
 	}
 
@@ -61,7 +54,7 @@ func main() {
 		start := time.Now()
 		// Configure は I2C のエラーを返さないので、Display の結果で接続を判断する
 		if !ready {
-			display.Configure(ssd1306.Config{Width: displayWidth, Height: displayHeight, Address: displayAddress})
+			display.Configure(ssd1306.Config{Width: screen.Width, Height: screen.Height, Address: board.DisplayAddress})
 		}
 		draw(display, sake.At(tick))
 		if err := display.Display(); err != nil {
@@ -88,7 +81,7 @@ func draw(display *ssd1306.Device, sakeTemp temperature.MilliCelsius) {
 // halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 func halt(err error) {
 	for {
-		println("i2c config error (fix sdaPin / sclPin / i2cFrequency in the code, not the wiring):", err.Error())
+		println("i2c config error (fix the I2C pins / frequency in internal/board, not the wiring):", err.Error())
 		time.Sleep(haltReportInterval)
 	}
 }

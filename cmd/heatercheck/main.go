@@ -8,7 +8,7 @@
 // runLimit はループの経過で数えるので、ループが止まると効かない
 // 切り替わるたびの println は、ポートを開いたままホストが読まないと送信バッファが埋まって戻らない（cmd/kandogo の log.go の serialLog の doc）
 // ポートを開いたまま USB を抜いたときも同じになる（24V 側から 5V を給電するなど、別の電源で動き続けるとき）
-// ON にした直後にそこで詰まっても D0 が High のまま残らないよう、ウォッチドッグ（watchdogTimeout = 3 秒）でチップごとリセットする
+// ON にした直後にそこで詰まっても D0 が High のまま残らないよう、ウォッチドッグ（board.WatchdogTimeout = 3 秒）でチップごとリセットする
 // リセットのあとは最初から回し直さず、D0 を Low のまま止まって、ウォッチドッグで止めた旨を出し続ける
 // 回し直すのは R ボタンか電源の入れ直しのとき
 //
@@ -19,15 +19,13 @@ import (
 	"machine"
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/board"
 	"github.com/tamachi-go/kandogo/internal/timeprop"
 )
 
 const (
-	// gatePin MOSFET のゲート（ボード定義で GPIO26）で、High でヒーター ON
-	gatePin = machine.D0
-
-	// controlPeriod 本体と同じ動きを確かめるので、cmd/kandogo の heaterPeriod と同じ周期にする
-	controlPeriod = 2 * time.Second
+	// controlPeriod 本体と同じ動きを確かめるので、本体と同じ周期にする
+	controlPeriod = board.HeaterPeriod
 	// cyclesPerDuty 1 つの出力率で LED の点灯時間を何度か見比べられるよう、1 周期で終わらせない
 	cyclesPerDuty = 3
 	// dutyHold 1つの出力率を続ける時間（周期の倍数にして、出力率を周期の切れ目で変える）
@@ -54,32 +52,10 @@ const (
 	haltReportInterval = 2 * time.Second
 )
 
-// gate MOSFET のゲートにつないだヒーター出力
-type gate struct {
-	pin machine.Pin
-}
-
-// newGate pin を出力にして、すぐ Low（ヒーター OFF）にした gate を返す
-func newGate(pin machine.Pin) gate {
-	pin.Configure(machine.PinConfig{Mode: machine.PinOutput})
-	pin.Low()
-	return gate{pin: pin}
-}
-
-// Set on なら High（ヒーター ON）、そうでなければ Low にする
-func (g gate) Set(on bool) {
-	g.pin.Set(on)
-}
-
-// Off Low（ヒーター OFF）にする
-func (g gate) Off() {
-	g.pin.Low()
-}
-
 func main() {
-	g := newGate(gatePin)
+	g := board.NewGate(board.HeaterPin)
 	// startWatchdog が印を書き直す前に読む
-	if resetByWatchdog() {
+	if board.ResetByWatchdog() {
 		stopAfterWatchdog(g)
 	}
 
@@ -93,7 +69,7 @@ func main() {
 
 	println("heatercheck: dummy LED load only, never flash to the unit with the heater")
 	println("heatercheck: stops after", int64(runLimit/time.Second), "s")
-	on := false // newGate で Low にしている
+	on := false // board.NewGate で Low にしている
 	// 毎回 0% から始めて 0% で終わる（繰り返しの切れ目でもヒーターが OFF になるように）
 	duties := [dutySteps]timeprop.Permille{timeprop.Off, duty25, duty50, duty75, timeprop.Full, timeprop.Off}
 	for round := 1; round <= rounds; round++ {
@@ -110,7 +86,7 @@ func main() {
 // run hold の間 ctrl の通りに g を ON/OFF し、切り替わるたびに経過時間（ms）とともに出す
 //
 // 始める前のゲートの状態 on を受け取り、終わったときの状態を返す
-func run(ctrl *timeprop.Controller, g gate, hold time.Duration, on bool) bool {
+func run(ctrl *timeprop.Controller, g board.Gate, hold time.Duration, on bool) bool {
 	start := time.Now()
 	for elapsed := time.Duration(0); elapsed < hold; elapsed = time.Since(start) {
 		machine.Watchdog.Update()
@@ -136,10 +112,10 @@ func onOff(on bool) string {
 //
 // ヒーターが ON のまま止まらないよう、先に g を OFF にする
 // ウォッチドッグを動かす前にだけ呼ぶ（動かしたあとに呼ぶとリセットされる）
-func halt(g gate, what string, err error) {
+func halt(g board.Gate, what string, err error) {
 	g.Off()
 	for {
-		println(what, "config error (fix the constants in cmd/heatercheck, not the wiring):", err.Error())
+		println(what, "config error (fix the constants in cmd/heatercheck or internal/board, not the wiring):", err.Error())
 		time.Sleep(haltReportInterval)
 	}
 }
@@ -148,7 +124,7 @@ func halt(g gate, what string, err error) {
 //
 // シリアルモニタを後から開いても止まっているとわかるよう、止めた旨を出し直す
 // ここで println が詰まってもウォッチドッグでリセットされ、stopAfterWatchdog で Low のまま止まる
-func stop(g gate) {
+func stop(g board.Gate) {
 	g.Off()
 	for {
 		machine.Watchdog.Update()
@@ -160,15 +136,21 @@ func stop(g gate) {
 // stopAfterWatchdog ウォッチドッグでリセットされたあと、回し直さずに g を OFF にしたまま止まる
 //
 // リセットのたびに最初から回すと、詰まるたびに ON が繰り返され、runLimit の上限がなくなるため
-// リセットのあとのウォッチドッグの状態に頼らないよう、この起動でも startWatchdog で設定し直してから Update を続ける
-// 設定し直さないと Update が LOAD に 0 を書くだけになり、ENABLE が残っていればすぐリセットを繰り返す
+// リセットのあとのウォッチドッグの状態に頼らないよう、この起動でも startWatchdog で設定し直してから Update を続ける（board.StartWatchdog の doc）
 // 詰まって再びリセットされても印が残るのでここに戻る
-func stopAfterWatchdog(g gate) {
+func stopAfterWatchdog(g board.Gate) {
 	g.Off()
 	startWatchdog(g)
 	for {
 		machine.Watchdog.Update()
 		println("heatercheck: restarted by watchdog (serial stalled), D0 stays low (reset to run again)")
 		time.Sleep(haltReportInterval)
+	}
+}
+
+// startWatchdog board.StartWatchdog でウォッチドッグを動かし始め、失敗したら halt で止まる
+func startWatchdog(g board.Gate) {
+	if err := board.StartWatchdog(); err != nil {
+		halt(g, "watchdog", err)
 	}
 }

@@ -10,14 +10,11 @@ import (
 	"tinygo.org/x/tinyfont"
 	"tinygo.org/x/tinyfont/proggy"
 
+	"github.com/tamachi-go/kandogo/internal/board"
 	"github.com/tamachi-go/kandogo/internal/screen"
 )
 
 const (
-	i2cFrequency = 400 * machine.KHz
-	// displayAddress モジュールの I2C アドレス（ドライバの既定は 0x3D なので明示する）
-	displayAddress = 0x3C
-
 	// renderInterval 組み立てで文字列をアロケーションするので、毎ループではなくこの間隔にする
 	renderInterval = 50 * time.Millisecond
 	// refreshInterval 内容が変わらなくても OLED に送り直す間隔（経過時間の秒を進め、OLED の再起動からも戻す）
@@ -50,7 +47,7 @@ type display struct {
 //
 // OLED が見つからなくても止まらず、Show のたびに設定し直す
 func newDisplay(bus *machine.I2C, sda, scl machine.Pin) *display {
-	if err := bus.Configure(machine.I2CConfig{Frequency: i2cFrequency, SDA: sda, SCL: scl}); err != nil {
+	if err := bus.Configure(machine.I2CConfig{Frequency: board.I2CFrequency, SDA: sda, SCL: scl}); err != nil {
 		halt("i2c", err)
 	}
 	return &display{device: ssd1306.NewI2C(bus)}
@@ -77,7 +74,7 @@ func (d *display) Show(now time.Time, lines screen.Lines) {
 	d.sentAt = now
 	// Configure は I2C のエラーを返さないので、Display の結果で接続を判断する
 	if !d.ready {
-		d.device.Configure(ssd1306.Config{Width: screen.Width, Height: screen.Height, Address: displayAddress})
+		d.device.Configure(ssd1306.Config{Width: screen.Width, Height: screen.Height, Address: board.DisplayAddress})
 	}
 	d.draw(lines)
 	if err := d.device.Display(); err != nil {

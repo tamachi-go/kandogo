@@ -1,74 +1,15 @@
 package main
 
 import (
-	"machine"
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/beep"
+	"github.com/tamachi-go/kandogo/internal/board"
+	"github.com/tamachi-go/kandogo/internal/chime"
 )
 
-const (
-	// resonantFrequency PKM13EPYH4000-A0 の共振周波数（Hz）で、いちばん大きく鳴る
-	resonantFrequency = 4000
-	// buzzerPeriod ブザーの PWM の周期（ns）
-	buzzerPeriod = uint64(time.Second / resonantFrequency)
-	// dutyDivisor Top をこれで割った値を Set してデューティ 50% にする（圧電ブザーは方形波で最も大きく鳴る）
-	dutyDivisor = 2
-
-	// shortBeep / shortGap 操作音と到達音の 1 回の長さと間
-	//
-	// 実機で鳴らして聞き取りやすいものを選んだ
-	shortBeep = 100 * time.Millisecond
-	shortGap  = 100 * time.Millisecond
-	// reachedCount 到達音を鳴らす回数
-	//
-	// 実機で鳴らして聞き取りやすいものを選んだ
-	reachedCount = 3
-	// alarmBeep 異常で止めたときに鳴らす長さ
-	//
-	// 実機で鳴らして聞き取りやすいものを選んだ
-	alarmBeep = time.Second
-	// warningBeep / warningGap / warningCount 保温の残りが少ないときの音の 1 回の長さと間と回数
-	//
-	// 実機で鳴らして聞き取りやすいものを選んだ
-	warningBeep  = 300 * time.Millisecond
-	warningGap   = 200 * time.Millisecond
-	warningCount = 2
-	// soundQueueSize 鳴らしている途中に待たせておけるパターンの数（あふれた分は鳴らさない）
-	soundQueueSize = 1
-)
-
-// buzzer PWM の1チャンネルにつないだ圧電ブザー
-//
-// 止めるときは duty 0 で Low に保つ（浮かせたり High に張り付けたりしない）
-type buzzer struct {
-	pwm     pwmGroup
-	channel uint8
-}
-
-// newBuzzer pwm のスライスで pin のブザーを、止めた状態で返す
-func newBuzzer(pwm pwmGroup, pin machine.Pin) buzzer {
-	if err := pwm.Configure(machine.PWMConfig{Period: buzzerPeriod}); err != nil {
-		halt("buzzer pwm", err)
-	}
-	channel, err := pwm.Channel(pin)
-	if err != nil {
-		halt("buzzer pwm", err)
-	}
-	b := buzzer{pwm: pwm, channel: channel}
-	b.Stop()
-	return b
-}
-
-// Start デューティ 50% で鳴らす
-func (b buzzer) Start() {
-	b.pwm.Set(b.channel, b.pwm.Top()/dutyDivisor)
-}
-
-// Stop duty 0 にして無音にする
-func (b buzzer) Stop() {
-	b.pwm.Set(b.channel, 0)
-}
+// soundQueueSize 鳴らしている途中に待たせておけるパターンの数（あふれた分は鳴らさない）
+const soundQueueSize = 1
 
 // soundPlayer メインループを止めずにブザーを鳴らす（notify.Sounds）
 //
@@ -82,15 +23,15 @@ type soundPlayer struct {
 }
 
 // startSoundPlayer b を鳴らす goroutine を起動して soundPlayer を返す
-func startSoundPlayer(b buzzer) soundPlayer {
+func startSoundPlayer(b board.Buzzer) soundPlayer {
 	player := beep.NewPlayer(soundQueueSize)
 	go player.Run(b, time.Sleep)
 	return soundPlayer{
 		player:  player,
-		click:   beep.Pattern{{On: shortBeep}},
-		reached: beep.Repeat(beep.Tone{On: shortBeep, Off: shortGap}, reachedCount),
-		alarm:   beep.Pattern{{On: alarmBeep}},
-		warning: beep.Repeat(beep.Tone{On: warningBeep, Off: warningGap}, warningCount),
+		click:   chime.Click(),
+		reached: chime.Reached(),
+		alarm:   chime.Alarm(),
+		warning: chime.Warning(),
 	}
 }
 
