@@ -25,7 +25,7 @@ type pwmGroup interface {
 	Set(channel uint8, value uint32)
 }
 
-// light 目標到達を知らせるエンコーダー内蔵の LED
+// light 目標到達を知らせるエンコーダー内蔵の LED（notify.Light）
 type light struct {
 	pwm     pwmGroup
 	channel uint8

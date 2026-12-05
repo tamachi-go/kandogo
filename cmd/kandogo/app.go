@@ -6,6 +6,7 @@ import (
 
 	"github.com/tamachi-go/kandogo/internal/eta"
 	"github.com/tamachi-go/kandogo/internal/heater"
+	"github.com/tamachi-go/kandogo/internal/notify"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/screen"
 	"github.com/tamachi-go/kandogo/internal/telemetry"
@@ -59,7 +60,7 @@ func newApp(g gate) *app {
 
 // notifyRestart 前回の運転がウォッチドッグのリセットで途切れたことを、停止の画面と異常音で知らせる
 func (a *app) notifyRestart() {
-	perform(a.panel.Stop(ui.Fault{Watchdog: true}, a.button.Active()), false, a.sounds, a.led)
+	notify.Perform(a.panel.Stop(ui.Fault{Watchdog: true}, a.button.Active()), false, &a.sounds, &a.led)
 }
 
 // step 時刻 now のメインループ 1 周分
@@ -118,7 +119,8 @@ func (a *app) step(now time.Time) {
 		a.estimate(now, status)
 	}
 
-	perform(action, extended, a.sounds, a.led)
+	// ポインタで渡す（値で渡すと interface に入れるたびにヒープに確保される）
+	notify.Perform(action, extended, &a.sounds, &a.led)
 	if a.display.Due(now) {
 		left, leftKnown := a.estimator.Left(now)
 		a.display.Show(now, screen.Render(screen.NewView(a.panel, status, left, leftKnown, now)))
