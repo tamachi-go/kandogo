@@ -76,3 +76,4 @@ govulncheck
 logfmt
 mktemp
 startswith
+AKIA
