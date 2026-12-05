@@ -78,6 +78,7 @@ func (c *checker) checkDecl(decl ast.Decl) {
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
 		c.checkDoc(d.Doc, []string{d.Name.Name}, false)
+		c.checkFields(d.Type) // 引数・戻り値・型パラメータの匿名の構造体とインターフェース
 	case *ast.GenDecl:
 		if d.Tok == token.IMPORT {
 			return
@@ -86,7 +87,8 @@ func (c *checker) checkDecl(decl ast.Decl) {
 		for _, spec := range d.Specs {
 			all = append(all, specNames(spec)...)
 		}
-		c.checkDoc(d.Doc, all, d.Lparen.IsValid() && len(d.Specs) > 1)
+		// 括弧付きで名前が 2 つ以上あれば、spec が 1 つ（low, high = 30, 55）でもグループとして扱う
+		c.checkDoc(d.Doc, all, d.Lparen.IsValid() && len(all) > 1)
 		for _, spec := range d.Specs {
 			c.checkSpec(spec)
 		}
@@ -103,14 +105,24 @@ func (c *checker) checkSpec(spec ast.Spec) {
 		if s.Type != nil {
 			c.checkFields(s.Type)
 		}
+		// 型推論の var v = struct{ ... }{} は初期化式の中に型がある
+		for _, v := range s.Values {
+			c.checkFields(v)
+		}
 	}
 }
 
 // checkFields 構造体のフィールドとインターフェースのメソッドの doc を見る（入れ子の構造体も）
-func (c *checker) checkFields(expr ast.Expr) {
-	ast.Inspect(expr, func(n ast.Node) bool {
+//
+// 関数リテラルの本体の中の宣言は doc ではないので、シグネチャだけを見る
+func (c *checker) checkFields(node ast.Node) {
+	ast.Inspect(node, func(n ast.Node) bool {
 		var list *ast.FieldList
 		switch t := n.(type) {
+		case *ast.FuncLit:
+			c.checkFields(t.Type)
+
+			return false
 		case *ast.StructType:
 			list = t.Fields
 		case *ast.InterfaceType:

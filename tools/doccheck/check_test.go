@@ -6,15 +6,18 @@ import (
 	"testing"
 )
 
+// checkSourceTest checkSource のテーブル駆動テストの 1 ケース
+type checkSourceTest struct {
+	name string
+	dir  string
+	src  string
+	want []string
+}
+
 func TestCheckSource(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name string
-		dir  string
-		src  string
-		want []string
-	}{
+	runCheckSourceTests(t, []checkSourceTest{
 		{
 			name: "ok",
 			src: `// Package p 温度を扱う
@@ -299,7 +302,100 @@ package p
 func Foo() {}
 `,
 		},
-	}
+	})
+}
+
+// TestCheckSourceNestedTypes 関数のシグネチャや初期化式の中の匿名の型と、括弧付きの宣言のまとまり
+func TestCheckSourceNestedTypes(t *testing.T) {
+	t.Parallel()
+
+	runCheckSourceTests(t, []checkSourceTest{
+		{
+			name: "anonymous types in function signatures",
+			src: `package p
+
+func Foo[T interface {
+	// 読む
+	Read() int
+}](opts struct {
+	// Value は温度
+	Value int
+}) (r interface {
+	// Close の後始末
+	Close()
+}) {
+	_ = struct {
+		// 関数の本体の中は見ない
+		x int
+	}{}
+
+	return nil
+}
+`,
+			want: []string{
+				"4: doc comment should start with the name \"Read\"",
+				"7: doc comment should not put \"は\" after the name",
+				"10: doc comment should not put \"の\" after the name",
+			},
+		},
+		{
+			name: "parenthesized single spec with several names is a group",
+			src: `package p
+
+// 温度の範囲
+const (
+	low, high = 30, 55
+)
+
+// low2 は下限
+const (
+	low2, high2 = 30, 55
+)
+
+// 下限
+const (
+	low3 = 30
+)
+`,
+			want: []string{
+				"8: doc comment should not put \"は\" after the name",
+				"13: doc comment should start with the name \"low3\"",
+			},
+		},
+		{
+			name: "struct types in initializers",
+			src: `package p
+
+var v = struct {
+	// Value は温度
+	Value int
+}{}
+
+var w = []struct {
+	// name の名前
+	name string
+}{}
+
+var f = func() int {
+	_ = struct {
+		// 関数リテラルの本体の中は見ない
+		x int
+	}{}
+
+	return 0
+}
+`,
+			want: []string{
+				"4: doc comment should not put \"は\" after the name",
+				"9: doc comment should not put \"の\" after the name",
+			},
+		},
+	})
+}
+
+func runCheckSourceTests(t *testing.T, tests []checkSourceTest) {
+	t.Helper()
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
