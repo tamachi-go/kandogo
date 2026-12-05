@@ -12,7 +12,6 @@ import (
 //
 // interface にはここで 1 回だけ入れて使い続ける
 // light と soundPlayer はポインタより大きい値なので、値のまま入れるとヒープに写しが確保される（中身を共有するためにもポインタで渡す）
-// board.Gate は machine.Pin（1 バイト）だけの値なので、値のまま interface に入れても確保されない
 func newApp(g board.Gate) *loop.Runner[*button, *probes, *display] {
 	led := newLight(machine.PWM0, board.LEDPin)
 	b, err := board.NewBuzzer(machine.PWM6, board.BuzzerPin)
