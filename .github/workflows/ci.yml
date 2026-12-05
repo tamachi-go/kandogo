@@ -1,20 +1,12 @@
 name: CI
 
-# ドキュメントや Go のビルドに関係しない設定だけの変更では走らせない
-# ワークフロー（.github/workflows/*.yml）は make lint の actionlint で検査するので除外しない
+# 必須チェックにする ci-ok が毎回報告されるよう、ワークフローは paths-ignore を置かず常に起動する
+# 重いジョブは changes の判定で飛ばす
 on:
   push:
     branches:
       - main
-    paths-ignore: &ignore
-      - '**/*.md'
-      - 'LICENSE'
-      - '.github/dependabot.yml'
-      - 'cspell.config.yaml'
-      - 'project-words.txt'
-      - 'renovate.json'
   pull_request:
-    paths-ignore: *ignore
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,8 +16,35 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      # push（main）では判定せず常に走らせる
+      relevant: ${{ steps.diff.outputs.relevant || 'true' }}
+    steps:
+      # pull_request の HEAD はマージコミットで、HEAD^1 が base なので、深さ 2 で PR の差分が取れる
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # ドキュメントや Go のビルドに関係しない設定だけの変更なら relevant=false
+      # ワークフロー（.github/workflows/*.yml）は make lint の actionlint で検査するので関係ありとする
+      - if: github.event_name == 'pull_request'
+        id: diff
+        # git diff が失敗したら判定で飛ばさずジョブごと落とすため、パイプにせず変数に受ける
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          relevant=false
+          if grep -qvE '(\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$)' <<<"$files"; then
+            relevant=true
+          fi
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
+
   make:
     name: make ${{ matrix.target }}
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -46,3 +65,12 @@ jobs:
       - run: make "$MAKE_GOAL"
         env:
           MAKE_GOAL: ${{ matrix.target }}
+
+  # make が skipped（関係ない変更）なら通し、failure か cancelled なら落とす
+  ci-ok:
+    needs: [changes, make]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
