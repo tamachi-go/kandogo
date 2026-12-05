@@ -1,12 +1,15 @@
 // Package eta 加熱中の酒温の上がり方から、目標に届くまでの残り時間を見積もる
 //
-// 直近 window の酒温と水温を sampleInterval ごとに記録し、最小二乗で求めた酒温の上がり方で「目標 − 今の酒温」を割る
-// 酒温が上がるほど逃げる熱が増え、目標の近くでは水温の目標が下がって上がり方が鈍るので、割った値を slowdownPercent 倍して長めに見せる
+// 直近 window の酒温と水温を sampleInterval ごとに記録し、最小二乗で今の酒温の上がり方を求める
+// 酒温が上がるほど周りへ逃げる熱が増えて上がり方が鈍るので、上がり方が酒温に比例して lossTimeConstant の速さで落ちるとみて、
+// 「目標 − 今の酒温」だけ上がる時間を求める（そのまま割ると、冷えた状態からの飛びきり燗では 10 分以上短く出る）
+// 目標の近くでは水温の目標が下がってさらに鈍るので、求めた時間を slowdownPercent 倍して長めに見せる
 // 上がり方が落ち着いていないとき（始めた直後・湯の熱だけで酒が温まっている間など）は、外れた見込みを出さないよう見積もらない
 // 温度は呼び出し側が渡すので、machine に依存せずホストでテストできる
 package eta
 
 import (
+	"math"
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/temperature"
@@ -27,11 +30,17 @@ const (
 	minSpan = 4 * time.Minute
 	// minRiseMilliPerMinute 上がり方（m℃/分）がこれより小さければ見積もらない
 	minRiseMilliPerMinute = 50
-	// slowdownPercent 上がり方で割った時間に掛ける割合（%）
+	// lossTimeConstant 酒温が上がるにつれて上がり方が落ちる時定数
 	//
-	// 実測（heat-test16・17）では、到達までの平均の上がり方は今の上がり方の 0.75〜0.9 倍だった
-	// （酒温が上がるほど逃げる熱が増え、目標の近くでは水温の目標が下がるため）
-	slowdownPercent = 115
+	// 全開で温めているとき、上がり方 r は酒温 S に対して r = (S∞ − S) / lossTimeConstant のように落ちるとみる
+	// （S∞ はヒーターの熱と周りへ逃げる熱が釣り合う温度。酒温が 1℃ 上がると上がり方は 1/lossTimeConstant ℃/分 落ちる）
+	// 実測（heat-test18、20℃ から 55℃）では酒温の上がり方が 25℃ で約 0.62 ℃/分、53℃ で約 0.30 ℃/分で、1℃ あたり約 0.011 ℃/分落ちた（約 90 分）
+	// internal/bath の熱モデル（nominal）の熱容量 ÷ 逃げる熱でも約 100 分
+	lossTimeConstant = 90 * time.Minute
+	// slowdownPercent 上がり方の落ち方を見込んで求めた時間に、さらに掛ける割合（%）
+	//
+	// 目標の近くで水温の目標が下がって上がり方が鈍る分（実測とシミュレーションのログ再生で 100〜115% を比べて選んだ）
+	slowdownPercent = 105
 	// accelPercent 後半の上がり方が全体の上がり方のこの割合（%）を超えたら、まだ速くなっている途中として見積もらない
 	//
 	// 加熱を始めた直後は酒温の上がり方が数分かけて速くなるので、そのまま割ると見込みが何十分も長く出る
@@ -166,7 +175,11 @@ func (e *Estimator) estimate() (time.Duration, bool) {
 		return 0, false
 	}
 	gap := max(e.target-recorded[e.count-1].sake, 0)
-	left := ceilMinute(all.timeToRise(gap) * slowdownPercent / percent)
+	rise, ok := all.timeToRise(gap)
+	if !ok {
+		return 0, false
+	}
+	left := ceilMinute(rise * slowdownPercent / percent)
 	if left > maxLeft {
 		return 0, false
 	}
@@ -227,7 +240,15 @@ func (s slope) fasterThan(other slope, pct int64) bool {
 	return s.span > 0 && s.rise*other.span*percent > other.rise*s.span*pct
 }
 
-// timeToRise 上がり方 s で gap だけ上がるのにかかる時間を返す（s は正であること）
-func (s slope) timeToRise(gap temperature.MilliCelsius) time.Duration {
-	return time.Duration(int64(gap) * s.span / s.rise * int64(time.Second))
+// timeToRise 今の上がり方 s から、上がり方が lossTimeConstant で落ちるとみて gap だけ上がるのにかかる時間を返す（s は正であること）
+//
+// r = (S∞ − S) / τ を解くと、gap だけ上がる時間は −τ × ln(1 − gap / (r × τ))
+// gap が r × τ（この上がり方のまま釣り合う温度までの差）以上なら届かないので false を返す
+func (s slope) timeToRise(gap temperature.MilliCelsius) (time.Duration, bool) {
+	// headroom 今の酒温から釣り合う温度までの差（m℃）
+	headroom := float64(s.rise) / float64(s.span) * lossTimeConstant.Seconds()
+	if float64(gap) >= headroom {
+		return 0, false
+	}
+	return time.Duration(-math.Log1p(-float64(gap)/headroom) * float64(lossTimeConstant)), true
 }

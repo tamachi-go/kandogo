@@ -91,21 +91,21 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 300 秒で 43℃、残り 7℃ を 10 m℃/秒で 700 秒、1.15 倍で 805 秒を切り上げる
+			// 300 秒で 43℃、0.6 ℃/分で釣り合う温度までの差は 0.6 × 90 = 54℃、残り 7℃ は −90 × ln(1 − 7/54) ≒ 12.5 分、1.05 倍で 787 秒を切り上げる
 			name:      "steady rise",
 			runs:      []run{{until: window + measureInterval, target: atsukan, sakeAt: steady}},
 			want:      14 * time.Minute,
 			wantKnown: true,
 		},
 		{
-			// 240 秒で 42.4℃、残り 7.6℃ を 760 秒、1.15 倍で 874 秒を切り上げる
+			// 240 秒で 42.4℃、残り 7.6℃ は 1.05 倍して 860 秒を切り上げる
 			name:      "steady rise at min span",
 			runs:      []run{{until: minSpan + measureInterval, target: atsukan, sakeAt: steady}},
 			want:      15 * time.Minute,
 			wantKnown: true,
 		},
 		{
-			// 600 秒で 46℃、残り 4℃ を 400 秒、1.15 倍で 460 秒を切り上げる
+			// 600 秒で 46℃、残り 4℃ は 1.05 倍して 436 秒を切り上げる
 			name:      "keeps only the window",
 			runs:      []run{{until: 2*window + measureInterval, target: atsukan, sakeAt: steady}},
 			want:      8 * time.Minute,
@@ -135,11 +135,11 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 0.03 ℃/分は minRiseMilliPerMinute より小さい（残り 2℃ なら約 77 分で maxLeft より短いが、それでも出さない）
+			// 0.03 ℃/分は minRiseMilliPerMinute より小さい（残り 1℃ なら約 44 分で maxLeft より短いが、それでも出さない）
 			name: "rising too slowly",
 			runs: []run{{
 				until:  window + measureInterval,
-				target: startSake + 150 + 2*temperature.Degree,
+				target: startSake + 150 + temperature.Degree,
 				sakeAt: func(elapsed time.Duration) temperature.MilliCelsius {
 					return startSake + seconds(elapsed)/2
 				},
@@ -147,25 +147,25 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 0.06 ℃/分は minRiseMilliPerMinute より大きい（残り 2℃ を 2000 秒、1.15 倍で 2300 秒を切り上げる）
+			// 0.06 ℃/分は minRiseMilliPerMinute より大きい（釣り合う温度までの差 5.4℃、残り 2℃ は 1.05 倍して 2623 秒を切り上げる）
 			name: "rising just fast enough",
 			runs: []run{{
 				until: window + measureInterval, target: startSake + 300 + 2*temperature.Degree, sakeAt: linear(startSake, 1),
 			}},
-			want:      39 * time.Minute,
+			want:      44 * time.Minute,
 			wantKnown: true,
 		},
 		{
-			// 1 m℃/秒で残り 5.15℃ は 5922.5 秒で、切り上げてちょうど maxLeft
+			// 1 m℃/秒で残り 3.495℃ は 1.05 倍して 5907.7 秒で、切り上げてちょうど maxLeft
 			name:      "max",
-			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 5150, sakeAt: linear(startSake, 1)}},
+			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 3495, sakeAt: linear(startSake, 1)}},
 			want:      maxLeft,
 			wantKnown: true,
 		},
 		{
-			// 1 m℃/秒で残り 5.2℃ は 5980 秒で、切り上げると 100 分になり maxLeft を超える
+			// 1 m℃/秒で残り 3.52℃ は 1.05 倍して 5982.6 秒で、切り上げると 100 分になり maxLeft を超える
 			name:      "longer than max",
-			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 5200, sakeAt: linear(startSake, 1)}},
+			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 3520, sakeAt: linear(startSake, 1)}},
 			wantKnown: false,
 		},
 		{
@@ -177,7 +177,7 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 遅れのあと上がり方が落ち着けば見積もる（600 秒で 44.5℃、残り 5.5℃ を 550 秒、1.15 倍で 632.5 秒）
+			// 遅れのあと上がり方が落ち着けば見積もる（600 秒で 44.5℃、残り 5.5℃ は 1.05 倍して 609 秒）
 			name: "settled after the delay",
 			runs: []run{{
 				until: 2*window + measureInterval, target: atsukan, sakeAt: delayed(startSake, steadyRise, window/2),
@@ -249,13 +249,13 @@ func TestEstimatorLeft(t *testing.T) {
 		},
 		{
 			// 止めていた 1 分の前の記録も window の中なら使う（湯の熱で、止めている間も酒温は同じように上がった）
-			// 360 秒で 43.6℃、残り 6.4℃ を 640 秒、1.15 倍で 736 秒を切り上げる
+			// 360 秒で 43.6℃、残り 6.4℃ は 1.05 倍して 715 秒を切り上げる
 			name: "short stop keeps the history",
 			runs: []run{
 				{until: window + measureInterval, target: atsukan, sakeAt: steady},
 				{from: window + time.Minute, until: window + time.Minute + measureInterval, target: atsukan, sakeAt: steady},
 			},
-			want:      13 * time.Minute,
+			want:      12 * time.Minute,
 			wantKnown: true,
 		},
 		{
@@ -386,7 +386,7 @@ func TestEstimatorHysteresis(t *testing.T) {
 		want  time.Duration
 	}{
 		{
-			// 330 秒で 43.3℃、残り 6.7℃ を 670 秒、1.15 倍で 770.5 秒を切り上げて 13 分（1 分しか増えない）
+			// 330 秒で 43.3℃、残り 6.7℃ は 1.05 倍して 751 秒を切り上げて 13 分（1 分しか増えない）
 			name:  "keeps the shown on small rise",
 			shown: 12 * time.Minute, addAt: window + sampleInterval, want: 12 * time.Minute,
 		},
@@ -394,7 +394,7 @@ func TestEstimatorHysteresis(t *testing.T) {
 			name: "shows a rise by hysteresis", shown: 11 * time.Minute, addAt: window + sampleInterval, want: 13 * time.Minute,
 		},
 		{
-			// 390 秒で 43.9℃、残り 6.1℃ を 610 秒、1.15 倍で 701.5 秒を切り上げて 12 分
+			// 390 秒で 43.9℃、残り 6.1℃ は 1.05 倍して 680 秒を切り上げて 12 分
 			// 記録が古くなって -- を出していたので、1 分増えても前の値を使わない
 			name:  "does not keep the shown after stale",
 			shown: 11 * time.Minute, addAt: window + 3*sampleInterval, want: 12 * time.Minute,
@@ -488,6 +488,38 @@ func TestCeilMinute(t *testing.T) {
 
 			if got := ceilMinute(tt.in); got != tt.want {
 				t.Errorf("ceilMinute(%v) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSlopeTimeToRise(t *testing.T) {
+	t.Parallel()
+
+	// 0.6 ℃/分（10 m℃/秒）、釣り合う温度までの差は 0.6 × 90 = 54℃
+	steady := slope{rise: 10, span: 1}
+	tests := []struct {
+		name      string
+		s         slope
+		gap       temperature.MilliCelsius
+		want      time.Duration
+		wantReach bool
+	}{
+		{name: "zero gap", s: steady, gap: 0, want: 0, wantReach: true},
+		// 小さな差ではそのまま割った値（10 秒）とほぼ同じ
+		{name: "small gap", s: steady, gap: 100, want: 10 * time.Second, wantReach: true},
+		// 釣り合う温度までの差の半分は −90 × ln(1/2) ≒ 62.4 分（そのまま割ると 45 分）
+		{name: "half of headroom", s: steady, gap: 27 * temperature.Degree, want: 3743 * time.Second, wantReach: true},
+		{name: "headroom", s: steady, gap: 54 * temperature.Degree, wantReach: false},
+		{name: "beyond headroom", s: steady, gap: 60 * temperature.Degree, wantReach: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, reach := tt.s.timeToRise(tt.gap)
+			if reach != tt.wantReach || (reach && got.Round(time.Second) != tt.want) {
+				t.Errorf("timeToRise(%v) = %v, %v, want %v, %v", tt.gap, got, reach, tt.want, tt.wantReach)
 			}
 		})
 	}
