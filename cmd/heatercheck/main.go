@@ -18,9 +18,7 @@ const (
 	// gatePin MOSFET のゲート（ボード定義で GPIO26）で、High でヒーター ON
 	gatePin = machine.D0
 
-	// controlPeriod 時間比例制御の周期
 	controlPeriod = 2 * time.Second
-	// cyclesPerDuty 1つの出力率を続ける周期の数
 	cyclesPerDuty = 3
 	// dutyHold 1つの出力率を続ける時間（周期の倍数にして、出力率を周期の切れ目で変える）
 	dutyHold = cyclesPerDuty * controlPeriod
@@ -30,7 +28,7 @@ const (
 	duty25 timeprop.Permille = 250
 	duty50 timeprop.Permille = 500
 	duty75 timeprop.Permille = 750
-	// dutySteps 1巡で変える出力率の数
+
 	dutySteps = 6
 	// rounds 出力率を1巡させる回数
 	//
@@ -39,7 +37,7 @@ const (
 	rounds = 2
 	// runLimit 全体の実行時間の上限（約72秒）で、本体に誤って書き込んでもヒーターを回し続けないための上限
 	runLimit = rounds * dutySteps * dutyHold
-	// permillePerPercent ‰ を % にして出すときの割る数
+
 	permillePerPercent = 10
 
 	// haltReportInterval 止まったあとに設定の誤りや止めた旨を出し直す間隔
@@ -109,7 +107,6 @@ func run(ctrl *timeprop.Controller, g gate, hold time.Duration, on bool) bool {
 	return on
 }
 
-// onOff シリアルに出す ON/OFF の表記
 func onOff(on bool) string {
 	if on {
 		return "on"

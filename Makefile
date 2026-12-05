@@ -2,7 +2,7 @@ TARGET      ?= xiao-rp2040
 APP         ?= blink
 SPELL_FILES ?= "**"
 
-# cmd/ 以下で main.go を持つディレクトリをすべて APP として扱う（新しいプログラムを足したときに build-all から漏れないように。macOS の make 3.81 は cmd/*/ でファイルにも一致するので main.go で絞る）
+# 新しいプログラムを足しても build-all から漏れないよう探す（macOS の make 3.81 は cmd/*/ でファイルにも一致するので main.go で絞る）
 APPS := $(patsubst cmd/%/main.go,%,$(wildcard cmd/*/main.go))
 
 BUILD_DIR    := build

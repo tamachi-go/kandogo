@@ -16,7 +16,6 @@ on:
   pull_request:
     paths-ignore: *ignore
 
-# PR では新しい push で古い実行を止める
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -29,7 +28,6 @@ jobs:
     name: make ${{ matrix.target }}
     runs-on: ubuntu-latest
     strategy:
-      # 1つ落ちても他の結果も見られるようにする
       fail-fast: false
       matrix:
         target: [test, lint, build-all]

@@ -40,9 +40,7 @@ const (
 )
 
 const (
-	// loopInterval メインループの間隔
-	//
-	// ボタンの settleTime と時間比例の周期より十分短くする（OLED の転送や 1-Wire の読み取りがある回はその分延びる）
+	// loopInterval ボタンの settleTime と時間比例の周期より十分短くする（OLED の転送や 1-Wire の読み取りがある回はその分延びる）
 	loopInterval = time.Millisecond
 	// heaterPeriod ヒーターの時間比例制御の周期（CLAUDE.md の 1〜2 秒）
 	//
