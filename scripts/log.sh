@@ -16,6 +16,10 @@ baud=115200
 # つなぎ直しを待つあいだにポートを探す間隔（秒）
 reconnect_poll=1
 
+# 書き込みに失敗した（ディスクがいっぱいなど）ときの perl の終了コード（BSD の慣例で入出力エラーを表す 74）
+# 読み続けてもデータを捨てるだけなので、このときはつなぎ直さずに止める
+write_failed_status=74
+
 # 引数の印の行を出してから、標準入力の各行に時刻を付けてすぐ書き出す（$| = 1）。TinyGo は改行に \r\n を出すので \r を落とす
 # shellcheck disable=SC2016 # perl のコードなのでシェルに展開させない
 stamp='
@@ -24,7 +28,8 @@ stamp='
 	$| = 1;
 	sub stamped {
 		my $now = time;
-		printf "%s.%03d %s\n", strftime("%Y-%m-%dT%H:%M:%S", localtime $now), ($now - int $now) * 1000, $_[0];
+		printf("%s.%03d %s\n", strftime("%Y-%m-%dT%H:%M:%S", localtime $now), ($now - int $now) * 1000, $_[0])
+			or exit '"$write_failed_status"';
 	}
 	stamped($_) for @ARGV;
 	while (my $line = <STDIN>) {
@@ -41,10 +46,15 @@ case $name in
 	;;
 esac
 
+# macOS のシリアルポートは複数のプログラムで同時に開けてしまい、行を取り合って両方の記録が欠けるので、開く前に lsof で確かめる
+# 確かめられないまま黙って記録を始めないよう、lsof がなければ始めない（つなぎ直しを待つあいだもこの前提で lsof を使う）
+if ! command -v lsof >/dev/null 2>&1; then
+	echo "lsof がないので、ほかのプログラムがポートを使っていないか確かめられません。lsof を入れてから再実行してください。" >&2
+	exit 1
+fi
+
 # held_by <ポート>: ポートを開いているプロセスの PID を空白区切りで出す
-# macOS のシリアルポートは複数のプログラムで同時に開けてしまい、行を取り合って両方の記録が欠けるので、開く前に確かめる
 held_by() {
-	command -v lsof >/dev/null 2>&1 || return 0
 	lsof -t "$1" 2>/dev/null | paste -sd ' ' - || true
 }
 
@@ -68,6 +78,12 @@ mark() {
 	perl -e "$stamp" "$1" </dev/null >>"$root/$file"
 }
 
+# write_failed: 記録に書けないので止める（つなぎ直しても書けないため）。記録したところまでのファイルは残す
+write_failed() {
+	echo "$file に書けません（ディスクがいっぱいなど）。記録を止めます。" >&2
+	stop 1
+}
+
 # record <印の行> <画面に出す知らせ>: 記録して、ポートが消えるなどで perl が終わるまで待つ
 # 記録が始まらなかった（開けない・設定できない）ときは 1 を返す。始まったかは、最初に印の行を書いてファイルが伸びたかで見る
 # （perl の終了コードでは、開けなかったのか記録の途中で異常終了したのかを区別できないため）
@@ -77,9 +93,11 @@ record() {
 	status=0
 	wait "$child" || status=$?
 	child=
+	# 書けないときは印の行も書けず、ファイルも伸びないので、開けなかったのと取り違えないよう先に見る
+	[ "$status" != "$write_failed_status" ] || write_failed
 	[ "$(wc -c <"$root/$file" | tr -d ' ')" != "$size_before" ] || return 1
 	if [ "$status" != 0 ]; then
-		mark "# recorder exited $status"
+		mark "# recorder exited $status" || write_failed
 		echo "記録が止まりました（終了コード ${status}）。開き直します。" >&2
 	fi
 }
@@ -160,7 +178,7 @@ fi
 
 # ここに来るのはポートが消えたとき（ボードの再起動・USB を抜いたなど）か perl が止まったとき。止めるのは Ctrl+C だけ
 while :; do
-	mark "# disconnected"
+	mark "# disconnected" || write_failed
 	echo "ポートが消えました（ボードの再起動など）。つなぎ直すのを待っています。" >&2
 
 	# 決められない・使用中のときも、止めるとその後の記録が残らないので待ち続ける（同じ知らせは1回だけ出す）
