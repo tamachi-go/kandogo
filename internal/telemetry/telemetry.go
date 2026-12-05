@@ -22,7 +22,8 @@ const Marker = "msg=state"
 const (
 	// lineCapacity 止めた理由まで入った長めの行が収まる長さ（超えても Builder が伸ばす）
 	lineCapacity = 128
-	// mustQuote 値にあれば " で囲む文字（囲まないと区切りと見分けられない。制御文字は needsQuote で別に見る）
+	// mustQuote 値にあれば " で囲む文字（囲まないと区切りと見分けられない）
+	// 制御文字は needsQuote で別に見る
 	mustQuote = " =\""
 	// unicodeEscape / hexDigits / nibbleBits / nibbleMask 制御文字を \u00XX と書くのに使う
 	unicodeEscape = `\u00`
@@ -168,7 +169,6 @@ func reading(r thermometer.Result) string {
 	return r.Temp.FormatTenths()
 }
 
-// gate ゲートの状態を gateOn か gateOff にする
 func gate(on bool) string {
 	if on {
 		return gateOn
