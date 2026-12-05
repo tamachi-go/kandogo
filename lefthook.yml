@@ -17,3 +17,9 @@ pre-commit:
       run: make lint
     spell:
       run: make spell
+
+# 1行目が Conventional Commits の形かを確かめる（{1} はメッセージのファイル。決まりは scripts/commit-msg.sh を参照）
+commit-msg:
+  commands:
+    conventional:
+      run: ./scripts/commit-msg.sh {1}

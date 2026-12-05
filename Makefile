@@ -71,6 +71,7 @@ test: ## ホストで動くパッケージをテストする（並びは毎回�
 	@$(call ON_PACKAGES,host,$(RUN) go test -race $(GO_TEST_FLAGS))
 	cd $(DRIVER_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
 	cd $(DOCCHECK_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
+	./scripts/commit-msg-test.sh
 
 # golangci-lint の godot はコメントの規約と逆なので、doc コメントの書き出しや行末の句点は tools/doccheck で見る
 .PHONY: lint
