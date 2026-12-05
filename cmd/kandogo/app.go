@@ -11,7 +11,7 @@ import (
 // newApp OFF にしてある g と、ほかの機器を用意して、メインループを進める loop.Runner を返す
 //
 // interface にはここで 1 回だけ入れて使い続ける
-// light と soundPlayer はポインタより大きい値なので、値のまま入れるとヒープに写しが確保される（中身を共有するためにもポインタで渡す）
+// light と soundPlayer はポインタより大きい値なので、値のまま入れるとヒープに写しが確保されるためポインタで渡す
 func newApp(g board.Gate) *loop.Runner[*button, *probes, *display] {
 	led := newLight(machine.PWM0, board.LEDPin)
 	b, err := board.NewBuzzer(machine.PWM6, board.BuzzerPin)
