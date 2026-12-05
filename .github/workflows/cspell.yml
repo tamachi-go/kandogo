@@ -6,7 +6,6 @@ on:
       - main
   pull_request:
 
-# ci.yml と揃え、読むだけの権限にする（リポジトリの既定に頼らない）
 permissions:
   contents: read
 
