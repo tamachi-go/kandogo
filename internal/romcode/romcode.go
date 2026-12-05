@@ -4,6 +4,7 @@ package romcode
 import (
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/tamachi-go/kandogo/internal/crc8"
@@ -41,6 +42,17 @@ func ParseDS18B20(b []byte) (Code, error) {
 	}
 	copy(c[:], b)
 	return c, nil
+}
+
+// ParseDS18B20Hex 16 進数（大文字・小文字どちらも可、区切り文字なし）の s を DS18B20 の ROM コードとして検証して返す
+//
+// 16 進数として読めないときは encoding/hex のエラー（hex.ErrLength・hex.InvalidByteError）を包んで返す
+func ParseDS18B20Hex(s string) (Code, error) {
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		return Code{}, fmt.Errorf("rom code: %w", err)
+	}
+	return ParseDS18B20(b)
 }
 
 // String ROM コードをバスで送られる順の16進数（小文字）にする
