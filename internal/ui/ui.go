@@ -206,7 +206,7 @@ func (m *Machine) RotateBy(steps int) {
 //
 // 選択中に押すと決定して加熱を始め、加熱中・保温中は LongPress 以上押し続けると中止する
 // 保温中に LongPress より短く押して離すと保温の延長を頼み、停止中に押すと確かめたとして選択に戻る
-// cmd は毎ループ debounce の Update → Button（変化があったときだけ）→ Tick の順で呼ぶ前提
+// 呼び出し側（internal/loop）は毎ループ debounce の Update → Button（変化があったときだけ）→ Tick の順で呼ぶ前提
 func (m *Machine) Button(c debounce.Change) Action {
 	if !c.Active {
 		return m.release(c.Since)
