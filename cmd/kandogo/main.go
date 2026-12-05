@@ -17,7 +17,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/telemetry"
 )
 
-// ピン割り当て（CLAUDE.md のピン表と同じ）
+// ピン割り当て（docs/hardware.md のピン表と同じ）
 const (
 	// heaterPin MOSFET のゲート（High でヒーター ON）
 	heaterPin = machine.D0
@@ -42,7 +42,7 @@ const (
 const (
 	// loopInterval ボタンの settleTime と時間比例の周期より十分短くする（OLED の転送や 1-Wire の読み取りがある回はその分延びる）
 	loopInterval = time.Millisecond
-	// heaterPeriod ヒーターの時間比例制御の周期（CLAUDE.md の 1〜2 秒）
+	// heaterPeriod ヒーターの時間比例制御の周期（docs/hardware.md のピン表の D0 の 1〜2 秒）
 	//
 	// 湯の温まり方（数分）より十分短く、MOSFET の切り替えが多すぎない長さ
 	heaterPeriod = 2 * time.Second

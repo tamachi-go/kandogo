@@ -18,7 +18,7 @@ make help           # コマンド一覧
 - `mise.toml` を変えたら `mise lock` で `mise.lock` も更新してコミットする（CI は `mise lock --check` で古い lock を落とす）
 - `mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）。手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
 - cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
-- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`・mise-action の `version`）を Renovate（`renovate.json`）が出す。ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
+- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`・`tools/_cspell` の npm・mise-action の `version`）を Renovate（`renovate.json`）が出す。ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
 
 ## make のターゲット
 

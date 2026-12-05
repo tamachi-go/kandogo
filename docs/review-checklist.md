@@ -33,7 +33,7 @@
 - `${{ }}` を `run:` に直接埋め込んでいないか（`env:` で渡す）
 - `.github/workflows/actions.lock`・`mise.lock`・`go.sum`・`tools/_cspell/package-lock.json` が更新に追いついているか
 - 秘密情報が混ざっていないか（履歴も）: `git log -p | grep -iE "token|secret|password"` など
-- `govulncheck ./...` で既知の脆弱性がないか
+- 既知の脆弱性がないか: `govulncheck $(./scripts/packages.sh host)` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `govulncheck ./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）。入れずに版を固定して流すなら `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0`
 
 ## CI・ツール
 
