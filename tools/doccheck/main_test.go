@@ -41,8 +41,8 @@ func TestRun(t *testing.T) {
 				"docs/x.txt": "Markdown 以外は見ない。\n",
 				"docs/ok.md": "文の終わりは改行\n",
 			},
-			want: "README.md:3: sentence should end with a line break, not \"。\"\n" +
-				"docs/x.md:2: sentence should end with a line break, not \"。\"\n",
+			want: "README.md:3: do not use \"。\"; end the sentence with a line break (write the symbol as inline code)\n" +
+				"docs/x.md:2: do not use \"。\"; end the sentence with a line break (write the symbol as inline code)\n",
 			wantErr: errViolations,
 		},
 		{

@@ -1,7 +1,7 @@
 # 依存の更新の確かめ方
 
-Renovate と Dependabot が出す依存の更新の PR を、マージする前に確かめる観点
-人が手で見るときも、Claude Code のスキル `review-deps` に頼むときも、この文書を使う
+Renovate と Dependabot が出す依存の更新の PR を、マージする前に確かめる観点<br>
+人が手で見るときも、Claude Code のスキル `review-deps` に頼むときも、この文書を使う<br>
 どの更新をどちらが出すかの分担と、ツールの版の上げ方は [development.md](development.md#ツールと版の上げ方)
 
 ## 依存の地図
@@ -17,7 +17,7 @@ Renovate と Dependabot が出す依存の更新の PR を、マージする前�
 | golangci-lint・lefthook・shellcheck・shfmt・actionlint・node・picotool | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない               |
 | cspell                                                                 | Renovate                          | `tools/_cspell/package.json`・`package-lock.json`                    | 入らない               |
 
-Renovate の PR は `go mod tidy` で間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）
+Renovate の PR は `go mod tidy` で間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
 上がったものはすべて確かめる
 
 ## 既存が壊れないか・動作が変わらないか
@@ -25,15 +25,15 @@ Renovate の PR は `go mod tidy` で間接依存も一緒に上げることが�
 - 何が何から何に上がったか: PR のタイトル・本文・差分から、依存ごとに元と先の版と更新の種類（major・minor・patch）を書き出す
 - リリースノートと CHANGELOG: 元の版の次から先の版まで、飛ばした版も含めて読み、破壊的変更・非推奨・既定値の変更を拾う
 - このリポジトリで使っているところに当たるか（下の表）
-- 依存の追加: `go.mod`・`go.sum`・`package-lock.json` の差分に新しく入ったモジュールやパッケージがないか
+- 依存の追加: `go.mod`・`go.sum`・`package-lock.json` の差分に新しく入ったモジュールやパッケージがないか<br>
   あれば、出どころ（リポジトリ・オーナー）と、なぜ入ったか（上げた依存が新しく必要とした、など）を見る
-- ライセンスの変更: 上がった依存のライセンスが変わっていないか
+- ライセンスの変更: 上がった依存のライセンスが変わっていないか<br>
   tinyfont と `proggy` のフォントは README の「使用しているフォント」の節にもライセンスを書いているので、変わったらそこも直す
-- CI の結果: `gh pr checks <番号>` がすべて通っているか
+- CI の結果: `gh pr checks <番号>` がすべて通っているか<br>
   落ちていたら、更新のせいか、ほかの原因（main の変更など）かをログで見分ける
-- 実機の確認: ファームウェアに入る依存（上の地図）は、CI がビルドしか見ないので、`make flash` で `blink`・変わった API を使う確認用プログラム・`kandogo` を書き込んで動きを確かめる
-  AI が書き込めるのはコミット済みのプログラムだけ
-  書き込みや加熱の扱いは [development.md](development.md#実機での確認) に従う
+- 実機の確認: ファームウェアに入る依存（上の地図）は、CI がビルドしか見ないので、`make flash` で `blink`・変わった API を使う確認用プログラム・`kandogo` を書き込んで動きを確かめる<br>
+  AI が書き込めるのはコミット済みのプログラムだけ<br>
+  書き込みや加熱の扱いは [development.md](development.md#実機での確認) に従う<br>
   ファームウェアに入らない依存は実機の確認は要らない
 
 | 依存              | 見るところ                                                                                                                                                                                                           |
@@ -58,13 +58,13 @@ Renovate の PR は `go mod tidy` で間接依存も一緒に上げることが�
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
 | Dependabot の Actions                  | 7 日     | `.github/dependabot.yml` の `cooldown`（脆弱性の修正も待つので、急ぐなら手で上げる） |
 
-- 確かめ方: 先の版の公開日と、PR の先頭のコミットの日時（`gh pr view <番号> --json commits --jq '.commits[-1].committedDate'`）または今日との差が待ち期間以上か
-  PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）
+- 確かめ方: 先の版の公開日と、PR の先頭のコミットの日時（`gh pr view <番号> --json commits --jq '.commits[-1].committedDate'`）または今日との差が待ち期間以上か<br>
+  PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）<br>
   Renovate の PR は `renovate/stability-days` のチェックも見る
 - 公開日の調べ方は下の表
 - Go 本体は待たない設定なので、公開日を自分で見て、7 日たっていなければ待つかどうかを決める
-- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `govulncheck`、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る
-  影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる
+- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `govulncheck`、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る<br>
+  影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
 - 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない
 - 待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る
@@ -80,14 +80,14 @@ Renovate の PR は `go mod tidy` で間接依存も一緒に上げることが�
 
 - lock が更新に追いついているか（下の表）
 - 版を合わせる組:
-  - TinyGo と Go: TinyGo のリリースノートにある対応する Go の版に、`mise.toml` と `go.mod` の Go が入っているか
-    Go の minor・major は、TinyGo の対応を確かめてから Dependency Dashboard で承認する
+  - TinyGo と Go: TinyGo のリリースノートにある対応する Go の版に、`mise.toml` と `go.mod` の Go が入っているか<br>
+    Go の minor・major は、TinyGo の対応を確かめてから Dependency Dashboard で承認する<br>
     Go モジュールの更新が `go.mod` の `go` ディレクティブや `toolchain` 行を上げるときも、TinyGo の対応する範囲を超えないか見る
   - drivers・tinyfont と TinyGo: リリースノートにある必要な TinyGo の版を、`mise.toml` の TinyGo が満たしているか
-  - `golang.org/x/tools` と golangci-lint: `tools/tinygo-packages-driver` の x/tools は golangci-lint の `go.mod` にある版より新しくできない（`gh api 'repos/golangci/golangci-lint/contents/go.mod?ref=v<版>' --jq .content | base64 -d | grep -E '^\s*golang.org/x/tools '`）
+  - `golang.org/x/tools` と golangci-lint: `tools/tinygo-packages-driver` の x/tools は golangci-lint の `go.mod` にある版より新しくできない（`gh api 'repos/golangci/golangci-lint/contents/go.mod?ref=v<版>' --jq .content | base64 -d | grep -E '^\s*golang.org/x/tools '`）<br>
     golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る
   - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか
-- `make build-all` が通り、ファームウェアのサイズが大きく変わっていないか: main と PR のブランチでそれぞれ `make build-all` して `build/*.uf2` の大きさを比べる
+- `make build-all` が通り、ファームウェアのサイズが大きく変わっていないか: main と PR のブランチでそれぞれ `make build-all` して `build/*.uf2` の大きさを比べる<br>
   大きく変わったら、理由をリリースノートで探す
 
 | lock                                              | 確かめ方                                                                                                             |
@@ -99,7 +99,7 @@ Renovate の PR は `go mod tidy` で間接依存も一緒に上げることが�
 
 ## 結論の出し方
 
-次の 3 つのどれかにして、観点ごとの根拠を添える
+次の 3 つのどれかにして、観点ごとの根拠を添える<br>
 確かめられなかった観点は、確かめられなかったと書く
 
 - **そのままマージしてよい**: 3 つの観点すべてで問題がなく、実機の確認も要らない

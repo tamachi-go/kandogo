@@ -4,8 +4,7 @@
 
 ## 開発環境
 
-ツールのバージョンは [mise](https://mise.jdx.dev/) で固定している（`mise.toml`）
-
+ツールのバージョンは [mise](https://mise.jdx.dev/) で固定している（`mise.toml`）<br>
 Docker は使わない（macOS の Docker からは USB に書き込めないため）
 
 ```sh
@@ -75,7 +74,7 @@ make help           # コマンド一覧
 - `scripts/`: Makefile から呼ぶスクリプト
   - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
-- `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（文末の句点）を確かめるツール
+- `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（句点・段落の中の改行）を確かめるツール
 - `docs/`: このドキュメント
 
 ## lint とフック
@@ -111,7 +110,8 @@ make help           # コマンド一覧
 
 ## AI での作業の補助
 
-リポジトリ直下の `CLAUDE.md` は Claude Code が読み込む入口で、作業のたびに要る docs（[conventions.md](conventions.md)・[development.md](development.md)・[hardware.md](hardware.md)・[control.md](control.md)）を取り込み、AI だけに要る注意を足している。決まりはすべて docs に書き、`CLAUDE.md` にだけある決まりは作らない
+リポジトリ直下の `CLAUDE.md` は Claude Code が読み込む入口で、作業のたびに要る docs（[conventions.md](conventions.md)・[development.md](development.md)・[hardware.md](hardware.md)・[control.md](control.md)）を取り込み、AI だけに要る注意を足している<br>
+決まりはすべて docs に書き、`CLAUDE.md` にだけある決まりは作らない
 
 プロジェクトのスキル（`.claude/skills/`）:
 
