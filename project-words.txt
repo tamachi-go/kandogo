@@ -1,6 +1,5 @@
 kandogo
 tinygo
-rymiyamoto
 XIAO
 Seeed
 uxcell
