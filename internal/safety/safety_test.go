@@ -3,6 +3,7 @@ package safety
 import (
 	"errors"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -1164,7 +1165,7 @@ func allCauses() []Reason {
 
 // cause m を r の理由が成り立つ状態にし、judge に渡す stalled を返す
 //
-// 「上昇が急すぎる」と「上がらない」のように Update では同時に起こせない組み合わせもあるので、状態を直接作る
+// 「上昇が急すぎる」と「上がらない」、加熱と保温の時間の超過のように Update では同時に起こせない組み合わせもあるので、状態を直接作る
 func cause(t *testing.T, m *Monitor, r Reason) bool {
 	t.Helper()
 
@@ -1196,11 +1197,18 @@ func cause(t *testing.T, m *Monitor, r Reason) bool {
 func TestJudgePriority(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
+	type testCase struct {
 		name   string
 		causes []Reason
 		want   Reason
-	}{
+	}
+	// 理由が 1 つだけなら、その理由が返る（cause の作る状態がその理由を満たしているか）
+	causes := allCauses()
+	tests := make([]testCase, 0, len(causes))
+	for _, r := range causes {
+		tests = append(tests, testCase{name: "only " + r.String(), causes: []Reason{r}, want: r})
+	}
+	tests = append(tests, []testCase{
 		{name: "nothing", want: None},
 		// 隣り合う順位の組み合わせ（どこを入れ替えても落ちるように）
 		{name: "water fault over sake fault", causes: []Reason{WaterSensorFault, SakeSensorFault}, want: WaterSensorFault},
@@ -1225,9 +1233,9 @@ func TestJudgePriority(t *testing.T) {
 		{name: "water too hot over not rising", causes: []Reason{WaterTooHot, NotRising}, want: WaterTooHot},
 		{name: "rising too fast over holding timeout", causes: []Reason{RisingTooFast, HoldingTimeout}, want: RisingTooFast},
 		{name: "not rising over holding timeout", causes: []Reason{NotRising, HoldingTimeout}, want: NotRising},
-		{name: "all at once", causes: allCauses(), want: WaterSensorFault},
-		{name: "all but sensors", causes: allCauses()[2:], want: WaterTooHot},
-	}
+		{name: "all at once", causes: causes, want: WaterSensorFault},
+		{name: "all but sensors", causes: causes[slices.Index(causes, WaterTooHot):], want: WaterTooHot},
+	}...)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
