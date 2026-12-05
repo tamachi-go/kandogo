@@ -15,8 +15,8 @@ import (
 func TestRender(t *testing.T) {
 	t.Parallel()
 
-	sake := Reading{Temp: 32500, Valid: true}
-	water := Reading{Temp: 45062, Valid: true}
+	sake := safety.Reading{Temp: 32500, Valid: true}
+	water := safety.Reading{Temp: 45062, Valid: true}
 
 	tests := []struct {
 		name string
@@ -89,8 +89,8 @@ func TestRender(t *testing.T) {
 				State:    ui.Holding,
 				Presets:  preset.All(),
 				Selected: 4,
-				Sake:     Reading{Temp: 50 * temperature.Degree, Valid: true},
-				Water:    Reading{Temp: -1250, Valid: true},
+				Sake:     safety.Reading{Temp: 50 * temperature.Degree, Valid: true},
+				Water:    safety.Reading{Temp: -1250, Valid: true},
 				Elapsed:  5*time.Minute + 7*time.Second + 900*time.Millisecond,
 				// 延長しきったあと（CanExtend が false）
 				HoldingLeft: 54*time.Minute + 53*time.Second,
@@ -220,8 +220,8 @@ func TestRender(t *testing.T) {
 func TestRenderHeating(t *testing.T) {
 	t.Parallel()
 
-	sake := Reading{Temp: 32500, Valid: true}
-	water := Reading{Temp: 45062, Valid: true}
+	sake := safety.Reading{Temp: 32500, Valid: true}
+	water := safety.Reading{Temp: 45062, Valid: true}
 
 	tests := []struct {
 		name string
@@ -320,7 +320,7 @@ func TestRenderFitsColumns(t *testing.T) {
 	t.Parallel()
 
 	// 表示が最も長くなる値（3 桁の温度、負の温度、99 分超え）
-	readings := []Reading{
+	readings := []safety.Reading{
 		{Temp: 125 * temperature.Degree, Valid: true},
 		{Temp: -55 * temperature.Degree, Valid: true},
 		{},
@@ -468,8 +468,8 @@ func oldView(
 		State:            m.State(),
 		Presets:          presets,
 		Selected:         m.SelectedIndex(),
-		Sake:             Reading(st.Sake),
-		Water:            Reading(st.Water),
+		Sake:             st.Sake,
+		Water:            st.Water,
 		Elapsed:          now.Sub(m.ReachedAt()),
 		HeatingElapsed:   now.Sub(m.HeatingAt()),
 		HeatingLeft:      left,
@@ -518,8 +518,8 @@ func TestNewView(t *testing.T) {
 				State:          ui.Selecting,
 				Presets:        preset.All(),
 				Selected:       3,
-				Sake:           Reading(sake),
-				Water:          Reading(water),
+				Sake:           sake,
+				Water:          water,
 				Elapsed:        unset,
 				HeatingElapsed: unset,
 			},
@@ -528,7 +528,7 @@ func TestNewView(t *testing.T) {
 			name: "heating with the left time",
 			setup: func(m *ui.Machine) {
 				heat(m)
-				m.UpdateWater(hot.Temp)
+				m.React(safety.Status{Water: hot}, true, false, start)
 			},
 			st:        safety.Status{Sake: sake, Water: hot},
 			left:      12 * time.Minute,
@@ -538,8 +538,8 @@ func TestNewView(t *testing.T) {
 				State:            ui.Heating,
 				Presets:          preset.All(),
 				Selected:         2,
-				Sake:             Reading(sake),
-				Water:            Reading(hot),
+				Sake:             sake,
+				Water:            hot,
 				Elapsed:          unset,
 				HeatingElapsed:   5 * time.Minute,
 				HeatingLeft:      12 * time.Minute,
@@ -551,7 +551,7 @@ func TestNewView(t *testing.T) {
 			name: "holding",
 			setup: func(m *ui.Machine) {
 				heat(m)
-				m.UpdateSake(start.Add(10*time.Minute), nurukan)
+				m.React(safety.Status{Sake: safety.Reading{Temp: nurukan, Valid: true}}, true, false, start.Add(10*time.Minute))
 			},
 			st: safety.Status{
 				Sake:           safety.Reading{Temp: nurukan, Valid: true},
@@ -565,8 +565,8 @@ func TestNewView(t *testing.T) {
 				State:          ui.Holding,
 				Presets:        preset.All(),
 				Selected:       2,
-				Sake:           Reading{Temp: nurukan, Valid: true},
-				Water:          Reading(water),
+				Sake:           safety.Reading{Temp: nurukan, Valid: true},
+				Water:          water,
 				Elapsed:        5 * time.Minute,
 				HeatingElapsed: 15 * time.Minute,
 				HoldingLeft:    3 * time.Minute,
@@ -586,7 +586,7 @@ func TestNewView(t *testing.T) {
 				State:    ui.Stopped,
 				Presets:  preset.All(),
 				Selected: 2,
-				Water:    Reading(hot),
+				Water:    hot,
 				// 止めると加熱・到達の時刻は消える（停止中は使わない）
 				Elapsed:        unset,
 				HeatingElapsed: unset,

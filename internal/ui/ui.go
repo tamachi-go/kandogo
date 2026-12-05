@@ -10,7 +10,6 @@ import (
 	"github.com/tamachi-go/kandogo/internal/bath"
 	"github.com/tamachi-go/kandogo/internal/debounce"
 	"github.com/tamachi-go/kandogo/internal/preset"
-	"github.com/tamachi-go/kandogo/internal/quadrature"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
@@ -182,19 +181,9 @@ func (m *Machine) WarmWater() bool {
 	return m.state == Heating && m.warmWater
 }
 
-// Rotate エンコーダーの step だけ選択を動かす（Forward で目標の高い方へ）
-//
-// 端では止まり、選択中以外は無視する
-func (m *Machine) Rotate(step quadrature.Step) {
-	if m.state != Selecting {
-		return
-	}
-	m.selected = min(max(m.selected+int(step), 0), len(m.presets)-1)
-}
-
 // RotateBy エンコーダーから受け取った steps（向き付きのクリック数、正で目標の高い方へ）だけ選択を動かす
 //
-// Rotate を steps の向きに |steps| 回呼んだのと同じになる（端では止まり、選択中以外は無視する）
+// 端では止まり、選択中以外は無視する
 func (m *Machine) RotateBy(steps int) {
 	if m.state != Selecting {
 		return
@@ -242,50 +231,6 @@ func (m *Machine) Tick(now time.Time) Action {
 	return m.checkLongPress(now)
 }
 
-// UpdateSake 時刻 now の酒温 sake を受け取り、加熱中に目標へ到達していたら保温に移る
-//
-// sake には検証済みの値だけ渡す（読めなかった・異常値のときは呼ばないので到達しない）
-func (m *Machine) UpdateSake(now time.Time, sake temperature.MilliCelsius) Action {
-	if m.state != Heating || sake < m.Selected().Target {
-		return NoAction
-	}
-	m.state = Holding
-	m.reachedAt = now
-	return PlayReached | LightOn
-}
-
-// UpdateWater 水温 water を受け取り、加熱を始めてから最初の水温が bath.WarmWaterLimit を超えていたら WarmWater で知らせる（その境以下に下がったら解く）
-//
-// water には検証済みの値だけ渡す（測り終えて safety.Status.Water が Valid のとき）
-func (m *Machine) UpdateWater(water temperature.MilliCelsius) {
-	if m.state != Heating {
-		return
-	}
-	if m.waterPending {
-		m.waterPending = false
-		m.warmWater = water > m.warmLimit()
-		return
-	}
-	if water <= m.warmLimit() {
-		m.warmWater = false
-	}
-}
-
-// UpdateHolding safety.Status.HoldingWarning を毎ループ受け取り、保温中に警告が出たら 1 回だけ鳴らす
-//
-// 延長して警告が解けたら、次に警告が出たときにまた鳴らす
-func (m *Machine) UpdateHolding(warning bool) Action {
-	if m.state != Holding || !warning {
-		m.warned = false
-		return NoAction
-	}
-	if m.warned {
-		return NoAction
-	}
-	m.warned = true
-	return PlayWarning
-}
-
 // Stop 異常 f でヒーターを止め、利用者が確かめるまで Stopped にする
 //
 // buttonHeld には今のボタンの押下状態を渡す
@@ -305,8 +250,8 @@ func (m *Machine) Stop(f Fault, buttonHeld bool) Action {
 // React safety の判定 st を受け取り、必要な出力と、この呼び出しで止めたか stopped を返す
 //
 // 止める理由があれば Stop で停止の画面にし（buttonHeld は今のボタンの押下状態）、
-// 測り終えた回（measured）だけ検証済みの水温・酒温を UpdateWater・UpdateSake に渡す（85℃ などの誤った値で到達させないため）
-// 最後に UpdateHolding へ保温の警告を渡す
+// 測り終えた回（measured）だけ検証済みの水温・酒温を updateWater・updateSake に渡す（85℃ などの誤った値で到達させないため）
+// 最後に updateHolding へ保温の警告を渡す
 // stopped はすでに Stopped だったときは false になる（止めたことを 1 回だけ記録するため）
 func (m *Machine) React(st safety.Status, measured, buttonHeld bool, now time.Time) (action Action, stopped bool) {
 	if st.Reason != safety.None {
@@ -314,12 +259,56 @@ func (m *Machine) React(st safety.Status, measured, buttonHeld bool, now time.Ti
 		stopped = action != NoAction
 	}
 	if measured && st.Water.Valid {
-		m.UpdateWater(st.Water.Temp)
+		m.updateWater(st.Water.Temp)
 	}
 	if measured && st.Sake.Valid {
-		action |= m.UpdateSake(now, st.Sake.Temp)
+		action |= m.updateSake(now, st.Sake.Temp)
 	}
-	return action | m.UpdateHolding(st.HoldingWarning), stopped
+	return action | m.updateHolding(st.HoldingWarning), stopped
+}
+
+// updateSake 時刻 now の酒温 sake を受け取り、加熱中に目標へ到達していたら保温に移る
+//
+// sake には検証済みの値だけ渡す（読めなかった・異常値のときは呼ばないので到達しない）
+func (m *Machine) updateSake(now time.Time, sake temperature.MilliCelsius) Action {
+	if m.state != Heating || sake < m.Selected().Target {
+		return NoAction
+	}
+	m.state = Holding
+	m.reachedAt = now
+	return PlayReached | LightOn
+}
+
+// updateWater 水温 water を受け取り、加熱を始めてから最初の水温が bath.WarmWaterLimit を超えていたら WarmWater で知らせる（その境以下に下がったら解く）
+//
+// water には検証済みの値だけ渡す（測り終えて safety.Status.Water が Valid のとき）
+func (m *Machine) updateWater(water temperature.MilliCelsius) {
+	if m.state != Heating {
+		return
+	}
+	if m.waterPending {
+		m.waterPending = false
+		m.warmWater = water > m.warmLimit()
+		return
+	}
+	if water <= m.warmLimit() {
+		m.warmWater = false
+	}
+}
+
+// updateHolding safety.Status.HoldingWarning を毎ループ受け取り、保温中に警告が出たら 1 回だけ鳴らす
+//
+// 延長して警告が解けたら、次に警告が出たときにまた鳴らす
+func (m *Machine) updateHolding(warning bool) Action {
+	if m.state != Holding || !warning {
+		m.warned = false
+		return NoAction
+	}
+	if m.warned {
+		return NoAction
+	}
+	m.warned = true
+	return PlayWarning
 }
 
 // warmLimit 湯が熱すぎると知らせる水温の境（これより高ければ知らせる）

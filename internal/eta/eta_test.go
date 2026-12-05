@@ -571,9 +571,9 @@ func TestEstimatorReset(t *testing.T) {
 
 			var e Estimator
 			addSteady(&e, tt.span)
-			e.Reset()
+			e.reset()
 			if got, known := e.Left(base().Add(tt.span)); known || got != 0 {
-				t.Errorf("Left() after Reset = %v, %v, want 0, false", got, known)
+				t.Errorf("Left() after reset = %v, %v, want 0, false", got, known)
 			}
 		})
 	}

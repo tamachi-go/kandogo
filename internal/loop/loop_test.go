@@ -133,11 +133,12 @@ type tick struct {
 	button button
 	// rotate エンコーダーを回したクリック数
 	rotate int
-	// measured 測り終えた回か（false なら water・sake・waterErr は見ない）
+	// measured 測り終えた回か（false なら water・sake・waterErr・sakeErr は見ない）
 	measured bool
 	water    temperature.MilliCelsius
 	sake     temperature.MilliCelsius
 	waterErr bool
+	sakeErr  bool
 	// due 画面を組み立て直す回か
 	due bool
 }
@@ -191,6 +192,9 @@ func (r *rig) feed(tk tick, now time.Time) {
 		r.water = thermometer.Result{Err: errRead}
 	}
 	r.sake = thermometer.Result{Temp: tk.sake}
+	if tk.sakeErr {
+		r.sake = thermometer.Result{Err: errRead}
+	}
 }
 
 // run ticks を順に Step に渡し、1 周ごとに呼ばれたものを返す
@@ -282,9 +286,16 @@ func TestStepGate(t *testing.T) {
 		},
 		{
 			// 理由を付けずに ON を許さなかったループ（1 回読めなかった）も同じループで OFF にする
-			name: "off in the loop that a probe fails once",
+			name: "off in the loop that the water probe fails once",
 			ticks: append(startTicks(),
 				tick{at: 2 * time.Second, measured: true, waterErr: true, sake: coldSake},
+				tick{at: 3 * time.Second, measured: true, water: coldWater, sake: coldSake}),
+			want: []bool{true, true, false, true},
+		},
+		{
+			name: "off in the loop that the sake probe fails once",
+			ticks: append(startTicks(),
+				tick{at: 2 * time.Second, measured: true, water: coldWater, sakeErr: true},
 				tick{at: 3 * time.Second, measured: true, water: coldWater, sake: coldSake}),
 			want: []bool{true, true, false, true},
 		},

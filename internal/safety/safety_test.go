@@ -135,6 +135,26 @@ func TestReadFailures(t *testing.T) {
 			want:  None, wantAllowed: true,
 		},
 		{
+			name: "one sake error does not stop", phase: Heating,
+			sake: []thermometer.Result{failed},
+			want: None, wantAllowed: false,
+		},
+		{
+			name: "one sake error while holding", phase: Holding,
+			sake: []thermometer.Result{failed},
+			want: None, wantAllowed: false,
+		},
+		{
+			name: "single sake jump is ignored", phase: Heating,
+			sake: []thermometer.Result{jumped},
+			want: None, wantAllowed: false,
+		},
+		{
+			name: "recovers after one sake error", phase: Heating,
+			sake: []thermometer.Result{failed, valid(roomTemp)},
+			want: None, wantAllowed: true,
+		},
+		{
 			name: "water errors just below limit", phase: Heating,
 			water: []thermometer.Result{failed, failed},
 			want:  None, wantAllowed: false,
@@ -454,6 +474,38 @@ func TestNotRising(t *testing.T) {
 			st := run(&m, base(), tt.span, tt.phase, tt.duty, ramp(tt.rise, stallWindow))
 			if st.Reason != tt.want {
 				t.Errorf("after %v: reason = %v, want %v", tt.span, st.Reason, tt.want)
+			}
+		})
+	}
+}
+
+// TestNotRisingStartsFromFirstReading 「上がらない」の基準を、まだ読めていない水温（ゼロ値の 0℃）ではなく最初に読めた水温から取る
+//
+// 呼び出し側が Input.Duty の約束（前のループで実際に出した出力を渡す）を破り、読めないうちに高い出力を渡したときの守り
+// loop は水温が使えるときしか出力を出さないので、loop からは届かない
+// 0℃ を基準にすると最初の窓では室温の湯でも上がったように見え、断線に気づくのが 1 窓分遅れる
+func TestNotRisingStartsFromFirstReading(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		// unread 加熱を始めてから最初に読めるまでの時間
+		unread time.Duration
+	}{
+		{name: "first reading after one step", unread: testStep},
+		{name: "first reading just before timeout", unread: sensorTimeout - testStep},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var m Monitor
+			for at := time.Duration(0); at < tt.unread; at += testStep {
+				m.Update(Input{Now: base().Add(at), Phase: Heating, Duty: timeprop.Full})
+			}
+			st := run(&m, base().Add(tt.unread), stallWindow, Heating, timeprop.Full, constant(roomTemp))
+			if st.Reason != NotRising {
+				t.Errorf("after first reading + %v: reason = %v, want %v", stallWindow, st.Reason, NotRising)
 			}
 		})
 	}
