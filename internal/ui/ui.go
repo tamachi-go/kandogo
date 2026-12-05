@@ -117,7 +117,7 @@ type Machine struct {
 	heldSince time.Time
 	// heldIn 受け付けた押下を押し始めたときの状態（保温中に押し始めた短押しだけを延長とみなすため）
 	heldIn State
-	// heatingAt 加熱を始めた（決定ボタンを押した）時刻
+	// heatingAt 加熱を始めた（決定ボタンを押し始めた）時刻
 	heatingAt time.Time
 	reachedAt time.Time
 	fault     Fault
