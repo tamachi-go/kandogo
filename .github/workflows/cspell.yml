@@ -6,11 +6,17 @@ on:
       - main
   pull_request:
 
+# ci.yml と揃え、読むだけの権限にする（リポジトリの既定に頼らない）
+permissions:
+  contents: read
+
 jobs:
   cspell:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: streetsidesoftware/cspell-action@v9.2.0
         with:
           config: ./cspell.config.yaml
