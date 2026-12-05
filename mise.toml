@@ -1,3 +1,7 @@
+[settings]
+lockfile = true
+lockfile_platforms = ["macos-arm64", "linux-x64"] # 手元と CI
+
 [tools]
 go = "1.27.4"
 tinygo = "0.44.0"
@@ -6,7 +10,7 @@ lefthook = "2.2.2"
 shellcheck = "0.11.0" # scripts/*.sh（actionlint も run: の検査に使う）
 shfmt = "3.14.1" # scripts/*.sh の整形
 actionlint = "1.7.12" # .github/workflows/*.yml
-node = "26.13.1" # cspell (npx)
+node = "26.13.1" # cspell（tools/_cspell）
 
 # picotool（make flash）は mise のレジストリにないため Raspberry Pi 公式のビルド済みバイナリを使う
 [tools."github:raspberrypi/pico-sdk-tools"]
