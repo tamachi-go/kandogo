@@ -16,6 +16,7 @@ make help           # コマンド一覧
 
 ```sh
 make build APP=blink   # build/blink.uf2 を生成
+make build-all         # cmd/ 以下のすべてをビルドする（CI と同じ）
 make flash APP=blink   # ビルドして picotool で XIAO RP2040 に書き込む
 make monitor           # シリアルモニタ
 ```

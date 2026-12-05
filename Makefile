@@ -2,6 +2,9 @@ TARGET      ?= xiao-rp2040
 APP         ?= blink
 SPELL_FILES ?= "**"
 
+# cmd/ 以下のディレクトリをすべて APP として扱う（新しいプログラムを足したときに build-all から漏れないように）
+APPS := $(patsubst cmd/%/,%,$(wildcard cmd/*/))
+
 BUILD_DIR    := build
 UF2          := $(BUILD_DIR)/$(APP).uf2
 DRIVER_SRC   := tools/tinygo-packages-driver
@@ -31,6 +34,14 @@ setup: ## ツールのインストールと Git フックの設定
 .PHONY: build
 build: ## UF2 をビルドする（APP=blink）
 	$(RUN) tinygo build -target=$(TARGET) -o $(UF2) ./cmd/$(APP)
+
+# 1つ失敗しても残りをビルドし、失敗したものをまとめて出す
+.PHONY: build-all
+build-all: ## cmd/ 以下のすべての UF2 をビルドする
+	@failed=; for app in $(APPS); do \
+		$(MAKE) --no-print-directory build APP=$$app || failed="$$failed $$app"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "build failed:$$failed" >&2; exit 1; fi
 
 # 書き込み先の決め方は scripts/flash.sh を参照（PORT=<ポート> で指定可）
 .PHONY: flash
