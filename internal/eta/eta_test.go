@@ -404,9 +404,11 @@ func TestEstimatorHysteresis(t *testing.T) {
 	}
 }
 
-// TestEstimatorEstimate 見込みを出すかを決める前の見積もり（maxLeft の境目）を確かめる
+// TestEstimatorEstimate 見込みを出すかを決める前の見積もり（maxLeft の境目と届かないとき）を確かめる
 func TestEstimatorEstimate(t *testing.T) {
 	t.Parallel()
+
+	headroomAtOneMilliPerSecond := temperature.MilliCelsius(lossTimeConstant / time.Second)
 
 	tests := []struct {
 		name      string
@@ -418,6 +420,9 @@ func TestEstimatorEstimate(t *testing.T) {
 		{name: "max", gap: 3495, want: maxLeft, wantKnown: true},
 		// 1 m℃/秒で残り 3.52℃ は 1.05 倍して 5982.6 秒で、切り上げると 100 分になり maxLeft を超える
 		{name: "longer than max", gap: 3520, wantKnown: false},
+		// 1 m℃/秒で釣り合う温度までの差（1 m℃/秒 × lossTimeConstant）以上は届かない（時間を 0 として 1 分と出さない）
+		{name: "headroom", gap: headroomAtOneMilliPerSecond, wantKnown: false},
+		{name: "beyond headroom", gap: headroomAtOneMilliPerSecond + temperature.Degree, wantKnown: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

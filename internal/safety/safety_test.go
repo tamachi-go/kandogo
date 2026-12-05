@@ -869,6 +869,101 @@ func TestHugeClockJumpWithReadings(t *testing.T) {
 	}
 }
 
+// TestElapsedCapped 時刻が大きく飛んだ Update で、数える経過時間がそれぞれの上限で頭打ちになるか
+//
+// 溢れは maxElapsedPerUpdate と各所の min の二重で防いでいて、片方を外しても止める判定は変わらないので、数えた値を直接見る
+func TestElapsedCapped(t *testing.T) {
+	t.Parallel()
+
+	// farYears time.Duration で表せないほど先までの年数（now.Sub が最大値で頭打ちになる）
+	const farYears = 300
+	tests := []struct {
+		name  string
+		phase Phase
+		// measured 飛んだ Update でも測り終えているか
+		measured bool
+		jumps    int
+		// wantUptime 戻らない経過時間（飛ぶたびに、判定に使ういちばん長い時間 maxHoldingTotal だけ進む）
+		wantUptime  time.Duration
+		wantHeating time.Duration
+		wantHolding time.Duration
+		wantSinceOK time.Duration
+	}{
+		{
+			name: "idle without readings", phase: Idle, jumps: 3,
+			wantUptime: 3 * maxHoldingTotal, wantSinceOK: sensorTimeout,
+		},
+		{
+			name: "heating", phase: Heating, measured: true, jumps: 1,
+			wantUptime: maxHoldingTotal, wantHeating: maxHeatingTime,
+		},
+		{
+			name: "holding", phase: Holding, measured: true, jumps: 1,
+			wantUptime: maxHoldingTotal, wantHolding: maxHoldingTime,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var m Monitor
+			now := base()
+			m.Update(measured(now, tt.phase, lowDuty, roomTemp))
+			for range tt.jumps {
+				now = now.AddDate(farYears, 0, 0)
+				in := Input{Now: now, Phase: tt.phase, Duty: lowDuty}
+				if tt.measured {
+					in = measured(now, tt.phase, lowDuty, roomTemp)
+				}
+				m.Update(in)
+			}
+			if m.uptime != tt.wantUptime {
+				t.Errorf("uptime = %v, want %v", m.uptime, tt.wantUptime)
+			}
+			if m.heatingTime != tt.wantHeating || m.holdingTime != tt.wantHolding {
+				t.Errorf("heatingTime, holdingTime = %v, %v, want %v, %v",
+					m.heatingTime, m.holdingTime, tt.wantHeating, tt.wantHolding)
+			}
+			if m.water.sinceOK != tt.wantSinceOK || m.sake.sinceOK != tt.wantSinceOK {
+				t.Errorf("sinceOK (water, sake) = %v, %v, want %v", m.water.sinceOK, m.sake.sinceOK, tt.wantSinceOK)
+			}
+		})
+	}
+}
+
+// TestLongIdleWithoutReadings 読めないまま Idle で長く置かれ、maxElapsedPerUpdate で頭打ちにした経過時間でも足し続ければ溢れるほどたってから加熱しても、センサー異常で止まるか
+func TestLongIdleWithoutReadings(t *testing.T) {
+	t.Parallel()
+
+	// overflowUpdates maxElapsedPerUpdate ずつ足して int64 を超える回数（sinceOK の min がないと負に回り込む）
+	overflowUpdates := int(math.MaxInt64/int64(maxElapsedPerUpdate)) + 1
+	tests := []struct {
+		name string
+		last Phase
+		want Reason
+	}{
+		{name: "heating", last: Heating, want: WaterSensorFault},
+		{name: "holding", last: Holding, want: WaterSensorFault},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var m Monitor
+			now := base()
+			m.Update(Input{Now: now, Phase: Idle, Duty: timeprop.Off})
+			for range overflowUpdates {
+				now = now.Add(maxElapsedPerUpdate)
+				m.Update(Input{Now: now, Phase: Idle, Duty: timeprop.Off})
+			}
+			st := m.Update(Input{Now: now.Add(testStep), Phase: tt.last, Duty: lowDuty})
+			if st.Reason != tt.want {
+				t.Errorf("reason = %v, want %v", st.Reason, tt.want)
+			}
+		})
+	}
+}
+
 func TestResetWhileHeating(t *testing.T) {
 	t.Parallel()
 

@@ -638,3 +638,29 @@ func TestNotifyRestart(t *testing.T) {
 		})
 	}
 }
+
+func TestNewInvalidHeaterPeriod(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		period time.Duration
+	}{
+		{name: "zero", period: 0},
+		{name: "negative", period: -testHeaterPeriod},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var r rig
+			runner, err := New(Devices[*rig, *rig, *rig]{
+				Gate: &r, Sounds: &r, Light: &r, Encoder: &r, Button: &r, Probes: &r, Display: &r, Log: &r,
+			}, tt.period, testStart())
+			if err == nil || runner != nil {
+				t.Errorf("New(period %v) returned runner %t, error %v, want no runner and an error",
+					tt.period, runner != nil, err)
+			}
+		})
+	}
+}
