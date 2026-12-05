@@ -19,6 +19,7 @@ import (
 	"go/scanner"
 	"go/token"
 	"go/types"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,15 +31,15 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:], os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "tinygo-packages-driver:", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(patterns []string, stdin io.Reader, stdout io.Writer) error {
 	var req packages.DriverRequest
-	if err := json.NewDecoder(os.Stdin).Decode(&req); err != nil {
+	if err := json.NewDecoder(stdin).Decode(&req); err != nil {
 		return fmt.Errorf("decode request: %w", err)
 	}
 
@@ -55,7 +56,7 @@ func run() error {
 		Tests:      req.Tests,
 		Overlay:    req.Overlay,
 	}
-	roots, err := packages.Load(cfg, os.Args[1:]...)
+	roots, err := packages.Load(cfg, patterns...)
 	if err != nil {
 		return fmt.Errorf("load packages: %w", err)
 	}
@@ -92,7 +93,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if err = json.NewEncoder(os.Stdout).Encode(resp); err != nil {
+	if err = json.NewEncoder(stdout).Encode(resp); err != nil {
 		return fmt.Errorf("encode response: %w", err)
 	}
 	return nil
@@ -110,6 +111,11 @@ func tinygoEnv(env []string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tinygo info -target %s: %w", target, err)
 	}
+	return withTinygoInfo(env, out)
+}
+
+// withTinygoInfo `tinygo info -json` の出力 out に合わせて go list する環境変数を env に足す
+func withTinygoInfo(env []string, out []byte) ([]string, error) {
 	var info struct {
 		GOROOT    string   `json:"goroot"`
 		GOOS      string   `json:"goos"`
