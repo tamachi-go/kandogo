@@ -14,16 +14,18 @@ import (
 // fakeBus Select と Write を記録し、Read では reads を順に返す
 //
 // Select selectErrs が残っていれば先頭から順に、尽きたら selectErr を返す
-// ReadBit 直前に書いたコマンドが Convert T なら convertBit を、それ以外なら powerBit を返す
+// ReadBit 直前に書いたコマンドが Convert T なら、notConverting 回は 1 を、その後は 0（変換中）を返す
+// それ以外のコマンドのあとは powerBit を返す
 type fakeBus struct {
 	selectErr  error
 	selectErrs []error
 	powerBit   byte
-	// convertBit ゼロ値は変換中（変換が始まった）
-	convertBit byte
-	reads      []byte
-	selected   [][]byte
-	written    []byte
+	// notConverting Convert T のあと変換中ビットが 1 に読める回数（Convert T を書くたびに数え直す）
+	notConverting int
+	convertReads  int
+	reads         []byte
+	selected      [][]byte
+	written       []byte
 }
 
 func (b *fakeBus) Select(rom []byte) error {
@@ -38,6 +40,9 @@ func (b *fakeBus) Select(rom []byte) error {
 
 func (b *fakeBus) Write(v byte) {
 	b.written = append(b.written, v)
+	if v == convertT {
+		b.convertReads = 0
+	}
 }
 
 func (b *fakeBus) Read() byte {
@@ -51,10 +56,14 @@ func (b *fakeBus) Read() byte {
 }
 
 func (b *fakeBus) ReadBit() byte {
-	if len(b.written) > 0 && b.written[len(b.written)-1] == convertT {
-		return b.convertBit
+	if len(b.written) == 0 || b.written[len(b.written)-1] != convertT {
+		return b.powerBit
 	}
-	return b.powerBit
+	b.convertReads++
+	if b.convertReads <= b.notConverting {
+		return 1
+	}
+	return 0
 }
 
 type fakeSearcher struct {
@@ -188,23 +197,40 @@ func TestConvertAll(t *testing.T) {
 	errNoPresence := errors.New("no presence")
 
 	tests := []struct {
-		name        string
-		selectErr   error
-		convertBit  byte
-		wantWritten []byte
-		wantErr     error
+		name          string
+		selectErr     error
+		notConverting int
+		wantWritten   []byte
+		wantErr       error
+		// wantReads Convert T のあとに読んだビットの数
+		wantReads int
 	}{
-		{name: "skip rom then convert", convertBit: 0, wantWritten: []byte{0x44}},
-		{name: "conversion did not start", convertBit: 1, wantWritten: []byte{0x44}, wantErr: ErrNotConverting},
+		{name: "skip rom then convert", wantWritten: []byte{0x44}, wantReads: 1},
+		{
+			name:          "busy bit late within limit",
+			notConverting: convertStartPolls - 1,
+			wantWritten:   []byte{0x44},
+			wantReads:     convertStartPolls,
+		},
+		{
+			name:          "conversion did not start",
+			notConverting: convertStartPolls,
+			wantWritten:   []byte{0x44},
+			wantErr:       ErrNotConverting,
+			wantReads:     convertStartPolls,
+		},
 		{name: "no device writes nothing", selectErr: errNoPresence, wantErr: errNoPresence},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			bus := &fakeBus{selectErr: tt.selectErr, convertBit: tt.convertBit}
+			bus := &fakeBus{selectErr: tt.selectErr, notConverting: tt.notConverting}
 			if err := ConvertAll(bus); !errors.Is(err, tt.wantErr) {
 				t.Errorf("ConvertAll() error = %v, want %v", err, tt.wantErr)
+			}
+			if bus.convertReads != tt.wantReads {
+				t.Errorf("busy bits read = %d, want %d", bus.convertReads, tt.wantReads)
 			}
 			if len(bus.selected) != 1 || len(bus.selected[0]) != 0 {
 				t.Errorf("selected = % X, want one empty selection (all devices)", bus.selected)

@@ -14,6 +14,12 @@ import (
 // ConversionTime 12 ビット分解能（工場出荷時の設定）での温度変換の最大時間
 const ConversionTime = 750 * time.Millisecond
 
+// convertStartPolls Convert T の直後に変換中ビットを読む回数の上限
+//
+// 互換品（Family A3、https://github.com/cpetrich/counterfeit_DS18B20）は変換を始めてから約 1ms、変換中ビットを正しく返さない
+// onewire の ReadBit は 1 回で少なくとも約 71µs（3µs + 8µs + 60µs の待ち）なので、30 回で約 2ms 待つ
+const convertStartPolls = 30
+
 // 1-Wire / DS18B20 のコマンド（データシートの値）
 //
 // tinygo.org/x/drivers/ds18b20 には Read Power Supply がなく、
@@ -36,7 +42,7 @@ const (
 // onewire の Reset は Low をプレゼンスとみなすので、Low 張り付きでもここに来る
 var ErrParasitePower = errors.New("parasite-powered DS18B20 or bus stuck low (check VDD to 3V3 and DQ)")
 
-// ErrNotConverting Convert T を送った直後の読み取りスロットが 1 だった
+// ErrNotConverting Convert T を送った直後の読み取りスロットが、上限の回数まで 1 だった
 //
 // 変換を始めた DS18B20 が 1 つもない（命令が届かなかった）ので、スクラッチパッドには前回の値が残っている
 // 前回の値は CRC も正しいので、Read では気づけない
@@ -99,7 +105,7 @@ func CheckPower(bus Bus) error {
 //
 // 変換には最大 ConversionTime かかる
 // CheckPower で全 DS18B20 が VDD から給電されていると確かめてから呼ぶ前提
-// VDD から給電された DS18B20 は変換中の読み取りスロットに 0 を返すので、直後の 1 ビットが 1 なら変換が始まっていない
+// VDD から給電された DS18B20 は変換中の読み取りスロットに 0 を返すので、直後に 0 を一度も読めなければ変換が始まっていない
 // 寄生電源では変換中に強いプルアップが要って読み取りスロットを出せないので、この確かめ方は使えない
 // 読み取りスロットはバス上で AND になるので、一部の DS18B20 だけが始めなかったときは見分けられない
 func ConvertAll(bus Bus) error {
@@ -107,10 +113,12 @@ func ConvertAll(bus Bus) error {
 		return fmt.Errorf("select all: %w", err)
 	}
 	bus.Write(convertT)
-	if bus.ReadBit() != 0 {
-		return ErrNotConverting
+	for range convertStartPolls {
+		if bus.ReadBit() == 0 {
+			return nil
+		}
 	}
-	return nil
+	return ErrNotConverting
 }
 
 // Read rom の DS18B20 から変換済みの温度を読む

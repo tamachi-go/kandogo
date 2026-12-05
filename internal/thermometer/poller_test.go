@@ -31,13 +31,13 @@ func TestPoller(t *testing.T) {
 	errNoPresence := errors.New("no presence")
 
 	tests := []struct {
-		name       string
-		interval   time.Duration
-		powerBit   byte
-		convertBit byte
-		selectErrs []error
-		reads      []byte
-		polls      []poll
+		name          string
+		interval      time.Duration
+		powerBit      byte
+		notConverting int
+		selectErrs    []error
+		reads         []byte
+		polls         []poll
 		// wantWritten 全 Poll のあとにバスへ書いたコマンド
 		wantWritten []byte
 	}{
@@ -134,10 +134,10 @@ func TestPoller(t *testing.T) {
 			},
 		},
 		{
-			name:       "conversion not started fails every sensor and retries after interval",
-			interval:   time.Second,
-			powerBit:   1,
-			convertBit: 1,
+			name:          "conversion not started fails every sensor and retries after interval",
+			interval:      time.Second,
+			powerBit:      1,
+			notConverting: convertStartPolls,
 			polls: []poll{
 				{
 					after:  0,
@@ -179,10 +179,10 @@ func TestPoller(t *testing.T) {
 			t.Parallel()
 
 			bus := &fakeBus{
-				powerBit:   tt.powerBit,
-				convertBit: tt.convertBit,
-				selectErrs: slices.Clone(tt.selectErrs),
-				reads:      tt.reads,
+				powerBit:      tt.powerBit,
+				notConverting: tt.notConverting,
+				selectErrs:    slices.Clone(tt.selectErrs),
+				reads:         tt.reads,
 			}
 			p := NewPoller(bus, tt.interval, water, sake)
 			for _, step := range tt.polls {
