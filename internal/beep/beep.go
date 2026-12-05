@@ -1,4 +1,4 @@
-// Package beep ブザーの鳴らし方（鳴らす時間と休む時間の並び）を表して、その通りに鳴らす
+// Package beep ブザーの鳴らし方（鳴らす時間と休む時間の並び）を表して、その通りに鳴らす（Player で順番待ちに並べて別の goroutine で鳴らすこともできる）
 package beep
 
 import (

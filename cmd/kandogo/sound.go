@@ -60,12 +60,11 @@ func (b buzzer) Stop() {
 	b.pwm.Set(b.channel, 0)
 }
 
-// soundPlayer メインループを止めずにブザーを鳴らす
+// soundPlayer メインループを止めずにブザーを鳴らす（notify.Sounds）
 //
-// beep.Play は鳴り終わるまでブロックするので、専用の goroutine に鳴らしてもらう
+// beep.Play は鳴り終わるまでブロックするので、専用の goroutine（beep.Player.Run）に鳴らしてもらう
 type soundPlayer struct {
-	// queue 鳴らす順番待ち（異常音が待ちを押しのけられるよう、受け取る側も持つ）
-	queue   chan beep.Pattern
+	player  beep.Player
 	click   beep.Pattern
 	reached beep.Pattern
 	alarm   beep.Pattern
@@ -74,14 +73,10 @@ type soundPlayer struct {
 
 // startSoundPlayer b を鳴らす goroutine を起動して soundPlayer を返す
 func startSoundPlayer(b buzzer) soundPlayer {
-	queue := make(chan beep.Pattern, soundQueueSize)
-	go func() {
-		for p := range queue {
-			beep.Play(p, b, time.Sleep)
-		}
-	}()
+	player := beep.NewPlayer(soundQueueSize)
+	go player.Run(b, time.Sleep)
 	return soundPlayer{
-		queue:   queue,
+		player:  player,
 		click:   beep.Pattern{{On: shortBeep}},
 		reached: beep.Repeat(beep.Tone{On: shortBeep, Off: shortGap}, reachedCount),
 		alarm:   beep.Pattern{{On: alarmBeep}},
@@ -93,18 +88,8 @@ func startSoundPlayer(b buzzer) soundPlayer {
 //
 // 知らせ損ねないよう、待ちが埋まっていたら待っている音を捨てて差し替える（鳴らしている途中の音は鳴り終わってから鳴る）
 func (s soundPlayer) Alarm() {
-	for {
-		select {
-		case s.queue <- s.alarm:
-			return
-		default:
-		}
-		// 待ちから 1 つ捨てる（その間に鳴らす goroutine が取り出していたら捨てずに送り直す）
-		select {
-		case <-s.queue:
-			println("sound dropped: replaced by alarm")
-		default:
-		}
+	for range s.player.Interrupt(s.alarm) {
+		println("sound dropped: replaced by alarm")
 	}
 }
 
@@ -125,9 +110,7 @@ func (s soundPlayer) Reached() {
 
 // play p を鳴らす順番に並べる（待ちがいっぱいなら捨てて、メインループを待たせない）
 func (s soundPlayer) play(p beep.Pattern) {
-	select {
-	case s.queue <- p:
-	default:
+	if !s.player.Enqueue(p) {
 		println("sound dropped: still playing")
 	}
 }
