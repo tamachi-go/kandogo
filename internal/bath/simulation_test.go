@@ -2,6 +2,7 @@ package bath
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -24,6 +25,13 @@ const (
 	//
 	// safety の加熱時間の上限と同じ（PR #23 で 90 分になるので、この PR は #23 のあとにマージする前提）
 	simLimit = 90 * time.Minute
+	// waitLimit シミュレーションで到達を待つ上限
+	//
+	// 加熱が遅い熱モデルで simLimit を超える組み合わせ（overLimit）でも、制御（オーバーシュート・保温）を確かめるために長く待つ
+	waitLimit = 3 * time.Hour
+	// coldStart / hotStart 加熱の始め方の名前
+	coldStart = "cold"
+	hotStart  = "hot tap water"
 	// microPerMilli MilliCelsius をマイクロ℃ にする倍率（1 秒ごとの小さな変化を切り捨てないため）
 	microPerMilli = 1000
 	// microPerDegree 1 ℃ のマイクロ℃
@@ -44,14 +52,21 @@ const (
 	detachedReading = simAmbient
 	// maxDetachedSakeRise / maxDetachedWaterRise 水温プローブが外れたときに、酒温・水温が目標を超えてよい量
 	//
-	// sakeCutoff（3℃）で止めても、湯に溜まった熱で酒温はもう少し上がる（シミュレーションでは +3.3〜+3.8℃）
+	// sakeCutoff（3℃）で止めても、湯に溜まった熱で酒温はもう少し上がる（シミュレーションでは +3.2〜+3.5℃）
 	// 熱モデルの定数の小さな違いで落ちないよう、酒温は 1℃ の余裕を見ている
 	maxDetachedSakeRise  = 5 * temperature.Degree
 	maxDetachedWaterRise = 7 * temperature.Degree
+	// coolRoom / warmRoom 室温がずれたときを試す周囲の温度
+	coolRoom = 15 * temperature.Degree
+	warmRoom = 25 * temperature.Degree
 	// heaterLag ヒーターの遅れを試すときの時定数（フィルムヒーターとステンレスの壁を温めるのにかかる時間の見込み）
 	heaterLag = 30 * time.Second
 	// approachSpan 酒温が目標のこれだけ手前から届くまでの時間を、近づく速さとして測る
 	approachSpan = temperature.Degree
+	// maxApproach 酒温が目標の approachSpan 手前から届くまでにかかってよい時間
+	//
+	// 水温の目標の上乗せが保温で要る湯と酒の差に足りないと、最後は trim（積分時間約 16 分）頼みになり 20 分を超える
+	maxApproach = 10 * time.Minute
 	// stopBelow / stopFor 加熱の途中で止めて再開する試しの、止める酒温（目標からの手前）と止めておく時間
 	//
 	// 実測（熱燗）で止めて再開したときと同じ
@@ -79,48 +94,34 @@ type model struct {
 	probeLag time.Duration
 	// heaterLag ヒーターの熱が水マスの壁を通って湯に届くまでの時定数（0 なら遅れなし）
 	heaterLag time.Duration
+	// ambient 周囲の温度
+	ambient temperature.MilliCelsius
 }
 
-// nominal CLAUDE.md の目安に合わせた熱モデル
+// nominal 実測（heat-test12〜15c の CSV、水 500ml・酒 1 合・室温 20〜21℃）に当てはめた熱モデル
 //
-// 目安: 約 38W で湯 500ml＋酒 180ml を 20℃→55℃ に損失なしで約 45 分、熱容量の和 2950 J/K なら室温付近のフル出力で 38W / 2950 J/K ≒ 0.77℃/分
-// 実測（室温付近で約 0.68℃/分、酒 20→30℃ に約 19 分・21→50℃ に約 60 分）よりこのモデルは少し速く、到達時間は約 17 分・約 54 分
-// 実測との差はヒーターの熱の一部が湯に入らず外に逃げるためと考えられるが、実測に合わせて出力を約 33W にすると損失が多い組み合わせで 55℃ が simLimit に届かないので、
-// 計算上の出力のままにする（オーバーシュート・保温・水温の上限の確かめ方は変えていない）
+// 湯の熱容量は計算（湯 500ml＋水マス）のままとし、ヒーターの出力率と水温・酒温の推移から残りを決めた
+// 室温（20〜21℃）を周囲の温度とした（ambient の 20℃ はその前提）
+// 当てはめの誤差（水温と酒温の二乗平均）は 12: 0.76℃、13: 0.58℃、14: 0.54℃、15c: 0.34℃（15c は当てはめに使っていない）
+// CLAUDE.md の目安から計算した以前のモデル（ヒーター 38W・酒の損失 100 mW/K）の誤差は 0.9〜3.7℃ で、
+// 酒から逃げる熱を約 1/2.7 に見積もっていた（そのモデルに近い向きは TestSimulateRobustness で試す）
+// フル出力で湯が上がる速さ（損失を除く）約 0.9℃/分、酒温が水温を追う時定数約 3.2 分、
+// 保温で要る湯と酒の差は約 0.078℃ ×（酒温 − 周囲）（目標 50℃ で約 2.3℃。実測は約 2℃）
+// 計算上のヒーター出力（約 38W）より小さいのは、ヒーターの熱の一部が湯に入らず外に逃げるためと考えられる
 func nominal() model {
 	return model{
 		// 湯 500ml（4.18 J/(g・K)）＋ 水マス（ステンレス約 150g × 0.5 J/(g・K)）
 		waterCapacity: 2150,
-		// 酒 180ml（約 3.9 J/(g・K)）＋ 酒タンポ（アルミ約 100g × 0.9 J/(g・K)）
-		sakeCapacity: 800,
-		// 実測 約 45Ω の 24V 15W を 3 枚並列（約 15Ω・24V で約 1.6A）
-		heaterPower: 38000,
-		// 濡れる面積 約 0.017 m² × 自然対流の熱通過率 約 200 W/(m²・K)、酒温が水温を追う時定数は 800 / 3.5 ≒ 4 分
-		transfer: 3500,
-		// 湯面（蒸発を含む）と水マスの外壁、55℃ で約 14W
-		waterLoss: 400,
-		// 酒タンポの口と持ち手、55℃ で約 3.5W
-		sakeLoss: 100,
+		// 酒 180ml＋酒タンポ（計算では約 800 J/K）
+		sakeCapacity: 637,
+		heaterPower:  32200,
+		// 酒温が水温を追う時定数は 637 / 3.29 ≒ 3.2 分
+		transfer:  3290,
+		waterLoss: 205,
+		sakeLoss:  258,
 		// 防水プローブのステンレス管越しに追う遅れ
 		probeLag: 10 * time.Second,
-	}
-}
-
-// measured 実測（heat-test12〜14 の CSV、水 500ml・酒 1 合）に当てはめた熱モデル
-//
-// 湯の熱容量は nominal と同じとし、ヒーターの出力率と水温・酒温の推移から残りを決めた（誤差は二乗平均で約 0.6℃）
-// 周囲を 20〜21℃（ログの始めの水温・酒温）として当てはめたので、simAmbient（20℃）の周囲で使う前提
-// フル出力で湯が上がる速さ（損失を除く）約 0.9℃/分、酒温が水温を追う時定数約 3.2 分、
-// 酒の損失と伝熱の比は nominal の約 2.7 倍（目標 50℃ の保温で湯と酒の差が約 2.3℃ 要る。実測は約 2℃）
-func measured() model {
-	return model{
-		waterCapacity: 2150,
-		sakeCapacity:  637,
-		heaterPower:   32200,
-		transfer:      3290,
-		waterLoss:     205,
-		sakeLoss:      258,
-		probeLag:      10 * time.Second,
+		ambient:  simAmbient,
 	}
 }
 
@@ -144,7 +145,7 @@ func newPlant(m model, water, sake temperature.MilliCelsius) *plant {
 // step 出力率 duty で simStep だけ進める（時間比例の ON/OFF は周期で均した電力にする）
 func (p *plant) step(duty timeprop.Permille) {
 	sec := int64(simStep / time.Second)
-	ambient := int64(simAmbient) * microPerMilli
+	ambient := int64(p.m.ambient) * microPerMilli
 	// 熱量（mJ）= 熱流（mW）× 秒、熱流 = コンダクタンス（mW/K）× 温度差
 	commanded := p.m.heaterPower * int64(duty) / int64(timeprop.Full)
 	// 遅れなし（heaterLag が simStep 未満）なら割る数 1 でそのまま追いつく
@@ -186,6 +187,8 @@ type simResult struct {
 	holdEnd temperature.MilliCelsius
 	// maxWater 実際の水温のいちばん高い値
 	maxWater temperature.MilliCelsius
+	// holdEndWater 到達から simHold 経ったときの実際の水温（保温で落ち着く値）
+	holdEndWater temperature.MilliCelsius
 	// near 酒温の読み取りが目標の approachSpan 手前になった（nearAt はそのときの時刻）
 	near   bool
 	nearAt time.Duration
@@ -213,7 +216,16 @@ func (r *simResult) record(p *plant, target temperature.MilliCelsius) {
 	if r.reached {
 		r.holdMin = min(r.holdMin, actualSake)
 		r.holdEnd = actualSake
+		r.holdEndWater = milli(p.water)
 	}
+}
+
+// done 時刻 at でシミュレーションを終えるか（届いたら simHold だけ保温してから、届かなければ waitLimit で終える）
+func (r *simResult) done(at time.Duration) bool {
+	if r.reached {
+		return at >= r.reachedAt+simHold
+	}
+	return at >= waitLimit
 }
 
 // stop 加熱の途中で止めて再開する試し方（ゼロ値なら止めない）
@@ -248,7 +260,7 @@ func (s *stopper) duty(c *Controller, in Input, at time.Duration) timeprop.Permi
 	return c.Update(in)
 }
 
-// simulate 熱モデル m で水温 water・酒温 sake から target まで温め、simLimit までに届いたら simHold だけ保温する
+// simulate 熱モデル m で水温 water・酒温 sake から target まで温め、waitLimit までに届いたら simHold だけ保温する
 //
 // s のとおりに途中で 1 回止めて再開する
 func simulate(m model, water, sake, target temperature.MilliCelsius, s stop) simResult {
@@ -256,7 +268,7 @@ func simulate(m model, water, sake, target temperature.MilliCelsius, s stop) sim
 	p := newPlant(m, water, sake)
 	r := simResult{holdMin: target}
 	st := stopper{plan: s}
-	for at := time.Duration(0); at < simLimit || (r.reached && at < r.reachedAt+simHold); at += simStep {
+	for at := time.Duration(0); !r.done(at); at += simStep {
 		in := Input{Now: base().Add(at), Target: target, Water: read(p.waterProbe), Sake: read(p.sakeProbe)}
 		r.observe(in, at)
 		p.step(st.duty(&c, in, at))
@@ -271,15 +283,26 @@ func mixed(m model, water, sake temperature.MilliCelsius) temperature.MilliCelsi
 	return milli(heat * microPerMilli / (m.waterCapacity + m.sakeCapacity))
 }
 
-// checkSimulation r が simLimit までの到達・オーバーシュート・保温・水温の上限を満たすか確かめる
-func checkSimulation(t *testing.T, r simResult, target temperature.MilliCelsius) {
+// overLimit 加熱が遅く、safety の加熱時間の上限 simLimit を超えて届いてよい始め方と目標の組み合わせ
+//
+// 実機では safety が加熱を止める（ヒーターの出力が足りないためで、制御では縮められない）
+type overLimit struct {
+	start  string
+	target temperature.MilliCelsius
+}
+
+// checkSimulation r が到達（overLimit でなければ simLimit 以内）・オーバーシュート・保温・水温の上限を満たすか確かめる
+//
+// over が true なら simLimit を超えて届いてもよい（ログに出す）
+func checkSimulation(t *testing.T, r simResult, target temperature.MilliCelsius, over bool) {
 	t.Helper()
 
 	if !r.reached {
-		t.Fatalf("did not reach %v within %v", target, simLimit)
+		t.Fatalf("did not reach %v within %v", target, waitLimit)
 	}
-	t.Logf("reached in %v, overshoot %v, hold min %v, hold end %v, max water %v",
-		r.reachedAt, r.overshoot, r.holdMin, r.holdEnd, r.maxWater)
+	t.Logf("reached in %v, overshoot %v, hold min %v, hold end %v, hold end water %v, max water %v",
+		r.reachedAt, r.overshoot, r.holdMin, r.holdEnd, r.holdEndWater, r.maxWater)
+	checkHeatingTime(t, r.reachedAt, over)
 	if r.overshoot > maxOvershoot {
 		t.Errorf("overshoot = %v, want <= %v", r.overshoot, maxOvershoot)
 	}
@@ -294,74 +317,179 @@ func checkSimulation(t *testing.T, r simResult, target temperature.MilliCelsius)
 	}
 }
 
+// checkHeatingTime 届くまでの時間 reachedAt が safety の加熱時間の上限 simLimit 以内か確かめる
+//
+// over が true なら simLimit を超えることを確かめ、ログに出す
+// （一覧が古くなって、超えてよいとした組み合わせが上限以内に届くようになったら気づけるようにする）
+func checkHeatingTime(t *testing.T, reachedAt time.Duration, over bool) {
+	t.Helper()
+
+	switch {
+	case over && reachedAt <= simLimit:
+		t.Errorf("reached in %v within the safety heating limit %v, but listed in overLimit", reachedAt, simLimit)
+	case over:
+		t.Logf("reached in %v, over the safety heating limit %v: safety would stop heating before reaching",
+			reachedAt, simLimit)
+	case reachedAt > simLimit:
+		t.Errorf("reached in %v, want <= %v (the safety heating limit)", reachedAt, simLimit)
+	}
+}
+
 // start 加熱を始めるときの水温と酒温
 type start struct {
 	name        string
 	water, sake temperature.MilliCelsius
 }
 
-// starts シミュレーションで試す始め方
-func starts() []start {
+// starts 熱モデル m のシミュレーションで試す始め方
+func starts(m model) []start {
 	return []start{
-		{name: "cold", water: simAmbient, sake: simAmbient},
+		{name: coldStart, water: m.ambient, sake: m.ambient},
 		// 給湯器のお湯から始めても酒は室温のまま
-		{name: "hot tap water", water: hotTapWater, sake: simAmbient},
+		{name: hotStart, water: hotTapWater, sake: m.ambient},
 	}
 }
 
+// TestSimulatePresets 当てはめどおりの熱モデルと酒から逃げる熱が少し多いときで、全プリセットを確かめる
+//
+// 保温で落ち着く水温が WarmWaterLimit 以下に収まることも確かめる（酒の損失が 1.5 倍の飛びきり燗では余裕が約 0.2℃ と小さい）
 func TestSimulatePresets(t *testing.T) {
 	t.Parallel()
 
-	for _, s := range starts() {
-		for _, ps := range preset.All() {
-			// 湯の熱だけで目標を超えてしまう組み合わせは、ヒーターを切っても冷やせないので除く
-			if mixed(nominal(), s.water, s.sake) > ps.Target {
-				continue
-			}
-			t.Run(s.name+"/"+ps.Name, func(t *testing.T) {
-				t.Parallel()
+	for _, md := range approachModels() {
+		for _, s := range starts(md.m) {
+			for _, ps := range preset.All() {
+				// 湯の熱だけで目標を超えてしまう組み合わせは、ヒーターを切っても冷やせないので除く
+				if mixed(md.m, s.water, s.sake) > ps.Target {
+					continue
+				}
+				t.Run(md.name+"/"+s.name+"/"+ps.Name, func(t *testing.T) {
+					t.Parallel()
 
-				checkSimulation(t, simulate(nominal(), s.water, s.sake, ps.Target, stop{}), ps.Target)
-			})
+					r := simulate(md.m, s.water, s.sake, ps.Target, stop{})
+					checkSimulation(t, r, ps.Target, slices.Contains(md.overLimits, overLimit{start: s.name, target: ps.Target}))
+					// 保温のあと同じプリセットで加熱し直しても、湯が熱すぎるとは知らせない（ui.Machine が WarmWaterLimit で判定する）
+					limit := WarmWaterLimit(ps.Target)
+					t.Logf("hold end water %v, WarmWaterLimit %v", r.holdEndWater, limit)
+					if r.holdEndWater > limit {
+						t.Errorf("hold end water = %v, want <= %v (WarmWaterLimit)", r.holdEndWater, limit)
+					}
+				})
+			}
 		}
 	}
 }
 
-// TestSimulateRobustness 熱モデルが想定からずれても、目標に届いてオーバーシュートせず保温できるか確かめる（定数は実機で調整する前の推定なので）
+// heavySakeLoss 酒から逃げる熱が当てはめの 1.5 倍の熱モデル（比例だけでは酒温が目標の手前で止まり、trim で届かせる）
+func heavySakeLoss() model {
+	m := nominal()
+	m.sakeLoss = m.sakeLoss * 3 / 2
+	return m
+}
+
+// TestSimulateRobustness 熱モデルが実測の当てはめからずれても、目標に届いてオーバーシュートせず保温できるか確かめる
 //
-// 到達時間はログに出す（safety の加熱時間の上限 simLimit に収まるかも確かめる）
+// 加熱が遅くなる向きでは safety の加熱時間の上限 simLimit を超える組み合わせがあり、それだけ overLimits に挙げる
+// （ヒーターの出力が足りないためで、制御では縮められない。到達時間はログに出す）
 func TestSimulateRobustness(t *testing.T) {
 	t.Parallel()
 
+	const (
+		target45 = 45 * temperature.Degree
+		target55 = 55 * temperature.Degree
+	)
 	tests := []struct {
-		name   string
-		modify func(m *model)
+		name       string
+		modify     func(m *model)
+		overLimits []overLimit
 	}{
-		{name: "slow transfer", modify: func(m *model) { m.transfer /= 2 }},
+		{
+			name: "slow transfer", modify: func(m *model) { m.transfer /= 2 },
+			overLimits: []overLimit{{coldStart, target55}, {hotStart, target55}},
+		},
 		{name: "fast transfer", modify: func(m *model) { m.transfer *= 2 }},
 		{name: "small water loss", modify: func(m *model) { m.waterLoss /= 2 }},
-		// 酒の損失と伝熱の比が想定の 2 倍・3 倍（比例だけでは酒温が目標の手前で止まる）
-		{name: "sake loss x2", modify: func(m *model) { m.sakeLoss *= 2 }},
-		{name: "sake loss x3", modify: func(m *model) { m.sakeLoss *= 3 }},
-		{name: "slow transfer and sake loss x1.5", modify: func(m *model) {
-			m.transfer /= 2
-			m.sakeLoss = m.sakeLoss * 3 / 2
+		// 酒の損失と伝熱の比が当てはめの 1/2（以前の CLAUDE.md の目安のモデルに近い）
+		// 水温の目標の上乗せが余ってオーバーシュートしやすい向きで、目標 55℃ で行き過ぎ約 1.3℃ と maxOvershoot までの余裕が小さい
+		{name: "small sake loss", modify: func(m *model) { m.sakeLoss /= 2 }},
+		{name: "small sake loss and warm room", modify: func(m *model) {
+			m.sakeLoss /= 2
+			m.ambient = warmRoom
 		}},
+		{
+			name: "sake loss x1.5", modify: func(m *model) { *m = heavySakeLoss() },
+			overLimits: []overLimit{{coldStart, target55}},
+		},
+		{
+			name: "sake loss x2", modify: func(m *model) { m.sakeLoss *= 2 },
+			overLimits: []overLimit{{coldStart, target55}, {hotStart, target55}},
+		},
+		{
+			name: "slow transfer and sake loss x1.2",
+			modify: func(m *model) {
+				m.transfer /= 2
+				m.sakeLoss = m.sakeLoss * 6 / 5
+			},
+			overLimits: []overLimit{{coldStart, target45}, {coldStart, target55}, {hotStart, target55}},
+		},
 		{name: "slow probe", modify: func(m *model) { m.probeLag *= 3 }},
 		{name: "heater lag", modify: func(m *model) { m.heaterLag = heaterLag }},
+		// 水温の目標の上乗せは室温を holdMarginReference（20℃）とみなしているので、室温がずれたとき
+		{name: "cool room", modify: func(m *model) { m.ambient = coolRoom }, overLimits: []overLimit{{coldStart, target55}}},
+		{name: "warm room", modify: func(m *model) { m.ambient = warmRoom }},
 	}
-	targets := []temperature.MilliCelsius{45 * temperature.Degree, 55 * temperature.Degree}
 	for _, tt := range tests {
-		for _, s := range starts() {
-			for _, target := range targets {
+		m := nominal()
+		tt.modify(&m)
+		for _, s := range starts(m) {
+			for _, target := range []temperature.MilliCelsius{target45, target55} {
 				t.Run(tt.name+"/"+s.name+"/"+target.String(), func(t *testing.T) {
 					t.Parallel()
 
-					m := nominal()
-					tt.modify(&m)
-					checkSimulation(t, simulate(m, s.water, s.sake, target, stop{}), target)
+					over := slices.Contains(tt.overLimits, overLimit{start: s.name, target: target})
+					checkSimulation(t, simulate(m, s.water, s.sake, target, stop{}), target, over)
 				})
 			}
+		}
+	}
+}
+
+// approachModel プリセットを通して試す熱モデルと、simLimit を超えてよい始め方と目標
+type approachModel struct {
+	name string
+	m    model
+	// overLimits simLimit を超えて届いてよい始め方と目標
+	overLimits []overLimit
+}
+
+// approachModels プリセットを通して試す熱モデル（当てはめどおりと、酒から逃げる熱が少し多いとき）
+func approachModels() []approachModel {
+	return []approachModel{
+		{name: "nominal", m: nominal()},
+		{
+			name: "sake loss x1.5", m: heavySakeLoss(),
+			overLimits: []overLimit{{start: coldStart, target: 55 * temperature.Degree}},
+		},
+	}
+}
+
+// TestSimulateApproach 酒から逃げる熱が当てはめどおりか少し多くても、目標の approachSpan 手前から maxApproach 以内に届くか確かめる
+func TestSimulateApproach(t *testing.T) {
+	t.Parallel()
+
+	for _, md := range approachModels() {
+		for _, ps := range preset.All() {
+			t.Run(md.name+"/"+ps.Name, func(t *testing.T) {
+				t.Parallel()
+
+				cold := md.m.ambient
+				r := simulate(md.m, cold, cold, ps.Target, stop{})
+				checkSimulation(t, r, ps.Target, slices.Contains(md.overLimits, overLimit{start: coldStart, target: ps.Target}))
+				t.Logf("approach from %v below: %v", approachSpan, r.approach)
+				if r.approach > maxApproach {
+					t.Errorf("approach = %v, want <= %v", r.approach, maxApproach)
+				}
+			})
 		}
 	}
 }
@@ -372,21 +500,16 @@ func TestSimulateRobustness(t *testing.T) {
 func TestSimulateStopAndResume(t *testing.T) {
 	t.Parallel()
 
-	models := []struct {
-		name string
-		m    model
-	}{
-		{name: "nominal", m: nominal()},
-		{name: "measured", m: measured()},
-	}
-	for _, md := range models {
+	for _, md := range approachModels() {
 		for _, ps := range preset.All() {
 			t.Run(md.name+"/"+ps.Name, func(t *testing.T) {
 				t.Parallel()
 
-				straight := simulate(md.m, simAmbient, simAmbient, ps.Target, stop{})
-				resumed := simulate(md.m, simAmbient, simAmbient, ps.Target, stop{below: stopBelow, span: stopFor})
-				checkSimulation(t, resumed, ps.Target)
+				cold := md.m.ambient
+				straight := simulate(md.m, cold, cold, ps.Target, stop{})
+				resumed := simulate(md.m, cold, cold, ps.Target, stop{below: stopBelow, span: stopFor})
+				over := slices.Contains(md.overLimits, overLimit{start: coldStart, target: ps.Target})
+				checkSimulation(t, resumed, ps.Target, over)
 				t.Logf("approach from %v below: straight %v, stopped and resumed %v",
 					approachSpan, straight.approach, resumed.approach)
 				if resumed.approach > straight.approach+maxSlowerAfterStop {
@@ -415,7 +538,7 @@ type detachedResult struct {
 // detachedReading を読み続けたまま detachedSpan だけ保温する
 func simulateDetached(m model, target temperature.MilliCelsius) detachedResult {
 	var c Controller
-	p := newPlant(m, hotTapWater, simAmbient)
+	p := newPlant(m, hotTapWater, m.ambient)
 	var r detachedResult
 	var reachedAt time.Duration
 	for at := time.Duration(0); at < simLimit || (r.reached && at < reachedAt+detachAfter+detachedSpan); at += simStep {

@@ -53,6 +53,31 @@ func steadyWater() temperature.MilliCelsius {
 	return c.waterTarget(testTarget, steadySake)
 }
 
+func TestHoldMargin(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		target temperature.MilliCelsius
+		want   temperature.MilliCelsius
+	}{
+		{name: "below reference", target: holdMarginReference - 5*temperature.Degree, want: holdMarginBase},
+		{name: "at reference", target: holdMarginReference, want: holdMarginBase},
+		{name: "hinatakan", target: 30 * temperature.Degree, want: 1300 * temperature.MilliCelsius(1)},
+		{name: "atsukan", target: 50 * temperature.Degree, want: 2700 * temperature.MilliCelsius(1)},
+		{name: "tobikiri", target: 55 * temperature.Degree, want: 3050 * temperature.MilliCelsius(1)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := holdMargin(tt.target); got != tt.want {
+				t.Errorf("holdMargin(%v) = %v, want %v", tt.target, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestControllerWaterTarget(t *testing.T) {
 	t.Parallel()
 
@@ -64,24 +89,27 @@ func TestControllerWaterTarget(t *testing.T) {
 		trim int64
 		want temperature.MilliCelsius
 	}{
-		{name: "sake at target", target: testTarget, sake: testTarget, want: testTarget + holdMargin},
+		{name: "sake at target", target: testTarget, sake: testTarget, want: testTarget + holdMargin(testTarget)},
 		{
 			name:   "sake 2 degrees short",
 			target: testTarget,
 			sake:   testTarget - 2*temperature.Degree,
-			want:   testTarget + holdMargin + temperature.Degree,
+			want:   testTarget + holdMargin(testTarget) + temperature.Degree,
 		},
 		{
 			name:   "sake 2 degrees over",
 			target: testTarget,
 			sake:   testTarget + 2*temperature.Degree,
-			want:   testTarget + holdMargin - temperature.Degree,
+			want:   testTarget + holdMargin(testTarget) - temperature.Degree,
 		},
 		{name: "cold sake is capped", target: 55 * temperature.Degree, sake: 0, want: waterCeiling},
 		{name: "target above ceiling is capped", target: waterCeiling, sake: waterCeiling, want: waterCeiling},
 		{name: "lowest sake reading is capped", target: testTarget, sake: math.MinInt32, want: waterCeiling},
 		{name: "highest sake reading is floored", target: testTarget, sake: math.MaxInt32, want: waterFloor},
-		{name: "full trim", target: testTarget, sake: testTarget, trim: maxTrim(), want: testTarget + holdMargin + trimLimit},
+		{
+			name: "full trim", target: testTarget, sake: testTarget, trim: maxTrim(),
+			want: testTarget + holdMargin(testTarget) + trimLimit,
+		},
 		{
 			name:   "trim does not exceed ceiling",
 			target: 55 * temperature.Degree,
@@ -224,7 +252,7 @@ func TestUpdateLowersAsSakeApproaches(t *testing.T) {
 	t.Parallel()
 
 	// 湯を目標より少し上に保ったまま酒温だけ上げていくと、出力率は下がっていく
-	water := testTarget + holdMargin + temperature.Degree
+	water := testTarget + holdMargin(testTarget) + temperature.Degree
 	sakes := []temperature.MilliCelsius{
 		testTarget - 10*temperature.Degree,
 		testTarget - 5*temperature.Degree,
