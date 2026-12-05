@@ -11,7 +11,7 @@ linters:
     - err113 # 呼び出し側が区別しないエラーまで sentinel にさせる（Google Go Style Guide と合わない）
     - exhaustruct # ゼロ値で済むフィールドまで書かせる（ゼロ値を活かすのが Go の流儀）
     - exhaustruct_v5 # 同上
-    - godot # コメントの文末に「。」や「.」を付けない規約と逆
+    - godot # コメントに `。` や行末の「.」を付けない規約と逆
     - gomodguard # 非推奨（gomodguard_v2 に置き換え）
     - nlreturn # 空行の好みで、gofmt にも Google Go Style Guide にもない規則
     - noctx # 対象は HTTP・SQL・exec のキャンセルで、マイコン側には無く、ツールは短命な CLI

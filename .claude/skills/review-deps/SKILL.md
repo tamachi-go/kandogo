@@ -6,7 +6,7 @@ argument-hint: "[PR番号 ...]"
 
 # 依存更新 PR の確認
 
-観点・待ち期間・版の組・結論の出し方はすべて `docs/dependency-updates.md` にある
+観点・待ち期間・版の組・結論の出し方はすべて `docs/dependency-updates.md` にある<br>
 最初に読み、その観点と形で確かめてまとめる
 
 ## 対象

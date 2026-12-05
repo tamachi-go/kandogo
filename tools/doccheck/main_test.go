@@ -29,32 +29,40 @@ func TestRun(t *testing.T) {
 				"p/p.go":         "// Package p 温度を扱う\npackage p\n\n// Foo は温度を読む\nfunc Foo() {}\n",
 				"cmd/blink/m.go": "// Blink LED を点滅させる。\npackage main\n",
 			},
-			want: "cmd/blink/m.go:1: comment line should not end with \"。\"\n" +
+			want: "cmd/blink/m.go:1: do not use \"。\" in comments; " +
+				"write one sentence per line (write the symbol as inline code)\n" +
 				"p/p.go:4: doc comment should not put \"は\" after the name\n",
 			wantErr: errViolations,
 		},
 		{
 			name: "markdown files are checked",
 			files: map[string]string{
-				"README.md":  "# x\n\n末尾の句点。\n",
-				"docs/x.md":  "- 改行で終わる\n- 句点で終わる。\n",
-				"docs/x.txt": "Markdown 以外は見ない。\n",
-				"docs/ok.md": "文の終わりは改行\n",
+				"README.md":                 "# x\n\n末尾の句点。\n",
+				"docs/x.md":                 "- 改行で終わる\n- 句点で終わる。\n",
+				"docs/x.txt":                "Markdown 以外は見ない。\n",
+				"docs/ok.md":                "文の終わりは改行\n",
+				".claude/skills/x/SKILL.md": "---\nname: x\n---\n\n末尾の句点。\n",
 			},
-			want: "README.md:3: do not use \"。\"; end the sentence with a line break (write the symbol as inline code)\n" +
+			want: ".claude/skills/x/SKILL.md:5: do not use \"。\"; " +
+				"end the sentence with a line break (write the symbol as inline code)\n" +
+				"README.md:3: do not use \"。\"; end the sentence with a line break (write the symbol as inline code)\n" +
 				"docs/x.md:2: do not use \"。\"; end the sentence with a line break (write the symbol as inline code)\n",
 			wantErr: errViolations,
 		},
 		{
 			name: "skipped directories",
 			files: map[string]string{
-				".git/x.go":         "// Package x は。\npackage x\n",
-				"build/x.go":        "// Package x は。\npackage x\n",
-				"p/testdata/x.go":   "// Package x は。\npackage x\n",
-				"vendor/x/x.go":     "// Package x は。\npackage x\n",
-				"node_modules/x.go": "// Package x は。\npackage x\n",
-				".claude/x.md":      "末尾の句点。\n",
-				"build/x.md":        "末尾の句点。\n",
+				".git/x.go":                    "// Package x は。\npackage x\n",
+				"build/x.go":                   "// Package x は。\npackage x\n",
+				"p/testdata/x.go":              "// Package x は。\npackage x\n",
+				"vendor/x/x.go":                "// Package x は。\npackage x\n",
+				"node_modules/x.go":            "// Package x は。\npackage x\n",
+				".claude/x.md":                 "末尾の句点。\n",
+				".claude/skills/x/other.md":    "末尾の句点。\n",
+				".claude/skills/x/x.go":        "// Package x は。\npackage x\n",
+				".claude/worktrees/x/SKILL.md": "末尾の句点。\n",
+				".claude/skills/.x/SKILL.md":   "末尾の句点。\n",
+				"build/x.md":                   "末尾の句点。\n",
 			},
 		},
 	}

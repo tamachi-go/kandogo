@@ -27,7 +27,8 @@ type Light interface {
 
 // Perform action を sounds と light に割り当てて鳴らし・点ける（extended は保温を延ばせたか）
 //
-// 音を先に、LED を後に出す。音も LED も 1 回の呼び出しで多くて 1 つずつ
+// 音を先に、LED を後に出す
+// 音も LED も 1 回の呼び出しで多くて 1 つずつ
 func Perform(action ui.Action, extended bool, sounds Sounds, light Light) {
 	// 待ちに入れられる音は 1 つだけなので、同じループで重なったら知らせる意味の大きいものを鳴らす
 	// 決定と到達が同じループで来る（決定した時点で酒温が目標以上）ときは到達音、止めたときは異常音

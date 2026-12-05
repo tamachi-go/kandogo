@@ -17,7 +17,7 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Go 本体: 3 つの go.mod (本体と tools/tinygo-packages-driver・tools/doccheck) の go ディレクティブと mise.toml の go を 1 PR にまとめる。go.mod と mise.toml でリリース日時の取得元が違い、待ち期間を設けると片方だけ先に上がることがあるので待たない",
+      "description": "Go 本体: 3 つの go.mod (本体と tools/tinygo-packages-driver・tools/doccheck) の go ディレクティブと mise.toml の go を 1 PR にまとめ、go.mod と mise.toml でリリース日時の取得元が違って待ち期間を設けると片方だけ先に上がることがあるので待たない",
       "matchDepNames": ["go"],
       "groupName": "go",
       "minimumReleaseAge": null
@@ -41,7 +41,7 @@
       "enabled": true
     },
     {
-      "description": "tools/tinygo-packages-driver が golang.org/x/tools の gcexportdata で書く型情報を golangci-lint が読むので、x/tools は golangci-lint の go.mod にある版より新しくできない（新しいと型情報の形式が読めず make lint が落ちる）。golangci-lint のリリースが同じ版に上がったのを確かめてから Dependency Dashboard で承認する",
+      "description": "tools/tinygo-packages-driver が golang.org/x/tools の gcexportdata で書く型情報を golangci-lint が読むので、x/tools は golangci-lint の go.mod にある版より新しくできない（新しいと型情報の形式が読めず make lint が落ちる）ので、golangci-lint のリリースが同じ版に上がったのを確かめてから Dependency Dashboard で承認する",
       "matchDepNames": ["golang.org/x/tools"],
       "dependencyDashboardApproval": true
     }

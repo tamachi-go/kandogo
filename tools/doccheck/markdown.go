@@ -12,20 +12,23 @@ import (
 type lineKind int
 
 const (
-	kindBlank     lineKind = iota // 空行
-	kindText                      // 文の行（段落や箇条書きの続き）
-	kindListStart                 // 箇条書きの開始
-	kindBlock                     // それ以外のブロック（見出し・表・HTML・区切り線・リンクの参照の定義・@ の行・引用・コードブロックの囲み）
+	kindBlank lineKind = iota
+	kindText           // 文の行（段落や箇条書きの続き）
+	kindListStart
+	kindBlock // それ以外のブロック（見出し・表・HTML・区切り線・リンクの参照の定義・@ の行・引用・コードブロックの囲み）
 )
 
 // minFence コードブロックの囲みになる ` か ~ の最少の数
 const minFence = 3
 
+// frontMatterFence フロントマターを囲む行
+const frontMatterFence = "---"
+
 // hardBreakSpaces Markdown の強制改行になる行末の空白の数
 const hardBreakSpaces = 2
 
 var (
-	// period 文の終わりの句点（インラインコードの中は記号として書いたものなので、取り除いてから見る）
+	// period 文章とコメントで使わない句点と全角のピリオド（インラインコードの中は記号として書いたものなので、取り除いてから見る）
 	period = regexp.MustCompile(`[。．]`)
 	// htmlComment 1 行の HTML コメント
 	htmlComment = regexp.MustCompile(`<!--.*?-->`)
@@ -48,9 +51,12 @@ var (
 // checkMarkdown Markdown の文章の書き方を見る
 //
 // コードブロック（``` や ~~~ で囲んだ部分）の中は見ない
-//   - 「。」「．」を使わず、文の終わりは改行にする（記号そのものはインラインコードで書く）
+// 先頭のフロントマター（SKILL.md の --- で囲んだ YAML）は、句点だけを見る
+//   - `。` `．` を使わず、文の終わりは改行にする（記号そのものはインラインコードで書く）
 //   - 段落や箇条書きの中で行を分けるときは、表示でも改行されるよう前の行の末尾を <br> にする
 func checkMarkdown(filename string, src []byte) []issue {
+	lines := strings.Split(strings.ReplaceAll(string(src), "\r\n", "\n"), "\n")
+	front := frontMatterLen(lines)
 	var (
 		issues []issue
 		fence  string // 開いているコードブロックの記号（``` など）、空ならコードブロックの外
@@ -60,16 +66,20 @@ func checkMarkdown(filename string, src []byte) []issue {
 	report := func(line int, format string, args ...any) {
 		issues = append(issues, issue{file: filename, line: line, msg: fmt.Sprintf(format, args...)})
 	}
-	for i, line := range strings.Split(string(src), "\n") {
-		line = strings.TrimSuffix(line, "\r")
+	for i, line := range lines[:front] {
+		if m := periodIn(line); m != "" {
+			report(i+1, msgMarkdownPeriod, m)
+		}
+	}
+	for i := front; i < len(lines); i++ {
+		line := lines[i]
 		if codeLine(&fence, line) {
 			prev = kindBlock
 
 			continue
 		}
-		text := htmlComment.ReplaceAllString(stripInlineCode(line), "")
-		if m := period.FindString(text); m != "" {
-			report(i+1, "do not use %q; end the sentence with a line break (write the symbol as inline code)", m)
+		if m := periodIn(line); m != "" {
+			report(i+1, msgMarkdownPeriod, m)
 		}
 		kind := classify(line)
 		if kind == kindText && (prev == kindText || prev == kindListStart) {
@@ -83,6 +93,28 @@ func checkMarkdown(filename string, src []byte) []issue {
 	slices.SortStableFunc(issues, func(a, b issue) int { return cmp.Compare(a.line, b.line) })
 
 	return issues
+}
+
+// msgMarkdownPeriod Markdown で `。` `．` を見つけたときの知らせ（%q に見つけた記号が入る）
+const msgMarkdownPeriod = "do not use %q; end the sentence with a line break (write the symbol as inline code)"
+
+// periodIn 行の中の `。` か `．`（インラインコードと HTML コメントの中を除く、なければ空）
+func periodIn(line string) string {
+	return period.FindString(htmlComment.ReplaceAllString(stripInlineCode(line), ""))
+}
+
+// frontMatterLen 先頭のフロントマター（--- で囲んだ部分）の行数（なければ 0、閉じなければ残りすべて）
+func frontMatterLen(lines []string) int {
+	if len(lines) == 0 || lines[0] != frontMatterFence {
+		return 0
+	}
+	for i := 1; i < len(lines); i++ {
+		if lines[i] == frontMatterFence {
+			return i + 1
+		}
+	}
+
+	return len(lines)
 }
 
 func classify(line string) lineKind {

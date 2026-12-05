@@ -69,7 +69,7 @@ log: ## シリアルの出力を PC の時刻つきで logs/ に記録する（N
 GO_TEST_FLAGS ?= -shuffle=on -count=1
 
 .PHONY: test
-test: ## ホストで動くパッケージをテストする（並びは毎回変える。GO_TEST_FLAGS で上書き可）
+test: ## ホストで動くパッケージをテストする（並びは毎回変える、GO_TEST_FLAGS で上書き可）
 	@$(call ON_PACKAGES,host,$(RUN) go test -race $(GO_TEST_FLAGS))
 	cd $(DRIVER_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
 	cd $(DOCCHECK_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...

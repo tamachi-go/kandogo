@@ -74,7 +74,8 @@ type Reading struct {
 // View 画面を組み立てるのに使う値
 type View struct {
 	State ui.State
-	// Presets 一覧に並べるプリセット（ui.Machine.Presets。Machine の中身をそのまま指すので書き換えない）
+	// Presets 一覧に並べるプリセット（ui.Machine.Presets）
+	// Machine の中身をそのまま指すので書き換えない
 	Presets []preset.Preset
 	// Selected 選んでいる（加熱中・保温中は決定した）プリセットの Presets での位置（ui.Machine.SelectedIndex）
 	//

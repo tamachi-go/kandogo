@@ -14,6 +14,10 @@ pre-commit:
         - "*.go"
         - "*.sh"
         - ".github/workflows/*.yml"
+        - ".golangci.yml"
+        - "go.mod"
+        - "Makefile"
+        - "mise.toml"
       run: make lint
     doccheck:
       glob: "*.md"

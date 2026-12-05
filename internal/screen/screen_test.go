@@ -490,7 +490,8 @@ func TestNewView(t *testing.T) {
 	sake := safety.Reading{Temp: 32500, Valid: true}
 	water := safety.Reading{Temp: 45062, Valid: true}
 	hot := safety.Reading{Temp: 80 * temperature.Degree, Valid: true}
-	// unset 記録していない時刻（time.Time{}）からの経過時間（Sub が上限に張り付く。その状態では表示に使わない）
+	// unset 記録していない時刻（time.Time{}）からの経過時間（Sub が上限に張り付く）
+	// その状態では表示に使わない
 	unset := start.Sub(time.Time{})
 	// heat 選択を 2 つ進めて（NURUKAN）start に決定し、ボタンを離す
 	heat := func(m *ui.Machine) {
