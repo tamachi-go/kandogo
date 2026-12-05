@@ -4,13 +4,9 @@ import (
 	"machine"
 	"sync/atomic"
 
+	"github.com/tamachi-go/kandogo/internal/board"
 	"github.com/tamachi-go/kandogo/internal/quadrature"
 )
-
-// detentPhase デテント位置での A/B の位相
-//
-// EC12 の 1 クリック 1 パルス品は接点が開いていて、プルアップで A/B とも High になる（cmd/encoder で確認済み）
-const detentPhase = quadrature.PhaseAHighBHigh
 
 // encoder GPIO 割り込みで A/B の変化を受け取り、回したクリック数を貯めておく
 //
@@ -32,7 +28,7 @@ func newEncoder(a, b machine.Pin) *encoder {
 		return quadrature.PhaseOf(a.Get(), b.Get())
 	}
 	// decoder は割り込みハンドラの中だけで使う（メインループからは触らない）
-	decoder := quadrature.NewDecoder(detentPhase, readPhase())
+	decoder := quadrature.NewDecoder(board.EncoderDetent, readPhase())
 	e := &encoder{}
 	// 割り込みの中ではアロケーションしない（Update と atomic の足し算だけ）
 	// A と B のどちらの変化でも、その時点の両方のピンを読んでデコーダーに渡す

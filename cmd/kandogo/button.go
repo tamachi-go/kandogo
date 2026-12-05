@@ -4,13 +4,9 @@ import (
 	"machine"
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/board"
 	"github.com/tamachi-go/kandogo/internal/debounce"
 )
-
-// settleTime 押した・離したと確定するまで入力が変わらずに続く時間
-//
-// タクトスイッチのチャタリングは数 ms 程度なので余裕を見ている（cmd/button と同じ）
-const settleTime = 20 * time.Millisecond
 
 // button メインループでポーリングし、チャタリングを除いた決定ボタン
 type button struct {
@@ -22,7 +18,7 @@ type button struct {
 func newButton(pin machine.Pin, now time.Time) *button {
 	pin.Configure(machine.PinConfig{Mode: machine.PinInputPullup})
 	b := &button{pin: pin}
-	b.filter = debounce.New(settleTime, b.pressed(), now)
+	b.filter = debounce.New(board.ButtonSettleTime, b.pressed(), now)
 	return b
 }
 

@@ -7,11 +7,11 @@ package main
 import (
 	"machine"
 	"time"
+
+	"github.com/tamachi-go/kandogo/internal/board"
 )
 
 const (
-	// ledPin エンコーダー LED のアノード側（ボード定義で GPIO0、PWM0 のチャンネル A）
-	ledPin = machine.D6
 	// pwmFrequency 点滅して見えない程度に高くする（Hz）
 	pwmFrequency = 1000
 	// pwmPeriod PWM の周期（ns）
@@ -35,7 +35,7 @@ func main() {
 	if err := pwm.Configure(machine.PWMConfig{Period: pwmPeriod}); err != nil {
 		halt(err)
 	}
-	channel, err := pwm.Channel(ledPin)
+	channel, err := pwm.Channel(board.LEDPin)
 	if err != nil {
 		halt(err)
 	}
@@ -72,7 +72,7 @@ func main() {
 // halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 func halt(err error) {
 	for {
-		println("pwm config error (fix ledPin / pwmFrequency in the code, not the wiring):", err.Error())
+		println("pwm config error (fix board.LEDPin / pwmFrequency in the code, not the wiring):", err.Error())
 		time.Sleep(haltReportInterval)
 	}
 }

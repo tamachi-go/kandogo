@@ -8,26 +8,21 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/board"
 	"github.com/tamachi-go/kandogo/internal/debounce"
 )
 
 const (
-	// buttonPin 決定ボタン（もう一方は GND、内蔵プルアップで読むので押すと Low）
-	buttonPin = machine.D10
 	// pollInterval 確認用なので 1ms ポーリング（cmd/encoder と同じ）
 	pollInterval = time.Millisecond
-	// settleTime 押した・離したと確定するまで入力が変わらずに続く時間
-	//
-	// タクトスイッチのチャタリングは数 ms 程度なので余裕を見ている
-	settleTime = 20 * time.Millisecond
-	decimal    = 10
+	decimal      = 10
 )
 
 func main() {
-	buttonPin.Configure(machine.PinConfig{Mode: machine.PinInputPullup})
+	board.ButtonPin.Configure(machine.PinConfig{Mode: machine.PinInputPullup})
 
 	// 起動時に押されていても離した状態から始め、押した回数と時間に数える
-	filter := debounce.New(settleTime, false, time.Now())
+	filter := debounce.New(board.ButtonSettleTime, false, time.Now())
 	presses := 0
 	var pressedAt time.Time
 	println("start")
@@ -46,7 +41,7 @@ func main() {
 }
 
 func isPressed() bool {
-	return !buttonPin.Get()
+	return !board.ButtonPin.Get()
 }
 
 // formatMilliseconds d をミリ秒の整数にして単位付きで返す（例: "1234ms"）

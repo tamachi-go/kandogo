@@ -56,8 +56,8 @@ make help           # コマンド一覧
 | `heatercheck` | D0 のヒーター出力を周期2秒の時間比例制御で ON/OFF し、出力率を 25% 刻みで変える（LED のダミー負荷で確認）<br>温度を見ないので本体（ヒーターつき）には書き込まない<br>約72秒で D0 を Low にして止まる<br>シリアルの出力が詰まったときはウォッチドッグ（3秒）でリセットし、回し直さずに D0 を Low のまま止まる（R ボタンで回し直す） |
 | `kandogo`     | 本体<br>エンコーダーで燗を選び、ボタンで加熱開始、加熱中は経過時間と目標に届くまでの残り時間の見込みを表示、到達でブザーと LED、長押しで中止、保温中の短押しで保温の時間を延長<br>D0 を周期2秒の時間比例で制御し、異常で停止（ボタンで確認）<br>調整用に、温度を測るたびの状態を `msg=state` で始まる logfmt の行でシリアルに出す |
 
-- `encoder` で時計回りに回して位置が減るときは、`cmd/encoder` の A 相と B 相のピンを入れ替える
-- `encoder` のクリック位置の A/B の状態（`cmd/encoder` の `detentPhase`）は実機で hh と確認済み
+- `encoder` で時計回りに回して位置が減るときは、`internal/board` の `EncoderPinA` と `EncoderPinB` を入れ替える
+- `encoder` のクリック位置の A/B の状態（`internal/board` の `EncoderDetent`）は実機で hh と確認済み
   - 違うと向きを変えた直後の 1 クリックがずれる
 - 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）
   - 失敗したら B+R（[README](../README.md#最短の手順)）をしてから再実行する
@@ -71,6 +71,11 @@ make help           # コマンド一覧
 - `cmd/<name>`: 動作確認用プログラムとファームウェア（TinyGo でビルド）
 - `internal/...`: 用途ごとのパッケージ
   - `machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
+  - `internal/board` は `cmd/` のプログラムの間で同じでなければならないものを 1 か所にまとめる（`machine` に依存する）
+    - ピン割り当て（[hardware.md](hardware.md#ピン割り当てseeed-xiao-rp2040) の表と同じ）・ヒーターのゲート・ウォッチドッグ・ブザー
+    - ヒーターの時間比例の周期・ボタンのチャタリングの時間・エンコーダーのデテント位置の位相・OLED の I2C のクロックとアドレス
+  - 本体の音（`internal/chime`）と画面の寸法（`internal/screen`）は、確認用プログラムも同じものを使う
+  - 確認用プログラムが本体と違う値を意図して使うもの（ポーリングの間隔・LED の PWM・設定の誤りで止まったときの出し方など）は、それぞれの `cmd/` に置く
 - `scripts/`: Makefile から呼ぶスクリプト
   - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
