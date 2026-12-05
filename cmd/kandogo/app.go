@@ -6,7 +6,6 @@ import (
 
 	"github.com/tamachi-go/kandogo/internal/eta"
 	"github.com/tamachi-go/kandogo/internal/heater"
-	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/screen"
 	"github.com/tamachi-go/kandogo/internal/telemetry"
@@ -24,8 +23,6 @@ type app struct {
 	display *display
 	probes  *probes
 	driver  *heater.Driver
-	// presets 毎ループ作り直さないよう一度だけ作る（ui.Machine の中と同じ並びなので SelectedIndex がそのまま使える）
-	presets []preset.Preset
 	panel   *ui.Machine
 	monitor safety.Monitor
 	// estimator 加熱中の酒温から目標に届くまでの残り時間を見積もる
@@ -54,7 +51,6 @@ func newApp(g gate) *app {
 		display: newDisplay(machine.I2C1, sdaPin, sclPin),
 		probes:  newProbes(oneWirePin),
 		driver:  driver,
-		presets: preset.All(),
 		panel:   ui.New(b.Active()),
 		duty:    timeprop.Off,
 		start:   time.Now(),
@@ -75,7 +71,7 @@ func (a *app) notifyRestart() {
 //     react より前に読んだ状態を使うと、止めたループで加熱中のままヒーターを決めることになる
 //  3. driver には同じループの status を渡す（前のループの判定だと、止めた直後の 1 周だけゲートが ON に残り得る）
 func (a *app) step(now time.Time) {
-	rotate(a.panel, a.encoder.Take())
+	a.panel.RotateBy(a.encoder.Take())
 
 	// ui の前提（Update → Button → Tick）に従う
 	var action ui.Action
@@ -124,7 +120,8 @@ func (a *app) step(now time.Time) {
 
 	perform(action, extended, a.sounds, a.led)
 	if a.display.Due(now) {
-		a.display.Show(now, screen.Render(view(a.panel, a.presets, status, &a.estimator, now)))
+		left, leftKnown := a.estimator.Left(now)
+		a.display.Show(now, screen.Render(screen.NewView(a.panel, status, left, leftKnown, now)))
 	}
 }
 

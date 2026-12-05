@@ -3,45 +3,17 @@ package main
 import (
 	"time"
 
-	"github.com/tamachi-go/kandogo/internal/eta"
-	"github.com/tamachi-go/kandogo/internal/preset"
-	"github.com/tamachi-go/kandogo/internal/quadrature"
 	"github.com/tamachi-go/kandogo/internal/safety"
-	"github.com/tamachi-go/kandogo/internal/screen"
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
-// rotate エンコーダーから受け取った steps（向き付きのクリック数）だけ選択を動かす
-func rotate(m *ui.Machine, steps int) {
-	step := quadrature.Forward
-	if steps < 0 {
-		step = quadrature.Backward
-		steps = -steps
-	}
-	for range steps {
-		m.Rotate(step)
-	}
-}
-
-// react safety の判定 st を操作画面に伝え、必要な出力を返す
-//
-// 止める理由があれば停止の画面にし（buttonHeld は今のボタンの押下状態）、
-// 測り終えた回（measured）だけ検証済みの水温・酒温を渡す（85℃ などの誤った値で到達させないため）
+// react safety の判定 st を操作画面 m に伝え（ui.Machine.React）、止めたらシリアルに記録して、必要な出力を返す
 func react(m *ui.Machine, st safety.Status, measured, buttonHeld bool, now time.Time) ui.Action {
-	var action ui.Action
-	if st.Reason != safety.None {
-		action |= m.Stop(ui.Fault{Reason: st.Reason}, buttonHeld)
-		if action != ui.NoAction {
-			println("stopped:", st.Reason.String())
-		}
+	action, stopped := m.React(st, measured, buttonHeld, now)
+	if stopped {
+		println("stopped:", st.Reason.String())
 	}
-	if measured && st.Water.Valid {
-		m.UpdateWater(st.Water.Temp)
-	}
-	if measured && st.Sake.Valid {
-		action |= m.UpdateSake(now, st.Sake.Temp)
-	}
-	return action | m.UpdateHolding(st.HoldingWarning)
+	return action
 }
 
 // perform ui の Action のうち、ブザーと LED の演出を行う（extended は保温を延ばせたか）
@@ -66,26 +38,5 @@ func perform(action ui.Action, extended bool, sounds soundPlayer, led light) {
 		led.Off()
 	case action.Has(ui.LightOn):
 		led.On()
-	}
-}
-
-// view 画面の組み立てに使う値を集める
-func view(m *ui.Machine, presets []preset.Preset, st safety.Status, est *eta.Estimator, now time.Time) screen.View {
-	left, leftKnown := est.Left(now)
-	return screen.View{
-		State:            m.State(),
-		Presets:          presets,
-		Selected:         m.SelectedIndex(),
-		Sake:             screen.Reading(st.Sake),
-		Water:            screen.Reading(st.Water),
-		Elapsed:          now.Sub(m.ReachedAt()),
-		HeatingElapsed:   now.Sub(m.HeatingAt()),
-		HeatingLeft:      left,
-		HeatingLeftKnown: leftKnown,
-		HoldingLeft:      st.HoldingLeft,
-		HoldingWarning:   st.HoldingWarning,
-		CanExtend:        st.CanExtend,
-		WarmWater:        m.WarmWater(),
-		Fault:            m.Fault(),
 	}
 }

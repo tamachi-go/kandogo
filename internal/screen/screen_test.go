@@ -1,9 +1,11 @@
 package screen
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/debounce"
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
@@ -453,6 +455,160 @@ func TestHeatingLeftLine(t *testing.T) {
 			}
 			if len(got) > Columns {
 				t.Errorf("heatingLeftLine(%v, %v) has %d chars, want at most %d", tt.left, tt.known, len(got), Columns)
+			}
+		})
+	}
+}
+
+// oldView NewView を入れる前に cmd/kandogo の view で組み立てていたのと同じ View を返す（presets は cmd が別に持っていた preset.All()）
+func oldView(
+	m *ui.Machine, presets []preset.Preset, st safety.Status, left time.Duration, leftKnown bool, now time.Time,
+) View {
+	return View{
+		State:            m.State(),
+		Presets:          presets,
+		Selected:         m.SelectedIndex(),
+		Sake:             Reading(st.Sake),
+		Water:            Reading(st.Water),
+		Elapsed:          now.Sub(m.ReachedAt()),
+		HeatingElapsed:   now.Sub(m.HeatingAt()),
+		HeatingLeft:      left,
+		HeatingLeftKnown: leftKnown,
+		HoldingLeft:      st.HoldingLeft,
+		HoldingWarning:   st.HoldingWarning,
+		CanExtend:        st.CanExtend,
+		WarmWater:        m.WarmWater(),
+		Fault:            m.Fault(),
+	}
+}
+
+func TestNewView(t *testing.T) {
+	t.Parallel()
+
+	start := time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC)
+	nurukan := 40 * temperature.Degree
+	sake := safety.Reading{Temp: 32500, Valid: true}
+	water := safety.Reading{Temp: 45062, Valid: true}
+	hot := safety.Reading{Temp: 80 * temperature.Degree, Valid: true}
+	// unset 記録していない時刻（time.Time{}）からの経過時間（Sub が上限に張り付く。その状態では表示に使わない）
+	unset := start.Sub(time.Time{})
+	// heat 選択を 2 つ進めて（NURUKAN）start に決定し、ボタンを離す
+	heat := func(m *ui.Machine) {
+		m.RotateBy(2)
+		m.Button(debounce.Change{Active: true, Since: start})
+		m.Button(debounce.Change{Active: false, Since: start.Add(time.Second)})
+	}
+	tests := []struct {
+		name      string
+		setup     func(m *ui.Machine)
+		st        safety.Status
+		left      time.Duration
+		leftKnown bool
+		after     time.Duration
+		want      View
+	}{
+		{
+			name: "selecting",
+			setup: func(m *ui.Machine) {
+				m.RotateBy(3)
+			},
+			st: safety.Status{Sake: sake, Water: water},
+			want: View{
+				State:          ui.Selecting,
+				Presets:        preset.All(),
+				Selected:       3,
+				Sake:           Reading(sake),
+				Water:          Reading(water),
+				Elapsed:        unset,
+				HeatingElapsed: unset,
+			},
+		},
+		{
+			name: "heating with the left time",
+			setup: func(m *ui.Machine) {
+				heat(m)
+				m.UpdateWater(hot.Temp)
+			},
+			st:        safety.Status{Sake: sake, Water: hot},
+			left:      12 * time.Minute,
+			leftKnown: true,
+			after:     5 * time.Minute,
+			want: View{
+				State:            ui.Heating,
+				Presets:          preset.All(),
+				Selected:         2,
+				Sake:             Reading(sake),
+				Water:            Reading(hot),
+				Elapsed:          unset,
+				HeatingElapsed:   5 * time.Minute,
+				HeatingLeft:      12 * time.Minute,
+				HeatingLeftKnown: true,
+				WarmWater:        true,
+			},
+		},
+		{
+			name: "holding",
+			setup: func(m *ui.Machine) {
+				heat(m)
+				m.UpdateSake(start.Add(10*time.Minute), nurukan)
+			},
+			st: safety.Status{
+				Sake:           safety.Reading{Temp: nurukan, Valid: true},
+				Water:          water,
+				HoldingLeft:    3 * time.Minute,
+				HoldingWarning: true,
+				CanExtend:      true,
+			},
+			after: 15 * time.Minute,
+			want: View{
+				State:          ui.Holding,
+				Presets:        preset.All(),
+				Selected:       2,
+				Sake:           Reading{Temp: nurukan, Valid: true},
+				Water:          Reading(water),
+				Elapsed:        5 * time.Minute,
+				HeatingElapsed: 15 * time.Minute,
+				HoldingLeft:    3 * time.Minute,
+				HoldingWarning: true,
+				CanExtend:      true,
+			},
+		},
+		{
+			name: "stopped",
+			setup: func(m *ui.Machine) {
+				heat(m)
+				m.Stop(ui.Fault{Reason: safety.WaterTooHot}, false)
+			},
+			st:    safety.Status{Reason: safety.WaterTooHot, Water: hot},
+			after: time.Minute,
+			want: View{
+				State:    ui.Stopped,
+				Presets:  preset.All(),
+				Selected: 2,
+				Water:    Reading(hot),
+				// 止めると加熱・到達の時刻は消える（停止中は使わない）
+				Elapsed:        unset,
+				HeatingElapsed: unset,
+				Fault:          ui.Fault{Reason: safety.WaterTooHot},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			now := start.Add(tt.after)
+			m := ui.New(false)
+			tt.setup(m)
+			got := NewView(m, tt.st, tt.left, tt.leftKnown, now)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("NewView() = %+v, want %+v", got, tt.want)
+			}
+			if want := oldView(m, preset.All(), tt.st, tt.left, tt.leftKnown, now); !reflect.DeepEqual(got, want) {
+				t.Errorf("NewView() = %+v, old view = %+v", got, want)
+			}
+			if Render(got) != Render(tt.want) {
+				t.Errorf("Render(NewView()) = %q, want %q", Render(got), Render(tt.want))
 			}
 		})
 	}

@@ -151,6 +151,13 @@ func (m *Machine) SelectedIndex() int {
 	return m.selected
 }
 
+// Presets 選べるプリセットを preset.All() の並びで返す（SelectedIndex はこの中の位置）
+//
+// 毎ループ作り直さないよう Machine が持つスライスをそのまま返すので、呼び出し側で書き換えないこと
+func (m *Machine) Presets() []preset.Preset {
+	return m.presets
+}
+
 // HeatingAt 加熱を始めた（決定ボタンを押し始めた）時刻を返す（加熱中・保温中のときだけ意味がある）
 //
 // 止めてから加熱し直したときは、し直した時刻になる
@@ -183,6 +190,16 @@ func (m *Machine) Rotate(step quadrature.Step) {
 		return
 	}
 	m.selected = min(max(m.selected+int(step), 0), len(m.presets)-1)
+}
+
+// RotateBy エンコーダーから受け取った steps（向き付きのクリック数、正で目標の高い方へ）だけ選択を動かす
+//
+// Rotate を steps の向きに |steps| 回呼んだのと同じになる（端では止まり、選択中以外は無視する）
+func (m *Machine) RotateBy(steps int) {
+	if m.state != Selecting {
+		return
+	}
+	m.selected = min(max(m.selected+steps, 0), len(m.presets)-1)
 }
 
 // Button 確定したボタンの変化 c を受け取り、必要な出力を返す
@@ -283,6 +300,26 @@ func (m *Machine) Stop(f Fault, buttonHeld bool) Action {
 	m.fault = f
 	m.armed = !buttonHeld
 	return StopHeating | LightOff | PlayAlarm
+}
+
+// React safety の判定 st を受け取り、必要な出力と、この呼び出しで止めたか stopped を返す
+//
+// 止める理由があれば Stop で停止の画面にし（buttonHeld は今のボタンの押下状態）、
+// 測り終えた回（measured）だけ検証済みの水温・酒温を UpdateWater・UpdateSake に渡す（85℃ などの誤った値で到達させないため）
+// 最後に UpdateHolding へ保温の警告を渡す
+// stopped はすでに Stopped だったときは false になる（止めたことを 1 回だけ記録するため）
+func (m *Machine) React(st safety.Status, measured, buttonHeld bool, now time.Time) (action Action, stopped bool) {
+	if st.Reason != safety.None {
+		action |= m.Stop(Fault{Reason: st.Reason}, buttonHeld)
+		stopped = action != NoAction
+	}
+	if measured && st.Water.Valid {
+		m.UpdateWater(st.Water.Temp)
+	}
+	if measured && st.Sake.Valid {
+		action |= m.UpdateSake(now, st.Sake.Temp)
+	}
+	return action | m.UpdateHolding(st.HoldingWarning), stopped
 }
 
 // warmLimit 湯が熱すぎると知らせる水温の境（これより高ければ知らせる）
