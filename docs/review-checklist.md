@@ -23,7 +23,7 @@
 ## コメントとドキュメント
 
 - 見ればわかることの言い直しがないか（[conventions.md](conventions.md#コメント)）
-- 手元にしかないログやファイルへの参照がないか: `git grep "heat-test\|heat-logs\|scratchpad"`
+- 手元にしかないログやファイルへの参照がないか: `git grep -n -e "heat-test" -e "heat-logs" -e "/scratchpad/" -- ':!docs/review-checklist.md'`
 - 書いてある数値（温度・時間・周期・ピン）がコードの定数と一致しているか
 - README と docs だけで、セットアップからビルド・書き込み・ログまで動かせるか
 

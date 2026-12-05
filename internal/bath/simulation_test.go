@@ -100,7 +100,7 @@ type model struct {
 // 湯の熱容量は計算（湯 500ml＋水マス）のままとし、ヒーターの出力率と水温・酒温の推移から残りを決めた
 // 室温（20〜21℃）を周囲の温度とした（ambient の 20℃ はその前提）
 // 当てはめの誤差（水温と酒温の二乗平均）は 12: 0.76℃、13: 0.58℃、14: 0.54℃、15c: 0.34℃（15c は当てはめに使っていない）
-// CLAUDE.md の目安から計算した以前のモデル（ヒーター 38W・酒の損失 100 mW/K）の誤差は 0.9〜3.7℃ で、
+// docs/control.md の熱量の目安から計算した以前のモデル（ヒーター 38W・酒の損失 100 mW/K）の誤差は 0.9〜3.7℃ で、
 // 酒から逃げる熱を約 1/2.7 に見積もっていた（そのモデルに近い向きは TestSimulateRobustness で試す）
 // フル出力で湯が上がる速さ（損失を除く）約 0.9℃/分、酒温が水温を追う時定数約 3.2 分、
 // 保温で要る湯と酒の差は約 0.078℃ ×（酒温 − 周囲）（目標 50℃ で約 2.3℃。実測は約 2℃）
@@ -405,7 +405,7 @@ func TestSimulateRobustness(t *testing.T) {
 		},
 		{name: "fast transfer", modify: func(m *model) { m.transfer *= 2 }},
 		{name: "small water loss", modify: func(m *model) { m.waterLoss /= 2 }},
-		// 酒の損失と伝熱の比が当てはめの 1/2（以前の CLAUDE.md の目安のモデルに近い）
+		// 酒の損失と伝熱の比が当てはめの 1/2（以前の docs/control.md の熱量の目安のモデルに近い）
 		// 水温の目標の上乗せが余ってオーバーシュートしやすい向きで、目標 55℃ でオーバーシュート約 1.3℃ と maxOvershoot までの余裕が小さい
 		{name: "small sake loss", modify: func(m *model) { m.sakeLoss /= 2 }},
 		{name: "small sake loss and warm room", modify: func(m *model) {

@@ -11,5 +11,5 @@
 
 ## AI だけに要る注意
 
-- 実機には触れない。`make flash`・`make monitor`・`make log` は流さず、書き込みや実機での確認は人に頼む
+- 実機を扱うのは [docs/development.md](docs/development.md#実機での確認) の範囲だけ。`make flash`・`make log` は人がつないで頼んだときだけ流し、物理的な操作は人に頼む
 - 決まりを足すときは docs/ に書き、ここにだけある決まりを作らない
