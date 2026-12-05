@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/bath"
 	"github.com/tamachi-go/kandogo/internal/debounce"
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/quadrature"
@@ -635,8 +636,8 @@ func TestMachineWarmWater(t *testing.T) {
 	ms := time.Millisecond
 	// HINATAKAN（30℃）を選ぶ
 	target := 30 * temperature.Degree
-	// limit これより熱ければ知らせる（目標＋ warmWaterMargin）
-	limit := target + warmWaterMargin
+	// limit これより熱ければ知らせる
+	limit := bath.WarmWaterLimit(target)
 	tests := []struct {
 		name   string
 		events []event
@@ -645,10 +646,10 @@ func TestMachineWarmWater(t *testing.T) {
 		{name: "selecting", events: []event{water(0, limit+1)}, want: false},
 		{name: "water above the limit at start", events: []event{press(0), water(1000*ms, limit+1)}, want: true},
 		{name: "water at the limit at start", events: []event{press(0), water(1000*ms, limit)}, want: false},
-		// 保温の水温の目標（目標＋2℃）くらいの湯は知らせない
+		// 保温で落ち着く水温（境の 1℃ 下）くらいの湯は知らせない
 		{
 			name:   "slightly warm water at start",
-			events: []event{press(0), water(1000*ms, target+2*temperature.Degree)},
+			events: []event{press(0), water(1000*ms, limit-temperature.Degree)},
 			want:   false,
 		},
 		{
@@ -690,6 +691,36 @@ func TestMachineWarmWater(t *testing.T) {
 				t.Errorf("WarmWater() = %t, want %t", m.WarmWater(), tt.want)
 			}
 		})
+	}
+}
+
+// TestMachineWarmWaterEachPreset プリセットごとに、知らせる境が bath.WarmWaterLimit になっているか確かめる
+//
+// 保温のあと同じプリセットで加熱し直したときの水温がこの境以下に収まることは、bath のシミュレーションで確かめている
+func TestMachineWarmWaterEachPreset(t *testing.T) {
+	t.Parallel()
+
+	ms := time.Millisecond
+	for i, ps := range preset.All() {
+		limit := bath.WarmWaterLimit(ps.Target)
+		tests := []struct {
+			name  string
+			water temperature.MilliCelsius
+			want  bool
+		}{
+			{name: "at the limit", water: limit, want: false},
+			{name: "above the limit", water: limit + 1, want: true},
+		}
+		for _, tt := range tests {
+			t.Run(ps.Name+"/"+tt.name, func(t *testing.T) {
+				t.Parallel()
+
+				events := append(rotateTimes(quadrature.Forward, i), press(0), water(1000*ms, tt.water))
+				if _, m := run(false, events); m.WarmWater() != tt.want {
+					t.Errorf("WarmWater() at water %v = %t, want %t", tt.water, m.WarmWater(), tt.want)
+				}
+			})
+		}
 	}
 }
 

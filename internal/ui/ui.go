@@ -7,18 +7,13 @@ package ui
 import (
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/bath"
 	"github.com/tamachi-go/kandogo/internal/debounce"
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/quadrature"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
-
-// warmWaterMargin 加熱を始めたときの水温が目標をこれより超えていたら、湯が熱すぎると知らせる
-//
-// 保温中の水温の目標は目標の酒温＋約 2℃（internal/bath の holdMargin）なので、それより少し温かいだけでは知らせない
-// 目標＋この値より熱い湯は、ヒーターを切っても酒温を bath が Off にする目標＋3℃（sakeCutoff）の近くまで上げ得る
-const warmWaterMargin = 3 * temperature.Degree
 
 // LongPress 加熱・保温を中止する長押しとみなす押し続けた時間
 const LongPress = time.Second
@@ -128,7 +123,7 @@ type Machine struct {
 	warned bool
 	// waterPending 加熱を始めてから、まだ水温を受け取っていない
 	waterPending bool
-	// warmWater 加熱を始めたときに水温がすでに目標＋ warmWaterMargin を超えていた（その境以下に下がったら解く）
+	// warmWater 加熱を始めたときに水温がすでに bath.WarmWaterLimit を超えていた（その境以下に下がったら解く）
 	warmWater bool
 }
 
@@ -164,7 +159,7 @@ func (m *Machine) Fault() Fault {
 	return m.fault
 }
 
-// WarmWater 加熱を始めたときに水温がすでに目標＋ warmWaterMargin を超えていて、まだその境以下に下がっていないかを返す（加熱中だけ true になる）
+// WarmWater 加熱を始めたときに水温がすでに bath.WarmWaterLimit を超えていて、まだその境以下に下がっていないかを返す（加熱中だけ true になる）
 //
 // 給湯器のお湯などで湯が熱すぎると、ヒーターを切っても酒温が目標を超えるので、湯をうめるよう知らせるため
 func (m *Machine) WarmWater() bool {
@@ -232,7 +227,7 @@ func (m *Machine) UpdateSake(now time.Time, sake temperature.MilliCelsius) Actio
 	return PlayReached | LightOn
 }
 
-// UpdateWater 水温 water を受け取り、加熱を始めてから最初の水温が目標＋ warmWaterMargin を超えていたら WarmWater で知らせる（その境以下に下がったら解く）
+// UpdateWater 水温 water を受け取り、加熱を始めてから最初の水温が bath.WarmWaterLimit を超えていたら WarmWater で知らせる（その境以下に下がったら解く）
 //
 // water には検証済みの値だけ渡す（測り終えて safety.Status.Water が Valid のとき）
 func (m *Machine) UpdateWater(water temperature.MilliCelsius) {
@@ -281,8 +276,10 @@ func (m *Machine) Stop(f Fault, buttonHeld bool) Action {
 }
 
 // warmLimit 湯が熱すぎると知らせる水温の境（これより高ければ知らせる）
+//
+// 保温で落ち着く水温より少し上にするので、保温のあと同じプリセットで加熱し直しても知らせない
 func (m *Machine) warmLimit() temperature.MilliCelsius {
-	return m.Selected().Target + warmWaterMargin
+	return bath.WarmWaterLimit(m.Selected().Target)
 }
 
 // release 時刻 now にボタンが離された

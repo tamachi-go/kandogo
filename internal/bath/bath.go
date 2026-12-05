@@ -49,6 +49,14 @@ const (
 	holdMarginReference = 20 * temperature.Degree
 	holdMarginSlopeNum  = 7
 	holdMarginSlopeDen  = 100
+	// reheatAllowance 保温で落ち着く水温（目標＋ holdMargin）から、加熱を始めるときに湯が熱すぎるとみなすまでの余裕
+	//
+	// 保温中の水温は trim や時間比例の揺れで目標＋ holdMargin より上下するので、保温のあと同じ目標で加熱し直しても知らせないだけの幅をとる
+	// シミュレーションでは保温で落ち着く水温が目標＋ holdMargin の +0.1℃（当てはめどおり）〜 +0.3℃（酒の損失が 1.5 倍）
+	// （酒の損失が 2 倍・伝熱が半分のように trim が 1.5℃ を超えて効く湯煎では、保温のあとの再加熱で知らせることがある。知らせるだけで加熱は続く）
+	// この余裕の湯の余分な熱が酒に移っても、酒温は保温の位置（目標の +0.2〜+0.4℃）から湯と酒の熱容量の比の分（約 1.2℃）しか上がらず、
+	// オーバーシュートの許容（1.5℃）と sakeCutoff（目標＋3℃）には届かない
+	reheatAllowance = 1500 * temperature.MilliCelsius(1)
 	// sakeLeadNum / sakeLeadDen 酒温が目標に足りない 1℃ あたりに水温の目標へ上乗せする量（℃ / ℃）
 	//
 	// 湯の余分な熱（湯の熱容量 × 上乗せ）が酒の足りない熱（酒の熱容量 × 足りない温度）を超えるとオーバーシュートする
@@ -266,6 +274,14 @@ func (c *Controller) waterTarget(target, sake temperature.MilliCelsius) temperat
 func holdMargin(target temperature.MilliCelsius) temperature.MilliCelsius {
 	above := max(target-holdMarginReference, 0)
 	return holdMarginBase + above*holdMarginSlopeNum/holdMarginSlopeDen
+}
+
+// WarmWaterLimit 目標の酒温 target で加熱を始めるときに、湯が熱すぎるとみなす水温の境（これより高ければ熱すぎる）
+//
+// 保温で落ち着く水温（target + holdMargin(target)）に reheatAllowance を足した値
+// これより熱い湯の余分な熱はヒーターを切っても酒に流れ込み、酒温が目標を大きく超え得る
+func WarmWaterLimit(target temperature.MilliCelsius) temperature.MilliCelsius {
+	return target + holdMargin(target) + reheatAllowance
 }
 
 // maxIntegral 積分分がちょうど Full になる積分の和（これより大きくしない）
