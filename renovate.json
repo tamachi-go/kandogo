@@ -34,6 +34,11 @@
       "matchDepNames": ["github:raspberrypi/pico-sdk-tools"],
       "extractVersion": "^v(?<version>.+)$",
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
+    },
+    {
+      "description": "tools/tinygo-packages-driver が golang.org/x/tools の gcexportdata で書く型情報を golangci-lint が読むので、x/tools は golangci-lint の go.mod にある版より新しくできない（新しいと型情報の形式が読めず make lint が落ちる）。golangci-lint のリリースが同じ版に上がったのを確かめてから Dependency Dashboard で承認する",
+      "matchDepNames": ["golang.org/x/tools"],
+      "dependencyDashboardApproval": true
     }
   ]
 }
