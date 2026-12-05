@@ -19,6 +19,7 @@ make help           # コマンド一覧
 - `mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）。手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
 - cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
 - 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`・`tools/_cspell` の npm・mise-action の `version`）を Renovate（`renovate.json`）が出す。ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
+  - 依存の更新の PR を確かめる観点は [dependency-updates.md](dependency-updates.md)
 
 ## make のターゲット
 
@@ -97,3 +98,10 @@ make help           # コマンド一覧
 ## AI での作業の補助
 
 リポジトリ直下の `CLAUDE.md` は Claude Code が読み込む入口で、作業のたびに要る docs（[conventions.md](conventions.md)・[development.md](development.md)・[hardware.md](hardware.md)・[control.md](control.md)）を取り込み、AI だけに要る注意を足している。決まりはすべて docs に書き、`CLAUDE.md` にだけある決まりは作らない
+
+プロジェクトのスキル（`.claude/skills/`）:
+
+- `review-deps`（`/review-deps <PR番号>`）: Renovate・Dependabot の依存更新 PR を [dependency-updates.md](dependency-updates.md) の観点で確かめ、結論と根拠をまとめる
+  PR へのコメントは、内容をユーザーに見せて確認を取ってから投稿する
+  引数がなければ、開いている依存更新 PR をすべて見る
+- 人が手で確かめるときは [dependency-updates.md](dependency-updates.md) を上から見ていけばよい

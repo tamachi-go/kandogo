@@ -27,14 +27,15 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 
 ## ドキュメント
 
-| ファイル                                             | 内容                                                                  |
-| ---------------------------------------------------- | --------------------------------------------------------------------- |
-| [docs/hardware.md](docs/hardware.md)                 | 部品・配線・ピン割り当て・電源                                        |
-| [docs/control.md](docs/control.md)                   | 燗のプリセット・制御方針・安全の仕組みと限界                          |
-| [docs/development.md](docs/development.md)           | 開発環境・ツールの版・make のターゲット・lint とフック・PR とコミット |
-| [docs/conventions.md](docs/conventions.md)           | コーディング規約                                                      |
-| [docs/logging.md](docs/logging.md)                   | `make log` の使い方・ログの形式・解析の例                             |
-| [docs/review-checklist.md](docs/review-checklist.md) | 点検の項目                                                            |
+| ファイル                                                 | 内容                                                                  |
+| -------------------------------------------------------- | --------------------------------------------------------------------- |
+| [docs/hardware.md](docs/hardware.md)                     | 部品・配線・ピン割り当て・電源                                        |
+| [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・安全の仕組みと限界                          |
+| [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック・PR とコミット |
+| [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                      |
+| [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                             |
+| [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                            |
+| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                            |
 
 ## 使用しているフォント
 
