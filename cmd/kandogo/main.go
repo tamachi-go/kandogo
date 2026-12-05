@@ -57,7 +57,7 @@ func main() {
 	// startWatchdog が印を書き直す前に、前回の運転がウォッチドッグで途切れたかを読む
 	restarted := resetByWatchdog()
 
-	a := newApp(&g)
+	a := newApp(g)
 	println("kandogo start")
 	println(telemetry.Header)
 	if restarted {

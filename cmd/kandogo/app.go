@@ -9,8 +9,10 @@ import (
 
 // newApp OFF にしてある g と、ほかの機器を用意して、メインループを進める loop.Runner を返す
 //
-// 機器はポインタで渡す（値で渡すと interface に入れるときにヒープに確保される。ここで 1 回だけ入れて使い続ける）
-func newApp(g *gate) *loop.Runner[*button, *probes, *display] {
+// interface にはここで 1 回だけ入れて使い続ける
+// light と soundPlayer はポインタより大きい値なので、値のまま入れるとヒープに写しが確保される（中身を共有するためにもポインタで渡す）
+// gate は machine.Pin（1 バイト）だけの値なので、値のまま interface に入れても確保されない
+func newApp(g gate) *loop.Runner[*button, *probes, *display] {
 	led := newLight(machine.PWM0, ledPin)
 	sounds := startSoundPlayer(newBuzzer(machine.PWM6, buzzerPin))
 	now := time.Now()

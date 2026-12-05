@@ -24,12 +24,16 @@ const (
 	// coldWater / coldSake 加熱を始めるときの水温と酒温（目標の HINATAKAN 30℃ から遠く、ヒーターを全開にする）
 	coldWater = 20 * temperature.Degree
 	coldSake  = 20 * temperature.Degree
+	// hotWater 目標（HINATAKAN 30℃）の水温の目標より熱い湯（bath は出力を止める）
+	hotWater = 60 * temperature.Degree
 	// warmSake 目標（HINATAKAN 30℃）に届いた酒温
 	warmSake = 30 * temperature.Degree
 	// sakeStep 値の跳び（safety の 5℃）とみなされずに酒温を上げる幅
 	sakeStep = 4 * temperature.Degree
 	// holdingLimit safety の延長しないときの保温の上限
 	holdingLimit = 2 * time.Hour
+	// beyondStallWindow safety が「上がらない」を確かめる期間（ほぼ全開で 10 分）を過ぎた時刻
+	beyondStallWindow = 11 * time.Minute
 	// stallAt 冷えたまま加熱を続け、safety が水温が上がらないとして止める時刻
 	stallAt = 91 * time.Minute
 )
@@ -262,6 +266,8 @@ func TestStepGate(t *testing.T) {
 		ticks []tick
 		// want 1 周ごとにゲートへ出す値
 		want []bool
+		// stopsAt safety が止めて log.Stopped が出る周の番号（なければ nil）
+		stopsAt []int
 	}{
 		{
 			// 前のループ（選択中）の判定を渡すと、始めたループだけ OFF になる
@@ -274,7 +280,8 @@ func TestStepGate(t *testing.T) {
 			name: "off in the loop that safety stops",
 			ticks: append(stoppedTicks(),
 				tick{at: stallAt + time.Second, measured: true, water: coldWater, sake: coldSake}),
-			want: []bool{true, true, false, false},
+			want:    []bool{true, true, false, false},
+			stopsAt: []int{2},
 		},
 		{
 			// 理由を付けずに ON を許さなかったループ（1 回読めなかった）も同じループで OFF にする
@@ -283,6 +290,16 @@ func TestStepGate(t *testing.T) {
 				tick{at: 2 * time.Second, measured: true, waterErr: true, sake: coldSake},
 				tick{at: 3 * time.Second, measured: true, water: coldWater, sake: coldSake}),
 			want: []bool{true, true, false, true},
+		},
+		{
+			// safety には前のループで実際に出した出力率を渡す（湯が水温の目標より熱く bath が出力を止めている間は「上がらない」で止めない）
+			name: "keeps running while bath holds the output off",
+			ticks: []tick{
+				{at: 0, button: press, measured: true, water: hotWater, sake: coldSake},
+				{at: time.Second, button: release, measured: true, water: hotWater, sake: coldSake},
+				{at: beyondStallWindow, measured: true, water: hotWater, sake: coldSake},
+			},
+			want: []bool{false, false, false},
 		},
 		{
 			name: "off in the loop that the user aborts",
@@ -299,11 +316,18 @@ func TestStepGate(t *testing.T) {
 
 			traces := run(t, tt.ticks)
 			got := make([]bool, 0, len(traces))
-			for _, calls := range traces {
+			var stopsAt []int
+			for i, calls := range traces {
 				got = append(got, gateOf(t, calls))
+				if slices.ContainsFunc(calls, isStopped) {
+					stopsAt = append(stopsAt, i)
+				}
 			}
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("gate = %v, want %v\ntraces: %v", got, tt.want, traces)
+			}
+			if !slices.Equal(stopsAt, tt.stopsAt) {
+				t.Errorf("stopped at %v, want %v\ntraces: %v", stopsAt, tt.stopsAt, traces)
 			}
 		})
 	}
@@ -437,11 +461,13 @@ func TestStepMeasuredOnly(t *testing.T) {
 	measured := func(at time.Duration, sake temperature.MilliCelsius) tick {
 		return tick{at: at, measured: true, water: coldWater, sake: sake}
 	}
-	// 見積もりは前の記録から 30 秒たった回だけ取り込むので、測っていない回を測った回の 30 秒以上あとに置く
-	// （safety のセンサーのタイムアウト 5 秒より短い間隔で測る）
+	// 見積もりは前に取り込んだ回から 30 秒たった回だけ取り込むので、測っていない回をその 30 秒以上あとに置く
+	// 測る間隔は safety のセンサーのタイムアウト（5 秒）より短くし、途中で止めないようにする
 	tests := []struct {
 		name  string
 		ticks []tick
+		// estimated 見積もりに渡す tick の時刻（測り終えた加熱中の回）
+		estimated []time.Duration
 	}{
 		{
 			name: "heating",
@@ -449,18 +475,23 @@ func TestStepMeasuredOnly(t *testing.T) {
 				measured(29*time.Second, coldSake),
 				tick{at: 31 * time.Second},
 				measured(33*time.Second, coldSake+temperature.Degree),
-				tick{at: 62 * time.Second},
-				measured(63*time.Second, coldSake+2*temperature.Degree)),
+				measured(60*time.Second, coldSake+temperature.Degree),
+				tick{at: 64 * time.Second},
+				measured(66*time.Second, coldSake+2*temperature.Degree)),
+			estimated: []time.Duration{0, time.Second, 29 * time.Second, 33 * time.Second, 60 * time.Second, 66 * time.Second},
 		},
 		{
 			name:  "selecting",
 			ticks: []tick{measured(0, coldSake), {at: time.Second}, measured(2*time.Second, coldSake)},
 		},
 		{
+			// 届いたループ（4 秒）は React で保温に移ってから見積もるかを決めるので渡さない
 			name: "holding",
 			ticks: append(reachTicks(),
-				tick{at: 40 * time.Second},
-				measured(41*time.Second, warmSake)),
+				measured(30*time.Second, warmSake),
+				tick{at: 34 * time.Second},
+				measured(35*time.Second, warmSake)),
+			estimated: []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second},
 		},
 	}
 	for _, tt := range tests {
@@ -469,8 +500,13 @@ func TestStepMeasuredOnly(t *testing.T) {
 
 			var r rig
 			runner := newRunner(t, &r)
-			// want 測り終えた加熱中の回だけを渡した見積もり
+			// want estimated の回だけを渡した見積もり（目標は HINATAKAN の warmSake）
 			var want eta.Estimator
+			for _, tk := range tt.ticks {
+				if slices.Contains(tt.estimated, tk.at) {
+					want.Add(testStart().Add(tk.at), warmSake, tk.sake, tk.water)
+				}
+			}
 			for i, tk := range tt.ticks {
 				now := testStart().Add(tk.at)
 				r.feed(tk, now)
@@ -478,16 +514,21 @@ func TestStepMeasuredOnly(t *testing.T) {
 				if got := slices.ContainsFunc(r.calls, isRecord); got != tk.measured {
 					t.Errorf("tick %d (measured %v): recorded = %v, calls %v", i, tk.measured, got, r.calls)
 				}
-				r.calls = nil
-				if tk.measured && runner.panel.State() == ui.Heating {
-					want.Add(now, runner.panel.Selected().Target, tk.sake, tk.water)
+				// 途中で止めると見積もりに渡さなくなり、測り終えた回かどうかを確かめられない
+				if slices.ContainsFunc(r.calls, isStopped) {
+					t.Fatalf("tick %d: stopped: %v", i, r.calls)
 				}
+				r.calls = nil
 			}
 			if runner.estimator != want {
 				t.Errorf("estimator = %+v, want %+v", runner.estimator, want)
 			}
 		})
 	}
+}
+
+func isStopped(c string) bool {
+	return strings.HasPrefix(c, "log.Stopped(")
 }
 
 func isRecord(c string) bool {
@@ -572,17 +613,16 @@ func TestNotifyRestart(t *testing.T) {
 
 	tests := []struct {
 		name string
-		held bool
 		want []string
 	}{
+		// ボタンを押したまま起動した場面は ui.New がすでに押下を受け付けない状態にしているので、ここでは区別できない（ui のテストで確かめている）
 		{name: "released", want: []string{"button.Active", "sounds.Alarm", "light.Off"}},
-		{name: "held", held: true, want: []string{"button.Active", "sounds.Alarm", "light.Off"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			r := rig{held: tt.held}
+			var r rig
 			runner := newRunner(t, &r)
 			runner.NotifyRestart()
 			if !slices.Equal(r.calls, tt.want) {
