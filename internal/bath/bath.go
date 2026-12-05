@@ -8,6 +8,7 @@
 // 湯は酒より熱容量が大きく、目標より熱い湯に溜めた熱はヒーターを切っても酒に流れ込み続ける
 // そのため水温の目標の上乗せは「湯の余分な熱が酒の足りない熱を超えない」範囲に抑え、オーバーシュートを防ぐ
 // 定数はどれも CLAUDE.md の目安（約 38W・湯 500ml・酒 180ml・フル出力で水温が室温付近で約 0.68℃/分、50℃ 付近で約 0.38℃/分）から決めた仮の値で、ステップ6の実機で調整する
+// 水温の目標の上乗せ（holdMargin）は、実測（heat-test12〜15c）の保温で要った湯と酒の差に合わせた
 //
 // 安全との役割分担: ヒーターを止める判定（センサー異常・水温の上限・空焚き・時間の上限）は internal/safety が行う
 // ここで Off にするのは安全側に倒すためだけで、読めない温度のときと、酒温が目標を sakeCutoff 以上超えたとき
@@ -34,17 +35,24 @@ const (
 	//
 	// これより低い目標は出力が Off になるだけなので、極端な読み取りで桁があふれないよう頭打ちにする
 	waterFloor = 0 * temperature.Degree
-	// holdMargin 酒温が目標ちょうどのときの水温の目標の、酒温の目標からの上乗せ
+	// holdMarginBase / holdMarginReference / holdMarginSlopeNum / holdMarginSlopeDen 酒温が目標ちょうどのときの水温の目標の、
+	// 酒温の目標からの上乗せ（holdMargin）を決める定数
 	//
 	// 保温中は酒タンポの口から逃げる熱を湯から補う必要があり、湯と酒の温度差がその分要る
-	// 想定の損失なら約 1℃ の差で釣り合い、余った分で酒温は目標の少し上に落ち着く（ui が到達と判定できるよう少し上を狙う）
-	// シミュレーションでは到達から 30 分後の酒温が目標の +0.7〜+1.2℃（低いプリセットほど上）
-	// 損失が想定より多く trim が効くときは目標の約 +0.3℃（trimAim）
-	holdMargin = 2 * temperature.Degree
+	// 逃げる熱は酒と周囲の温度差に比例し、実測では要る差が約 0.07℃ ×（酒温 − 室温）（ひなた燗 30℃ で約 0.7℃、熱燗 50℃ で約 2℃）
+	// 上乗せをその差より少し大きくし（holdMarginBase）、余った分で酒温は目標の少し上に落ち着く（ui が到達と判定できるよう少し上を狙う）
+	// 上乗せが要る差に近いと、比例だけで酒温が落ち着く位置が目標ちょうどになり、最後の 1℃ がなかなか上がらない
+	// 室温は測れないので、ふつうの室温 holdMarginReference を使う（5℃ ずれると酒温が落ち着く位置は約 0.25℃ ずれる）
+	// 加熱を始めたときの水温・酒温は、給湯器のお湯や冷蔵庫の酒から始めると室温と大きく違うので使わない
+	// シミュレーション（実測に当てはめた熱モデル）では到達から 30 分後の酒温が目標の +0.3〜+0.4℃
+	holdMarginBase      = 600 * temperature.MilliCelsius(1)
+	holdMarginReference = 20 * temperature.Degree
+	holdMarginSlopeNum  = 7
+	holdMarginSlopeDen  = 100
 	// sakeLeadNum / sakeLeadDen 酒温が目標に足りない 1℃ あたりに水温の目標へ上乗せする量（℃ / ℃）
 	//
 	// 湯の余分な熱（湯の熱容量 × 上乗せ）が酒の足りない熱（酒の熱容量 × 足りない温度）を超えるとオーバーシュートする
-	// 湯 500ml＋水マス（約 2150 J/K）と酒 180ml＋酒タンポ（約 800 J/K）の比は約 0.37 なので、それより少し大きい 1/2 にする
+	// 湯 500ml＋水マス（約 2150 J/K）と酒 180ml＋酒タンポ（約 800 J/K、実測に当てはめると約 640 J/K）の比は約 0.3〜0.37 なので、それより少し大きい 1/2 にする
 	// （湯の熱の一部は周囲に逃げるので、比ちょうどより少し大きくても酒は目標の少し上で止まる）
 	sakeLeadNum = 1
 	sakeLeadDen = 2
@@ -61,15 +69,15 @@ const (
 	//
 	// 加熱の途中（酒がまだ冷たい間）に積分が溜まると、到達のときに湯が熱すぎてオーバーシュートするため
 	// 比例だけで酒温が止まる位置は (holdMargin − 損失で要る湯と酒の差) / (1 + sakeLead) だけ目標からずれ、
-	// 酒の損失と伝熱の比が想定の約 6 倍でもこの幅に入る（狭めるとオーバーシュートは減るが、届かない損失の幅が狭まる）
+	// 酒の損失と伝熱の比が実測の約 2.5 倍でもこの幅に入る（狭めるとオーバーシュートは減るが、届かない損失の幅が狭まる）
 	trimBand = 3 * temperature.Degree
 	// trimLimit trim で水温の目標に足す量の上限
 	//
-	// 酒の損失と伝熱の比が想定の約 6 倍（目標 55℃ で湯と酒の差が約 6℃ 要る）でも補える量
+	// 酒の損失と伝熱の比が実測の約 2.5 倍（目標 55℃ で湯と酒の差が約 7℃ 要る）でも補える量
 	trimLimit = 5 * temperature.Degree
 	// trimDegreesPerDegreeMinuteNum / trimDegreesPerDegreeMinuteDen 酒温が狙いに 1℃ 足りない状態が 1 分続いたときに水温の目標へ足す量（℃ / (℃・分)）
 	//
-	// 酒温が水温を追う時定数（約 4 分）より十分遅くし、到達の前後で振動しないようにする（積分時間は約 16 分）
+	// 酒温が水温を追う時定数（約 3〜4 分）より十分遅くし、到達の前後で振動しないようにする（積分時間は約 16 分）
 	trimDegreesPerDegreeMinuteNum = 1
 	trimDegreesPerDegreeMinuteDen = 16
 
@@ -244,11 +252,20 @@ func (c *Controller) trimBoost() int64 {
 
 // waterTarget 目標の酒温 target と今の酒温 sake、trim から水温の目標を返す
 //
-// 酒温が目標ちょうどなら target + holdMargin + trim、足りない 1℃ ごとに sakeLeadNum / sakeLeadDen ℃ 高くし、waterCeiling を超えない
+// 酒温が目標ちょうどなら target + holdMargin(target) + trim、足りない 1℃ ごとに sakeLeadNum / sakeLeadDen ℃ 高くし、waterCeiling を超えない
 func (c *Controller) waterTarget(target, sake temperature.MilliCelsius) temperature.MilliCelsius {
 	lead := (int64(target) - int64(sake)) * sakeLeadNum / sakeLeadDen
-	wt := int64(target) + int64(holdMargin) + lead + c.trimBoost()
+	wt := int64(target) + int64(holdMargin(target)) + lead + c.trimBoost()
 	return temperature.MilliCelsius(min(max(wt, int64(waterFloor)), int64(waterCeiling)))
+}
+
+// holdMargin 酒温が目標 target ちょうどのときの、水温の目標の target からの上乗せ
+//
+// holdMarginBase に、target が holdMarginReference を超える 1℃ ごとに holdMarginSlopeNum / holdMarginSlopeDen ℃ を足す
+// （ひなた燗 30℃ で 1.3℃、熱燗 50℃ で 2.7℃、飛びきり燗 55℃ で 3.05℃）
+func holdMargin(target temperature.MilliCelsius) temperature.MilliCelsius {
+	above := max(target-holdMarginReference, 0)
+	return holdMarginBase + above*holdMarginSlopeNum/holdMarginSlopeDen
 }
 
 // maxIntegral 積分分がちょうど Full になる積分の和（これより大きくしない）
