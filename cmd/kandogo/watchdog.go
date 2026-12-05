@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// cmd/heatercheck の watchdog.go にも写している（値を変えるときは両方）
 const (
 	// watchdogTimeout メインループがこの時間 Update しなかったらチップごとリセットする
 	//

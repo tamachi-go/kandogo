@@ -7,6 +7,7 @@
 //
 // runLimit はループの経過で数えるので、ループが止まると効かない
 // 切り替わるたびの println は、ポートを開いたままホストが読まないと送信バッファが埋まって戻らない（cmd/kandogo の log.go の serialLog の doc）
+// ポートを開いたまま USB を抜いたときも同じになる（24V 側から 5V を給電するなど、別の電源で動き続けるとき）
 // ON にした直後にそこで詰まっても D0 が High のまま残らないよう、ウォッチドッグ（watchdogTimeout = 3 秒）でチップごとリセットする
 // リセットのあとは最初から回し直さず、D0 を Low のまま止まって、ウォッチドッグで止めた旨を出し続ける
 // 回し直すのは R ボタンか電源の入れ直しのとき
@@ -157,9 +158,12 @@ func stop(g gate) {
 // stopAfterWatchdog ウォッチドッグでリセットされたあと、回し直さずに g を OFF にしたまま止まる
 //
 // リセットのたびに最初から回すと、詰まるたびに ON が繰り返され、runLimit の上限がなくなるため
-// リセットのあとにウォッチドッグが止まっているかに頼らないよう Update を続ける（詰まって再びリセットされても印が残るのでここに戻る）
+// リセットのあとのウォッチドッグの状態に頼らないよう、この起動でも startWatchdog で設定し直してから Update を続ける
+// 設定し直さないと Update が LOAD に 0 を書くだけになり、ENABLE が残っていればすぐリセットを繰り返す
+// 詰まって再びリセットされても印が残るのでここに戻る
 func stopAfterWatchdog(g gate) {
 	g.Off()
+	startWatchdog(g)
 	for {
 		machine.Watchdog.Update()
 		println("heatercheck: restarted by watchdog (serial stalled), D0 stays low (reset to run again)")
