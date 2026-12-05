@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/hex"
 	"machine"
 	"time"
 
@@ -81,11 +80,7 @@ func (p *probes) Water() thermometer.Result {
 
 // parseROM 16 進数の ROM コード s を検証して返す（定数の書き間違いは CRC で気づく）
 func parseROM(s string) romcode.Code {
-	b, err := hex.DecodeString(s)
-	if err != nil {
-		halt("probe rom "+s, err)
-	}
-	c, err := romcode.ParseDS18B20(b)
+	c, err := romcode.ParseDS18B20Hex(s)
 	if err != nil {
 		halt("probe rom "+s, err)
 	}

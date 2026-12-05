@@ -1,6 +1,7 @@
 package romcode
 
 import (
+	"encoding/hex"
 	"errors"
 	"slices"
 	"testing"
@@ -40,6 +41,50 @@ func TestParseDS18B20(t *testing.T) {
 			}
 			if got != tt.want {
 				t.Errorf("ParseDS18B20(% X) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseDS18B20Hex(t *testing.T) {
+	t.Parallel()
+
+	sensorA := sensor()
+
+	tests := []struct {
+		name    string
+		in      string
+		want    Code
+		wantErr error
+	}{
+		{name: "valid lower case", in: "28ff641e8f1603f2", want: sensorA},
+		{name: "valid upper case", in: "28FF641E8F1603F2", want: sensorA},
+		{name: "valid mixed case", in: "28Ff641E8f1603F2", want: sensorA},
+		// 実機の DS18B20 から cmd/thermo で読んだ ROM コード
+		{name: "real probe", in: "28a3d02000000035", want: Code{0x28, 0xA3, 0xD0, 0x20, 0x00, 0x00, 0x00, 0x35}},
+		{name: "empty", in: "", wantErr: ErrSize},
+		{name: "too short", in: "28ff641e8f1603", wantErr: ErrSize},
+		{name: "too long", in: "28ff641e8f1603f200", wantErr: ErrSize},
+		{name: "odd length", in: "28ff641e8f1603f", wantErr: hex.ErrLength},
+		{name: "not hex", in: "28ff641e8f1603g2", wantErr: hex.InvalidByteError('g')},
+		{name: "colon separators", in: "28:ff:64:1e:8f:16:03:f2", wantErr: hex.InvalidByteError(':')},
+		{name: "space separators", in: "28 ff 64 1e 8f 16 03 f2", wantErr: hex.InvalidByteError(' ')},
+		{name: "0x prefix", in: "0x28ff641e8f1603f2", wantErr: hex.InvalidByteError('x')},
+		{name: "surrounding space", in: " 28ff641e8f1603f2", wantErr: hex.InvalidByteError(' ')},
+		{name: "crc mismatch", in: "28ff641e8f1603f3", wantErr: ErrCRC},
+		// Maxim Application Note 27 の例（ファミリーコード 0x02）
+		{name: "other family", in: "021cb801000000a2", wantErr: ErrNotDS18B20},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := ParseDS18B20Hex(tt.in)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ParseDS18B20Hex(%q) error = %v, want %v", tt.in, err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("ParseDS18B20Hex(%q) = %v, want %v", tt.in, got, tt.want)
 			}
 		})
 	}
