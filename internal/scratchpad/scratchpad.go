@@ -40,17 +40,17 @@ const (
 	// signBit / registerSpan 温度レジスタは 16 ビットの 2 の補数
 	signBit      = 0x8000
 	registerSpan = 1 << 16
-	// rawPerDegree 温度レジスタの 1 ℃ あたりの値（12 ビットで 1/16 ℃ 刻み）
+	// rawPerDegree 温度レジスタの 1℃ あたりの値（12 ビットで 1/16℃ 刻み）
 	rawPerDegree = 16
-	// powerOnRaw 電源投入時の温度レジスタの値（+85 ℃）
+	// powerOnRaw 電源投入時の温度レジスタの値（+85℃）
 	powerOnRaw = 0x0550
 	// powerOnCountRemain 電源投入時の COUNT REMAIN（byte6）
 	//
 	// データシートでは byte6 は予約領域で値の保証はない
 	// 純正品では電源投入時に 0x0C、変換後は 0x10 - (温度の下位 4 ビット) になり、
-	// 本物の 85.0 ℃ の変換結果では 0x10 になることを前提に、85 ℃ が電源投入値か見分ける
+	// 本物の 85.0℃ の変換結果では 0x10 になることを前提に、85℃ が電源投入値か見分ける
 	// 互換品などで誤判定しても、どちらの向きでもヒーター停止側に倒れる
-	// （変換された 85 ℃ をエラーにするか、電源投入値の 85 ℃ を返して水温の上限を超えるか）
+	// （変換された 85℃ をエラーにするか、電源投入値の 85℃ を返して水温の上限を超えるか）
 	powerOnCountRemain = 0x0C
 )
 
@@ -81,9 +81,9 @@ var (
 	ErrCRC = errors.New("scratchpad CRC mismatch")
 	// ErrConfig 設定レジスタの固定ビットが合わない（CRC が偶然合った壊れたデータなど）
 	ErrConfig = errors.New("invalid config register")
-	// ErrPowerOnReset 電源投入時の 85 ℃ のまま（変換されていない、途中でリセットされた）
+	// ErrPowerOnReset 電源投入時の 85℃ のまま（変換されていない、途中でリセットされた）
 	ErrPowerOnReset = errors.New("power-on reset value (85 C), conversion missed")
-	// ErrOutOfRange DS18B20 の測定範囲（-55..125 ℃）の外
+	// ErrOutOfRange DS18B20 の測定範囲（-55..125℃）の外
 	ErrOutOfRange = errors.New("out of sensor range (-55..125 C)")
 )
 

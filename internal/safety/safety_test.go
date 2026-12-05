@@ -807,14 +807,14 @@ func TestHotWaterBeforeHeating(t *testing.T) {
 func TestHugeClockJump(t *testing.T) {
 	t.Parallel()
 
-	// far time.Duration で表せないほど先（now.Sub が最大値で頭打ちになる）
+	// farYears time.Duration で表せないほど先までの年数（now.Sub が最大値で頭打ちになる）
 	const farYears = 300
 	tests := []struct {
 		name  string
 		phase Phase
 		// measuredBefore 飛ぶ前に測り終えていたか
 		measuredBefore bool
-		// jumps 時刻が far 先へ飛ぶ回数（足し続けると溢れる）
+		// jumps 時刻が farYears 年先へ飛ぶ回数（足し続けると溢れる）
 		jumps int
 		// last 最後の Update の段階（測り終えていない）
 		last Phase

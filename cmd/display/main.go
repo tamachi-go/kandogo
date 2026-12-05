@@ -39,7 +39,7 @@ const (
 	sakeBaseline  = 30
 	waterBaseline = 42
 
-	// sakeLow から sakeHigh まで sakeStep ずつ上げて戻す
+	// sakeLow / sakeHigh / sakeStep ダミーの酒温を sakeLow から sakeHigh まで sakeStep ずつ上げて戻す
 	sakeLow  = 30 * temperature.Degree
 	sakeHigh = 55 * temperature.Degree
 	sakeStep = temperature.Degree / 2
