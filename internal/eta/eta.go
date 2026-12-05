@@ -20,7 +20,7 @@ const (
 	sampleInterval = 30 * time.Second
 	// window 上がり方を求める期間
 	//
-	// DS18B20 の分解能（1/16 ℃）に対して、ふだんの上がり方（0.3〜0.5 ℃/分）で 1.5〜2.5 ℃ 動く長さ
+	// DS18B20 の分解能（1/16℃）に対して、ふだんの上がり方（0.3〜0.5℃/分）で 1.5〜2.5℃ 動く長さ
 	window = 5 * time.Minute
 	// maxSamples window に入る記録の数（両端を含む）
 	maxSamples = int(window/sampleInterval) + 1
@@ -34,7 +34,7 @@ const (
 	//
 	// 全開で温めているとき、上がり方 r は酒温 S に対して r = (S∞ − S) / lossTimeConstant のように落ちるとみる
 	// （S∞ はヒーターの熱と周りへ逃げる熱が釣り合う温度。酒温が 1℃ 上がると上がり方は 1/lossTimeConstant ℃/分 落ちる）
-	// 実測（heat-test18、20℃ から 55℃）では酒温の上がり方が 25℃ で約 0.62 ℃/分、53℃ で約 0.30 ℃/分で、1℃ あたり約 0.011 ℃/分落ちた（約 90 分）
+	// 実測（heat-test18、20℃ から 55℃）では酒温の上がり方が 25℃ で約 0.62℃/分、53℃ で約 0.30℃/分で、1℃ あたり約 0.011℃/分落ちた（約 90 分）
 	// internal/bath の熱モデル（nominal）の熱容量 ÷ 逃げる熱でも約 100 分
 	lossTimeConstant = 90 * time.Minute
 	// slowdownPercent 上がり方の落ち方を見込んで求めた時間に、さらに掛ける割合（%）

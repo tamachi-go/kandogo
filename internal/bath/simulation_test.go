@@ -15,7 +15,7 @@ import (
 const (
 	// simAmbient 周囲の温度
 	simAmbient = 20 * temperature.Degree
-	// simResolution DS18B20 の分解能（1/16 ℃）の分母
+	// simResolution DS18B20 の分解能（1/16℃）の分母
 	simResolution = 16
 	// simStep 1 回に進める時間（Update を呼ぶ間隔）
 	simStep = time.Second
@@ -34,7 +34,7 @@ const (
 	hotStart  = "hot tap water"
 	// microPerMilli MilliCelsius をマイクロ℃ にする倍率（1 秒ごとの小さな変化を切り捨てないため）
 	microPerMilli = 1000
-	// microPerDegree 1 ℃ のマイクロ℃
+	// microPerDegree 1℃ のマイクロ℃
 	microPerDegree = int64(temperature.Degree) * microPerMilli
 	// microPerMilliJoule 熱量（mJ）を熱容量（J/K）で割ったときにマイクロ℃ にする倍率
 	microPerMilliJoule = microPerDegree / 1000
@@ -410,7 +410,7 @@ func TestSimulateRobustness(t *testing.T) {
 		{name: "fast transfer", modify: func(m *model) { m.transfer *= 2 }},
 		{name: "small water loss", modify: func(m *model) { m.waterLoss /= 2 }},
 		// 酒の損失と伝熱の比が当てはめの 1/2（以前の CLAUDE.md の目安のモデルに近い）
-		// 水温の目標の上乗せが余ってオーバーシュートしやすい向きで、目標 55℃ で行き過ぎ約 1.3℃ と maxOvershoot までの余裕が小さい
+		// 水温の目標の上乗せが余ってオーバーシュートしやすい向きで、目標 55℃ でオーバーシュート約 1.3℃ と maxOvershoot までの余裕が小さい
 		{name: "small sake loss", modify: func(m *model) { m.sakeLoss /= 2 }},
 		{name: "small sake loss and warm room", modify: func(m *model) {
 			m.sakeLoss /= 2

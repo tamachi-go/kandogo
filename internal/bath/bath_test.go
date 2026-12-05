@@ -15,7 +15,7 @@ const (
 	testTarget = 50 * temperature.Degree
 	// testInterval Update を呼ぶ間隔
 	testInterval = time.Second
-	// halfDegree 0.5 ℃
+	// halfDegree 0.5℃
 	halfDegree = temperature.Degree / 2
 	// steadySake trim が増えも減りもしない酒温
 	steadySake = testTarget + trimAim

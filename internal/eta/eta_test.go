@@ -14,7 +14,7 @@ const (
 	atsukan         = 50 * temperature.Degree
 	jokan           = 45 * temperature.Degree
 	startSake       = 40 * temperature.Degree
-	// steadyRise 1 秒ごとの上がり方（0.6 ℃/分）
+	// steadyRise 1 秒ごとの上がり方（0.6℃/分）
 	steadyRise = 10 * temperature.MilliCelsius(1)
 	// waterAbove ヒーターで温め続けているときの、酒温に対する水温の差
 	waterAbove = 3 * temperature.Degree
@@ -93,7 +93,7 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 360 秒で 43.6℃、0.6 ℃/分で釣り合う温度までの差は 0.6 × 90 = 54℃、
+			// 360 秒で 43.6℃、0.6℃/分で釣り合う温度までの差は 0.6 × 90 = 54℃、
 			// 残り 6.4℃ は −90 × ln(1 − 6.4/54) ≒ 11.4 分、1.05 倍で 715 秒を切り上げる
 			name:      "steady rise",
 			runs:      []run{{until: settled + measureInterval, target: atsukan, sakeAt: steady}},
@@ -137,7 +137,7 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 0.03 ℃/分は minRiseMilliPerMinute より小さい（残り 1℃ なら約 44 分で maxLeft より短いが、それでも出さない）
+			// 0.03℃/分は minRiseMilliPerMinute より小さい（残り 1℃ なら約 44 分で maxLeft より短いが、それでも出さない）
 			name: "rising too slowly",
 			runs: []run{{
 				until:  settled + measureInterval,
@@ -149,7 +149,7 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 0.06 ℃/分は minRiseMilliPerMinute より大きい（釣り合う温度までの差 5.4℃、残り 2℃ は 1.05 倍して 2623 秒を切り上げる）
+			// 0.06℃/分は minRiseMilliPerMinute より大きい（釣り合う温度までの差 5.4℃、残り 2℃ は 1.05 倍して 2623 秒を切り上げる）
 			name: "rising just fast enough",
 			runs: []run{{
 				until:  settled + measureInterval,
@@ -601,7 +601,7 @@ func TestCeilMinute(t *testing.T) {
 func TestSlopeTimeToRise(t *testing.T) {
 	t.Parallel()
 
-	// 0.6 ℃/分（10 m℃/秒）、釣り合う温度までの差は 0.6 × 90 = 54℃
+	// 0.6℃/分（10 m℃/秒）、釣り合う温度までの差は 0.6 × 90 = 54℃
 	steady := slope{rise: 10, span: 1}
 	tests := []struct {
 		name      string
