@@ -89,6 +89,9 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 - 状態の行だけにするには `grep ' msg=state ' logs/<ファイル>.log`<br>
   安全装置が止めている行だけなら `grep ' level=warn msg=state '`<br>
   そこから 1 つのキーを抜き出すには `grep -o ' water=[^ ]*'` のようにする
+- ウォッチドッグのリセットで再起動して止まっているときは、`state=stopped` でも `level=info` で `stop` も出ない（safety が止めたのではなく、起動時に停止の画面にしているため）<br>
+  `grep ' level=warn msg=state '` では拾えないので、`grep ' state=stopped '` で探し、直前の `# disconnected`・`# reconnected` の行で再起動を見分ける<br>
+  起動直後に出る `restarted by watchdog: …` の行は、開き直すまでに出るのでたいてい記録に残らない
 - 時刻が付いた CSV にするには、キーごとに値を拾って並べる<br>
   出ていないキーは空の列になる<br>
   `"` で囲んだ値は外側の `"` と、エスケープの `\` を外す（`\n` などの制御文字は元に戻さない）
