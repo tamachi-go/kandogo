@@ -135,6 +135,26 @@ func TestReadFailures(t *testing.T) {
 			want:  None, wantAllowed: true,
 		},
 		{
+			name: "one sake error does not stop", phase: Heating,
+			sake: []thermometer.Result{failed},
+			want: None, wantAllowed: false,
+		},
+		{
+			name: "one sake error while holding", phase: Holding,
+			sake: []thermometer.Result{failed},
+			want: None, wantAllowed: false,
+		},
+		{
+			name: "single sake jump is ignored", phase: Heating,
+			sake: []thermometer.Result{jumped},
+			want: None, wantAllowed: false,
+		},
+		{
+			name: "recovers after one sake error", phase: Heating,
+			sake: []thermometer.Result{failed, valid(roomTemp)},
+			want: None, wantAllowed: true,
+		},
+		{
 			name: "water errors just below limit", phase: Heating,
 			water: []thermometer.Result{failed, failed},
 			want:  None, wantAllowed: false,
