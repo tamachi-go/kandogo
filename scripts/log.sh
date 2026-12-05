@@ -63,9 +63,36 @@ start_recording() {
 	child=$!
 }
 
-# find_port: 開いてよいポートを port に入れる。使えないときは 1 を返し、理由を reason（missing / ambiguous / held）と message に入れる
+# mark <印の行>: 時刻を付けた印の行を記録に足す
+mark() {
+	perl -e "$stamp" "$1" </dev/null >>"$root/$file"
+}
+
+# record <印の行> <画面に出す知らせ>: 記録して、ポートが消えるなどで perl が終わるまで待つ
+# 記録が始まらなかった（開けない・設定できない）ときは 1 を返す。始まったかは、最初に印の行を書いてファイルが伸びたかで見る
+# （perl の終了コードでは、開けなかったのか記録の途中で異常終了したのかを区別できないため）
+record() {
+	size_before=$(wc -c <"$root/$file" | tr -d ' ')
+	start_recording "$1" "$2"
+	status=0
+	wait "$child" || status=$?
+	child=
+	[ "$(wc -c <"$root/$file" | tr -d ' ')" != "$size_before" ] || return 1
+	if [ "$status" != 0 ]; then
+		mark "# recorder exited $status"
+		echo "記録が止まりました（終了コード ${status}）。開き直します。" >&2
+	fi
+}
+
+# find_port [verbose]: 開いてよいポートを port に入れる。使えないときは 1 を返し、理由を reason（missing / ambiguous / held）と message に入れる
+# verbose なら port.sh のエラー（複数あるときの候補のポートなど）をそのまま出す。つなぎ直しを待つあいだは毎回出ないよう黙らせる
 find_port() {
-	if ! port=$("$root/scripts/port.sh" 2>/dev/null); then
+	if [ "${1-}" = verbose ]; then
+		port_err=/dev/stderr
+	else
+		port_err=/dev/null
+	fi
+	if ! port=$("$root/scripts/port.sh" 2>"$port_err"); then
 		reason=ambiguous
 		message="ポートを1つに決められません（Raspberry Pi のポートが複数ある・tinygo ports が失敗したなど）。"
 		return 1
@@ -83,7 +110,9 @@ find_port() {
 	fi
 }
 
-if ! find_port; then
+if ! find_port verbose; then
+	# 決められないときは port.sh が理由（候補のポートなど）を出しているので重ねない
+	[ "$reason" = ambiguous ] && exit 1
 	echo "${message}つなぐ・閉じるなどしてから再実行するか、PORT=<ポート> で指定してください。" >&2
 	exit 1
 fi
@@ -121,19 +150,17 @@ if command -v caffeinate >/dev/null 2>&1; then
 	caffeinate_pid=$!
 fi
 
-start_recording "# connected $port" "記録中: ${file}（${port}、Ctrl+C で終了。見るには別の端末で tail -f ${file}）"
-if ! wait "$child"; then
+if ! record "# connected $port" "記録中: ${file}（${port}、Ctrl+C で終了。見るには別の端末で tail -f ${file}）"; then
 	echo "$port を開いて設定できません（権限など）。" >&2
-	child=
-	rm -f "$root/$file"
+	# 記録が始まらず空のままのときだけ消す（中身のある記録は消さない）
+	[ -s "$root/$file" ] || rm -f "$root/$file"
 	trap - EXIT
 	stop 1
 fi
 
-# ここに来るのはポートが消えたとき（ボードの再起動・USB を抜いたなど）。止めるのは Ctrl+C だけ
+# ここに来るのはポートが消えたとき（ボードの再起動・USB を抜いたなど）か perl が止まったとき。止めるのは Ctrl+C だけ
 while :; do
-	child=
-	perl -e "$stamp" "# disconnected" </dev/null >>"$root/$file"
+	mark "# disconnected"
 	echo "ポートが消えました（ボードの再起動など）。つなぎ直すのを待っています。" >&2
 
 	# 決められない・使用中のときも、止めるとその後の記録が残らないので待ち続ける（同じ知らせは1回だけ出す）
@@ -148,9 +175,7 @@ while :; do
 			last_reason=$reason
 			continue
 		fi
-		start_recording "# reconnected $port" "つなぎ直しました: $port"
-		# 開けなかったとき（現れた直後でまだ使えないなど）は perl が動かず 0 以外で終わるので、待ち続ける
-		wait "$child" && break
-		child=
+		# 開けなかったとき（現れた直後でまだ使えないなど）は待ち続ける
+		record "# reconnected $port" "つなぎ直しました: $port" && break
 	done
 done
