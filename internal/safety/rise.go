@@ -45,7 +45,7 @@ const (
 	stallMinRise = 1 * temperature.Degree
 	// stallResetAfter 出力が stallMinDuty を下回ったままこの時間続いたら追跡をやめる
 	//
-	// PID が stallMinDuty 前後で揺れるたびに測り直して、いつまでも判定しないことがないよう、短く下回る間は一時停止にとどめる
+	// 出力率が stallMinDuty 前後で揺れるたびに測り直して、いつまでも判定しないことがないよう、短く下回る間は一時停止にとどめる
 	stallResetAfter = time.Minute
 )
 

@@ -22,7 +22,7 @@ const (
 	detentPhase = quadrature.PhaseAHighBHigh
 	// pollInterval A/B を読む間隔
 	//
-	// 確認用なので 1ms ポーリング（本番は割り込みを検討）
+	// 確認用なので 1ms ポーリングにする（本番の cmd/kandogo は割り込みで読む）
 	// 速回しでの取りこぼしはデコーダーがデテントで吸収する
 	pollInterval = time.Millisecond
 )

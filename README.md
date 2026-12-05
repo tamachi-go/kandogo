@@ -30,7 +30,7 @@ make monitor           # シリアルモニタ
 | `button`      | D10 の決定ボタンを押すと pressed、離すと押していた時間（ms）と押した回数を出す                             |
 | `buzzer`      | D2 の圧電ブザーで操作音・目標到達・異常停止の想定のビープと、2〜5kHz の周波数を順に鳴らす                  |
 | `heatercheck` | D0 のヒーター出力を周期2秒の時間比例制御で ON/OFF し、出力率を 25% 刻みで変える（LED のダミー負荷で確認）  |
-| `kandogo`     | 本体。エンコーダーで燗を選び、ボタンで加熱開始、到達でブザーと LED、長押しで中止。D0 を周期2秒の時間比例で制御し、異常で停止（ボタンで確認） |
+| `kandogo`     | 本体。エンコーダーで燗を選び、ボタンで加熱開始、到達でブザーと LED、長押しで中止、保温中の短押しで保温を延長。D0 を周期2秒の時間比例で制御し、異常で停止（ボタンで確認）。調整用に、温度を測るたびの状態を `log,` で始まる CSV 行でシリアルに出す |
 
 - `encoder` で時計回りに回して位置が減るときは、`cmd/encoder` の A 相と B 相のピンを入れ替える
 - `encoder` のクリック位置の A/B の状態（`cmd/encoder` の `detentPhase`）は実機で hh と確認済み。違うと向きを変えた直後の 1 クリックがずれる
@@ -44,6 +44,7 @@ make monitor           # シリアルモニタ
 
 - `cmd/<name>`: 動作確認用プログラムとファームウェア（TinyGo でビルド）
 - `internal/...`: 用途ごとのパッケージ。`machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
+- `scripts/`: Makefile から呼ぶスクリプト。`flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
 
 ## 使用しているフォント
