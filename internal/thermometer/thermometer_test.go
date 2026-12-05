@@ -13,7 +13,7 @@ import (
 
 // fakeBus Select と Write を記録し、Read では reads を順に返す
 //
-// Select は selectErrs が残っていれば先頭から順に、尽きたら selectErr を返す
+// Select selectErrs が残っていれば先頭から順に、尽きたら selectErr を返す
 type fakeBus struct {
 	selectErr  error
 	selectErrs []error

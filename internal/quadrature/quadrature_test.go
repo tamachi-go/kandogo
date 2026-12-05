@@ -2,6 +2,7 @@ package quadrature
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -221,6 +222,31 @@ func TestStepString(t *testing.T) {
 
 			if got := tt.step.String(); got != tt.want {
 				t.Errorf("Step(%d).String() = %q, want %q", int(tt.step), got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPhaseString(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		phase Phase
+		want  string
+	}{
+		{phase: ll, want: "ll"},
+		{phase: hl, want: "hl"},
+		{phase: hh, want: "hh"},
+		{phase: lh, want: "lh"},
+		{phase: Phase(phaseCount), want: "unknown"},
+		{phase: Phase(99), want: "unknown"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.phase.String()+"/"+strconv.Itoa(int(tt.phase)), func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.phase.String(); got != tt.want {
+				t.Errorf("Phase(%d).String() = %q, want %q", int(tt.phase), got, tt.want)
 			}
 		})
 	}
