@@ -23,7 +23,7 @@ const (
 	simHold = 30 * time.Minute
 	// simLimit 到達を待つ上限
 	//
-	// safety の加熱時間の上限と同じ（PR #23 で 90 分になるので、この PR は #23 のあとにマージする前提）
+	// safety の加熱時間の上限（maxHeatingTime）と同じ
 	simLimit = 90 * time.Minute
 	// waitLimit シミュレーションで到達を待つ上限
 	//
