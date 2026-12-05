@@ -42,6 +42,7 @@ jobs:
           version: 2026.11.14
       # mise.toml だけ上がって mise.lock が古い PR（手元の macOS 向けのエントリ漏れも含む）を落とす
       - run: mise lock --check
-      - run: make "$TARGET"
+      # TARGET は Makefile で TinyGo のボード名に使っているので別の名前で渡す
+      - run: make "$MAKE_GOAL"
         env:
-          TARGET: ${{ matrix.target }}
+          MAKE_GOAL: ${{ matrix.target }}
