@@ -91,6 +91,12 @@ const (
 	//
 	// 呼び出しが 1 秒ごとなので、測れない間が空いたあとなどに積分が一度に跳ばないようにする
 	maxElapsedPerUpdate = 5 * time.Second
+	// resumeWithin Resume のあと、止めていた時間がこれ以内なら積分（内側の積分と trim）を残して続きから制御する
+	//
+	// 積分は湯と酒から逃げる熱を補う分を覚えていて、目標の近くで消すと覚え直すまで（積分時間 5〜16 分）酒温が目標の手前で止まる
+	// （実測: 熱燗の目標の 0.8℃ 手前で止めて 18 秒後に再開すると、届くまで約 14 分かかった）
+	// 長く止めると湯も酒も冷めて、覚えた分が今の状況に合わなくなるので、ui の操作で止めて少し考え直す程度の時間にする
+	resumeWithin = 5 * time.Minute
 )
 
 // Input Update に渡す、その時点の状況
@@ -105,9 +111,11 @@ type Input struct {
 
 // Controller 水温と酒温から、酒温を目標に合わせるヒーターの出力率を決める
 //
-// 加熱を始めるとき（目標を変えたとき、safety が止めたあとに再開するときも）に Reset を呼ぶ
+// 加熱を始めるとき（目標を変えたとき、止めたあとに再開するときも）に Resume を呼ぶ
+// 異常で止めたあとなど、溜めた積分を信用できないときは Reset を呼ぶ
 // 積分の windup 対策は「返した出力率がそのままヒーターに出る」前提なので、safety.Status.HeatAllowed が false の間は
-// Update を呼ばず（または結果を捨て）、再開するときに Reset する
+// Update を呼ばず、再開するときに Resume（または Reset）する
+// 止めている間に Update を呼んで結果を捨てた場合、出していない熱のぶん積分が溜まっているので、Resume ではなく Reset する
 // 加熱中も保温中も同じ式で動き、酒温が目標に近づくと水温の目標が下がって自然に保温に移る
 // ゼロ値ですぐ使える
 // 排他しないので goroutine 間で共有しない
@@ -122,6 +130,10 @@ type Controller struct {
 	// setpoint 最後の Update で狙った水温の目標（aiming が false なら使わない）
 	setpoint temperature.MilliCelsius
 	aiming   bool
+	// learnedTarget integral と trim を溜めたときの目標の酒温
+	learnedTarget temperature.MilliCelsius
+	// resuming Resume のあと、まだ温度を使えた Update をしていない（止めていた時間を lastNow から測る）
+	resuming bool
 }
 
 // Update in の温度から、次の周期の出力率を返す
@@ -134,6 +146,7 @@ func (c *Controller) Update(in Input) timeprop.Permille {
 	if !in.Water.Valid || !in.Sake.Valid {
 		return timeprop.Off
 	}
+	c.forgetIfStale(in)
 	elapsed := c.advance(in.Now)
 	if int64(in.Sake.Temp) >= int64(in.Target)+int64(sakeCutoff) {
 		return timeprop.Off
@@ -149,7 +162,7 @@ func (c *Controller) Update(in Input) timeprop.Permille {
 // WaterSetpoint 最後の Update で狙った水温の目標を返す
 //
 // その Update が水温の目標を決めずに Off を返したとき（読めない温度・酒温が目標を sakeCutoff 以上超えた）と、
-// Reset のあとまだ Update していないときは false を返す
+// Reset・Resume のあとまだ Update していないときは false を返す
 func (c *Controller) WaterSetpoint() (temperature.MilliCelsius, bool) {
 	return c.setpoint, c.aiming
 }
@@ -157,6 +170,29 @@ func (c *Controller) WaterSetpoint() (temperature.MilliCelsius, bool) {
 // Reset 積分と時刻を消し、最初から制御し直す
 func (c *Controller) Reset() {
 	*c = Controller{}
+}
+
+// Resume 止めていた制御を再開する
+//
+// 時刻だけ消し、積分は次に温度を使える Update で決める
+// 目標が同じで、止めていた時間（最後に温度を使えた Update から）が resumeWithin 以内なら積分を残して続きから制御し、
+// そうでなければ Reset と同じく最初から制御し直す
+func (c *Controller) Resume() {
+	c.started = false
+	c.aiming = false
+	c.resuming = true
+}
+
+// forgetIfStale 積分が in の状況に合わなくなっていれば消す（目標を変えたとき・Resume のあと長く止めていたとき）
+func (c *Controller) forgetIfStale(in Input) {
+	pause := in.Now.Sub(c.lastNow)
+	// 時刻が戻ったときは止めていた時間がわからないので、長く止めていたものとみなす
+	longPause := c.resuming && (pause < 0 || pause > resumeWithin)
+	if in.Target != c.learnedTarget || longPause {
+		c.integral, c.trim = 0, 0
+	}
+	c.learnedTarget = in.Target
+	c.resuming = false
 }
 
 // advance 前回温度を使えた Update から now までに進んだ時間を返す（初回と戻ったときは 0、maxElapsedPerUpdate で頭打ち）

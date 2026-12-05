@@ -50,6 +50,19 @@ const (
 	maxDetachedWaterRise = 7 * temperature.Degree
 	// heaterLag ヒーターの遅れを試すときの時定数（フィルムヒーターとステンレスの壁を温めるのにかかる時間の見込み）
 	heaterLag = 30 * time.Second
+	// approachSpan 酒温が目標のこれだけ手前から届くまでの時間を、近づく速さとして測る
+	approachSpan = temperature.Degree
+	// stopBelow / stopFor 加熱の途中で止めて再開する試しの、止める酒温（目標からの手前）と止めておく時間
+	//
+	// 実測（熱燗）で止めて再開したときと同じ
+	stopBelow = 800 * temperature.MilliCelsius(1)
+	stopFor   = 18 * time.Second
+	// maxSlowerAfterStop 止めて再開したときの近づく時間が、止めなかったときより長くなってよい量
+	maxSlowerAfterStop = time.Minute
+	// maxExtraOvershootAfterStop 止めて再開したときのオーバーシュートが、止めなかったときより大きくなってよい量
+	//
+	// 積分を残して続きから制御すれば、止めなかったときとほぼ同じになる（シミュレーションでは差は 0.03℃ 以内）
+	maxExtraOvershootAfterStop = 200 * temperature.MilliCelsius(1)
 )
 
 // model 湯と酒の 2 つの熱容量からなる簡単な湯煎の熱モデルの定数
@@ -90,6 +103,24 @@ func nominal() model {
 		sakeLoss: 100,
 		// 防水プローブのステンレス管越しに追う遅れ
 		probeLag: 10 * time.Second,
+	}
+}
+
+// measured 実測（heat-test12〜14 の CSV、水 500ml・酒 1 合）に当てはめた熱モデル
+//
+// 湯の熱容量は nominal と同じとし、ヒーターの出力率と水温・酒温の推移から残りを決めた（誤差は二乗平均で約 0.6℃）
+// 周囲を 20〜21℃（ログの始めの水温・酒温）として当てはめたので、simAmbient（20℃）の周囲で使う前提
+// フル出力で湯が上がる速さ（損失を除く）約 0.9℃/分、酒温が水温を追う時定数約 3.2 分、
+// 酒の損失と伝熱の比は nominal の約 2.7 倍（目標 50℃ の保温で湯と酒の差が約 2.3℃ 要る。実測は約 2℃）
+func measured() model {
+	return model{
+		waterCapacity: 2150,
+		sakeCapacity:  637,
+		heaterPower:   32200,
+		transfer:      3290,
+		waterLoss:     205,
+		sakeLoss:      258,
+		probeLag:      10 * time.Second,
 	}
 }
 
@@ -142,9 +173,11 @@ func milli(micro int64) temperature.MilliCelsius {
 
 // simResult シミュレーションの結果
 type simResult struct {
-	// reached 酒温の読み取りが目標に届いた（届かなければ reachedAt と holdMin は使わない）
+	// reached 酒温の読み取りが目標に届いた（届かなければ reachedAt・approach・holdMin は使わない）
 	reached   bool
 	reachedAt time.Duration
+	// approach 酒温の読み取りが目標の approachSpan 手前になってから届くまでの時間（止めていた時間を含む）
+	approach time.Duration
 	// overshoot 実際の酒温が目標を超えたいちばん大きな量（加熱から保温の終わりまで）
 	overshoot temperature.MilliCelsius
 	// holdMin 到達してから simHold の間の実際の酒温のいちばん低い値
@@ -153,28 +186,81 @@ type simResult struct {
 	holdEnd temperature.MilliCelsius
 	// maxWater 実際の水温のいちばん高い値
 	maxWater temperature.MilliCelsius
+	// near 酒温の読み取りが目標の approachSpan 手前になった（nearAt はそのときの時刻）
+	near   bool
+	nearAt time.Duration
+}
+
+// observe 時刻 at の読み取り in から、近づいたときと届いたときを記録する
+func (r *simResult) observe(in Input, at time.Duration) {
+	if !r.near && in.Sake.Temp >= in.Target-approachSpan {
+		r.near = true
+		r.nearAt = at
+	}
+	// ui.Machine と同じく、酒温の読み取りが目標以上になったら到達とする
+	if !r.reached && in.Sake.Temp >= in.Target {
+		r.reached = true
+		r.reachedAt = at
+		r.approach = at - r.nearAt
+	}
+}
+
+// record 1 歩進めたあとの実際の温度を記録する
+func (r *simResult) record(p *plant, target temperature.MilliCelsius) {
+	actualSake := milli(p.sake)
+	r.overshoot = max(r.overshoot, actualSake-target)
+	r.maxWater = max(r.maxWater, milli(p.water))
+	if r.reached {
+		r.holdMin = min(r.holdMin, actualSake)
+		r.holdEnd = actualSake
+	}
+}
+
+// stop 加熱の途中で止めて再開する試し方（ゼロ値なら止めない）
+type stop struct {
+	// below 酒温の読み取りが目標のこれだけ手前になったら止める
+	below temperature.MilliCelsius
+	// span 止めておく時間
+	span time.Duration
+}
+
+// stopper stop のとおりに 1 回止めて再開しながら、c の出力率を決める
+type stopper struct {
+	plan     stop
+	stopped  bool
+	resumeAt time.Duration
+}
+
+// duty 時刻 at の読み取り in で出す出力率を返す
+//
+// heater.Driver と同じく、止めている間は Update を呼ばずヒーターを切り、再開するときに Resume する
+func (s *stopper) duty(c *Controller, in Input, at time.Duration) timeprop.Permille {
+	if s.plan.span > 0 && !s.stopped && in.Sake.Temp >= in.Target-s.plan.below {
+		s.stopped = true
+		s.resumeAt = at + s.plan.span
+	}
+	if s.stopped && at < s.resumeAt {
+		return timeprop.Off
+	}
+	if s.stopped && at == s.resumeAt {
+		c.Resume()
+	}
+	return c.Update(in)
 }
 
 // simulate 熱モデル m で水温 water・酒温 sake から target まで温め、simLimit までに届いたら simHold だけ保温する
-func simulate(m model, water, sake, target temperature.MilliCelsius) simResult {
+//
+// s のとおりに途中で 1 回止めて再開する
+func simulate(m model, water, sake, target temperature.MilliCelsius, s stop) simResult {
 	var c Controller
 	p := newPlant(m, water, sake)
 	r := simResult{holdMin: target}
+	st := stopper{plan: s}
 	for at := time.Duration(0); at < simLimit || (r.reached && at < r.reachedAt+simHold); at += simStep {
 		in := Input{Now: base().Add(at), Target: target, Water: read(p.waterProbe), Sake: read(p.sakeProbe)}
-		// ui.Machine と同じく、酒温の読み取りが目標以上になったら到達とする
-		if !r.reached && in.Sake.Temp >= target {
-			r.reached = true
-			r.reachedAt = at
-		}
-		p.step(c.Update(in))
-		actualSake := milli(p.sake)
-		r.overshoot = max(r.overshoot, actualSake-target)
-		r.maxWater = max(r.maxWater, milli(p.water))
-		if r.reached {
-			r.holdMin = min(r.holdMin, actualSake)
-			r.holdEnd = actualSake
-		}
+		r.observe(in, at)
+		p.step(st.duty(&c, in, at))
+		r.record(p, target)
 	}
 	return r
 }
@@ -235,7 +321,7 @@ func TestSimulatePresets(t *testing.T) {
 			t.Run(s.name+"/"+ps.Name, func(t *testing.T) {
 				t.Parallel()
 
-				checkSimulation(t, simulate(nominal(), s.water, s.sake, ps.Target), ps.Target)
+				checkSimulation(t, simulate(nominal(), s.water, s.sake, ps.Target, stop{}), ps.Target)
 			})
 		}
 	}
@@ -273,9 +359,46 @@ func TestSimulateRobustness(t *testing.T) {
 
 					m := nominal()
 					tt.modify(&m)
-					checkSimulation(t, simulate(m, s.water, s.sake, target), target)
+					checkSimulation(t, simulate(m, s.water, s.sake, target, stop{}), target)
 				})
 			}
+		}
+	}
+}
+
+// TestSimulateStopAndResume 目標の手前で止めてすぐ再開しても、止めなかったときと同じくらいの速さで届き、オーバーシュートしないか確かめる
+//
+// 再開のたびに積分を消すと、湯と酒から逃げる熱を補う分を覚え直すまで酒温が目標の手前で止まる（実測で約 14 分）
+func TestSimulateStopAndResume(t *testing.T) {
+	t.Parallel()
+
+	models := []struct {
+		name string
+		m    model
+	}{
+		{name: "nominal", m: nominal()},
+		{name: "measured", m: measured()},
+	}
+	for _, md := range models {
+		for _, ps := range preset.All() {
+			t.Run(md.name+"/"+ps.Name, func(t *testing.T) {
+				t.Parallel()
+
+				straight := simulate(md.m, simAmbient, simAmbient, ps.Target, stop{})
+				resumed := simulate(md.m, simAmbient, simAmbient, ps.Target, stop{below: stopBelow, span: stopFor})
+				checkSimulation(t, resumed, ps.Target)
+				t.Logf("approach from %v below: straight %v, stopped and resumed %v",
+					approachSpan, straight.approach, resumed.approach)
+				if resumed.approach > straight.approach+maxSlowerAfterStop {
+					t.Errorf("approach after resume = %v, want <= %v (straight %v + %v)",
+						resumed.approach, straight.approach+maxSlowerAfterStop, straight.approach, maxSlowerAfterStop)
+				}
+				if resumed.overshoot > straight.overshoot+maxExtraOvershootAfterStop {
+					t.Errorf("overshoot after resume = %v, want <= %v (straight %v + %v)",
+						resumed.overshoot, straight.overshoot+maxExtraOvershootAfterStop, straight.overshoot,
+						maxExtraOvershootAfterStop)
+				}
+			})
 		}
 	}
 }
