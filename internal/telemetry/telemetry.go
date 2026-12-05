@@ -22,8 +22,13 @@ const Prefix = "msg=state"
 const (
 	// lineCapacity 止めた理由まで入った長めの行が収まる長さ（超えても Builder が伸ばす）
 	lineCapacity = 128
-	// mustQuote 値にあれば " で囲む文字（囲まないと区切りや行の終わりと見分けられない）
-	mustQuote = " =\"\t\r\n"
+	// mustQuote 値にあれば " で囲む文字（囲まないと区切りと見分けられない。制御文字は needsQuote で別に見る）
+	mustQuote = " =\""
+	// unicodeEscape / hexDigits / nibbleBits / nibbleMask 制御文字を \u00XX と書くのに使う
+	unicodeEscape = `\u00`
+	hexDigits     = "0123456789abcdef"
+	nibbleBits    = 4
+	nibbleMask    = 0xf
 	// readError 温度が読めなかったときの値
 	readError = "err"
 	// tenthOfSecond 経過時間を出す刻み
@@ -89,9 +94,9 @@ func field(b *strings.Builder, key, v string) {
 	b.WriteString(v)
 }
 
-// quotedField b に空白 1 つと key=v を足す（v が空か mustQuote の文字を含むなら " で囲む）
+// quotedField b に空白 1 つと key=v を足す（v が空か、mustQuote の文字か制御文字を含むなら " で囲む）
 //
-// 囲んだ中の " と \ と改行などは Go の文字列リテラルと同じ書き方でエスケープし、1 行に収める
+// 囲んだ中の " と \ と制御文字は Go の文字列リテラルの書き方（\n・\r・\t、ほかは \u00XX）でエスケープし、1 行に収める
 func quotedField(b *strings.Builder, key, v string) {
 	if v != "" && !needsQuote(v) {
 		field(b, key, v)
@@ -110,16 +115,22 @@ func quotedField(b *strings.Builder, key, v string) {
 		case '\t':
 			b.WriteString(`\t`)
 		default:
+			if c < ' ' {
+				b.WriteString(unicodeEscape)
+				b.WriteByte(hexDigits[c>>nibbleBits])
+				b.WriteByte(hexDigits[c&nibbleMask])
+				continue
+			}
 			b.WriteByte(c)
 		}
 	}
 	b.WriteByte('"')
 }
 
-// needsQuote v が mustQuote の文字を含むか（どれも ASCII なのでバイトで見る）
+// needsQuote v が mustQuote の文字か制御文字（空白より小さいバイト）を含むか（どれも ASCII なのでバイトで見る）
 func needsQuote(v string) bool {
 	for i := range len(v) {
-		if strings.IndexByte(mustQuote, v[i]) >= 0 {
+		if c := v[i]; c < ' ' || strings.IndexByte(mustQuote, c) >= 0 {
 			return true
 		}
 	}

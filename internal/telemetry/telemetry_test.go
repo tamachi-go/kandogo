@@ -137,6 +137,10 @@ func TestQuotedField(t *testing.T) {
 		{name: "backslash alone", in: `a\b`, want: ` k=a\b`},
 		{name: "newline", in: "a\nb", want: ` k="a\nb"`},
 		{name: "carriage return and tab", in: "a\r\tb", want: ` k="a\r\tb"`},
+		{name: "nul", in: "a\x00b", want: ` k="a\u0000b"`},
+		{name: "escape", in: "a\x1bb", want: ` k="a\u001bb"`},
+		{name: "unit separator", in: "a\x1f", want: ` k="a\u001f"`},
+		{name: "del stays as is", in: "a\x7f", want: " k=a\x7f"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
