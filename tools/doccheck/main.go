@@ -2,12 +2,13 @@
 //
 // golangci-lint の godot は文末に「.」を求める逆の規約なので無効にしてあり、代わりにこれで見る
 //   - doc コメントの最初の行は識別子名から書き始め、空白 1 つのあとに説明を続ける（助詞や「、」「:」を挟まない）
-//   - コメントの行末に「。」や「.」を付けない
+//   - コメントに `。` `．` を使わない（行末も途中も）、行末に「.」を付けない
 //   - 数字と ℃ の間に空白を入れない
 //
-// Markdown（README.md・CLAUDE.md・docs/ など）は、「。」を使わず文の終わりを改行にしているかと、段落の中の改行が <br> かを見る
+// Markdown（README.md・CLAUDE.md・docs/・.claude/skills の SKILL.md など）は、`。` を使わず文の終わりを改行にしているかと、段落の中の改行が <br> かを見る
 //
-// 使い方: doccheck [ディレクトリ ...]（省略時は .）。違反を「ファイル:行: 内容」で出し、あれば終了コード 1 で終わる
+// 使い方: doccheck [ディレクトリ ...]（省略時はカレントディレクトリ）
+// 違反を「ファイル:行: 内容」で出し、あれば終了コード 1 で終わる
 package main
 
 import (
@@ -97,9 +98,13 @@ func checkDir(dir string) ([]issue, error) {
 	return issues, nil
 }
 
+// skillsDir 隠しディレクトリのうち、中の SKILL.md だけを見るディレクトリ
+const skillsDir = ".claude/skills"
+
 // sourceFiles fsys の中の .go と .md のファイル
 //
 // 隠しディレクトリ・build・testdata・vendor・node_modules は見ない
+// ただし .claude/skills の下の SKILL.md は docs と同じ文章なので見る（.claude のほかのものは見ない）
 // fsys は os.Root から作るので、外を指すシンボリックリンクはたどらない
 func sourceFiles(fsys fs.FS) ([]string, error) {
 	var names []string
@@ -107,9 +112,9 @@ func sourceFiles(fsys fs.FS) ([]string, error) {
 		switch {
 		case err != nil:
 			return err
-		case d.IsDir() && name != "." && skipDir(d.Name()):
+		case d.IsDir() && name != "." && skipDir(name, d.Name()):
 			return fs.SkipDir
-		case !d.IsDir() && (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".md")):
+		case !d.IsDir() && isTarget(name):
 			names = append(names, name)
 		}
 
@@ -122,11 +127,26 @@ func sourceFiles(fsys fs.FS) ([]string, error) {
 	return names, nil
 }
 
-func skipDir(name string) bool {
-	switch name {
+// skipDir name は fsys の中のパス、base はその最後の要素
+func skipDir(name, base string) bool {
+	switch {
+	case name == ".claude" || name == skillsDir:
+		return false
+	case strings.HasPrefix(name, ".claude/") && !strings.HasPrefix(name, skillsDir+"/"):
+		return true
+	}
+	switch base {
 	case "build", "testdata", "vendor", "node_modules":
 		return true
 	}
 
-	return strings.HasPrefix(name, ".")
+	return strings.HasPrefix(base, ".")
+}
+
+func isTarget(name string) bool {
+	if strings.HasPrefix(name, ".claude/") {
+		return strings.HasPrefix(name, skillsDir+"/") && path.Base(name) == "SKILL.md"
+	}
+
+	return strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".md")
 }

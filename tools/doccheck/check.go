@@ -32,7 +32,9 @@ type checker struct {
 	issues []issue
 }
 
-// checkSource 1 ファイルを確かめる。dirName は package main の doc に書くコマンド名を決めるのに使う
+// checkSource 1 ファイルを確かめる
+//
+// dirName は package main の doc に書くコマンド名を決めるのに使う
 func checkSource(filename, dirName string, src []byte) ([]issue, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, filename, src, parser.ParseComments|parser.SkipObjectResolution)
@@ -142,8 +144,8 @@ func (c *checker) checkFields(node ast.Node) {
 //
 // 「a / b / c 説明」のように、まとめて説明する名前を「 / 」で並べてもよい（a が names のどれか）
 //
-// group はまとめた const / var / type 全体の doc。Go の慣習でも見出しとして自由に書くので、
-// 識別子名で始まらないもの（「ピン割り当て」など）は見ない
+// group はまとめた const / var / type 全体の doc
+// Go の慣習でも見出しとして自由に書くので、識別子名で始まらないもの（「ピン割り当て」など）は見ない
 func (c *checker) checkDoc(cg *ast.CommentGroup, names []string, group bool) {
 	if cg == nil || len(names) == 0 {
 		return
@@ -254,7 +256,10 @@ func descriptionProblem(rest string) string {
 	return ""
 }
 
-// checkLines すべてのコメントの各行で、行末の句点と数字と ℃ の間の空白を見る
+// checkLines すべてのコメントの各行で、句点と行末の「.」と数字と ℃ の間の空白を見る
+//
+// `。` `．` は行末か途中かを問わず使わない（1 行 1 文にする）
+// インラインコードの中は記号として書いたものなので見ない
 func (c *checker) checkLines(cm *ast.Comment) {
 	if directive.MatchString(cm.Text) {
 		return
@@ -263,14 +268,12 @@ func (c *checker) checkLines(cm *ast.Comment) {
 	allowedDotSuffixes := []string{"...", "e.g.", "i.e."}
 	start := c.fset.Position(cm.Pos()).Line
 	for i, l := range commentLines(cm) {
-		// 「…した。」」「…した。）」のように、句点のあとに閉じ括弧が続くものも見る
+		if m := period.FindString(stripInlineCode(l)); m != "" {
+			c.reportf(start+i, "do not use %q in comments; write one sentence per line (write the symbol as inline code)", m)
+		}
+		// 「(stop.)」のように、ピリオドのあとに閉じ括弧が続くものも見る
 		t := strings.TrimRightFunc(l, func(r rune) bool { return unicode.IsSpace(r) || isClosingBracket(r) })
-		switch {
-		case strings.HasSuffix(t, "。"):
-			c.reportf(start+i, "comment line should not end with %q", "。")
-		case strings.HasSuffix(t, "．"):
-			c.reportf(start+i, "comment line should not end with %q", "．")
-		case strings.HasSuffix(t, ".") && !hasAnySuffix(t, allowedDotSuffixes):
+		if strings.HasSuffix(t, ".") && !hasAnySuffix(t, allowedDotSuffixes) {
 			c.reportf(start+i, "comment line should not end with %q", ".")
 		}
 		if spaceBeforeCelsius.MatchString(l) {
@@ -289,7 +292,7 @@ func commentLines(cm *ast.Comment) []string {
 	return strings.Split(text, "\n")
 }
 
-// isClosingBracket 句点のあとに来うる閉じ括弧・閉じ引用符
+// isClosingBracket ピリオドのあとに来うる閉じ括弧・閉じ引用符
 func isClosingBracket(r rune) bool {
 	return strings.ContainsRune(")]}）」』】〕〉》］｝\"'”’", r)
 }
@@ -310,7 +313,7 @@ func specNames(spec ast.Spec) []string {
 	return nil
 }
 
-// fieldNames フィールドの名前。埋め込みは型の名前
+// fieldNames フィールドの名前（埋め込みは型の名前）
 func fieldNames(field *ast.Field) []string {
 	if len(field.Names) > 0 {
 		return identNames(field.Names)

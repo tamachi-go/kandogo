@@ -223,21 +223,48 @@ func f() {
 // 型が満たすことを確かめる
 var _ = 1
 `,
-			want: []string{"4: comment line should not end with \"。\""},
+			want: []string{"4: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)"},
 		},
 		{
 			name: "trailing periods",
 			src: `package p
 
-// Foo 温度を読む。
+// Foo 温度を読む
 //
 // 2 行目も見る.
 // 省略記号は許す...
 // 例は許す e.g.
 func Foo() {
-	x := 1 // 行末のコメントも見る。
-	/* ブロックも見る。
+	x := 1 // 行末のコメントも見る.
+	/* ブロックも見る
 	   2 行目.
+	*/
+	_ = x
+}
+
+// Bar 閉じ括弧の前も見る (stop.)
+// 閉じ括弧の前の省略記号は許す (e.g.)
+// 途中のピリオドは許す (e.g. 50℃)
+func Bar() {}
+`,
+			want: []string{
+				"5: comment line should not end with \".\"",
+				"9: comment line should not end with \".\"",
+				"11: comment line should not end with \".\"",
+				"16: comment line should not end with \".\"",
+			},
+		},
+		{
+			name: "full-width periods anywhere",
+			src: `package p
+
+// Foo 温度を読む。
+//
+// 途中の句点。次の文
+func Foo() {
+	x := 1 // 行末のコメントも見る。
+	/* ブロックも見る
+	   2 行目。次の文
 	*/
 	_ = x
 }
@@ -245,21 +272,22 @@ func Foo() {
 // Bar 全角のピリオドも見る．
 // 閉じ括弧の前の句点も見る（「止める。」）
 // 閉じ括弧の前の句点も見る（止める。）
-// 閉じ括弧の前も見る (stop.)
-// 閉じ括弧の前の省略記号は許す (e.g.)
+// 括弧の中の途中の句点も見る（止める。次の文）
+// 記号はインラインコードで書く（` + "`。`" + ` や ` + "``a`。`b``" + `）
+// 閉じない ` + "`" + ` の後ろの句点。
 // 句点のない閉じ括弧は許す（止める）
 func Bar() {}
 `,
 			want: []string{
-				"3: comment line should not end with \"。\"",
-				"5: comment line should not end with \".\"",
-				"9: comment line should not end with \"。\"",
-				"10: comment line should not end with \"。\"",
-				"11: comment line should not end with \".\"",
-				"16: comment line should not end with \"．\"",
-				"17: comment line should not end with \"。\"",
-				"18: comment line should not end with \"。\"",
-				"19: comment line should not end with \".\"",
+				"3: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
+				"5: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
+				"7: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
+				"9: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
+				"14: do not use \"．\" in comments; write one sentence per line (write the symbol as inline code)",
+				"15: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
+				"16: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
+				"17: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
+				"19: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)",
 			},
 		},
 		{

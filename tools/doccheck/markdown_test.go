@@ -106,6 +106,30 @@ func TestCheckMarkdown(t *testing.T) {
 			},
 		},
 		{
+			name: "front matter",
+			src: "---\n" +
+				"name: x\n" +
+				"description: 句点も見る。次の文\n" +
+				"argument-hint: \"[x]\"\n" +
+				"---\n\n" +
+				"本文\n" +
+				"続きの行\n",
+			want: []string{
+				"3: " + msgPeriod,
+				"7: " + msgNeedBreak,
+			},
+		},
+		{
+			name: "--- after the first line is not front matter",
+			src: "前の文\n\n" +
+				"---\n" +
+				"一つ目の文\n" +
+				"二つ目の文\n",
+			want: []string{
+				"4: " + msgNeedBreak,
+			},
+		},
+		{
 			name: "unclosed fence hides the rest",
 			src: "前の文。\n" +
 				"```\n" +
