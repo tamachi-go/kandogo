@@ -62,11 +62,15 @@ monitor: ## シリアルモニタを開く
 log: ## シリアルの出力を PC の時刻つきで logs/ に記録する（NAME=<接尾辞>, PORT=<ポート>）
 	$(if $(filter undefined,$(origin PORT)),,PORT='$(PORT)') $(if $(filter command line,$(origin NAME)),LOG_NAME='$(NAME)') $(RUN) ./scripts/log.sh
 
+# テストの順番やキャッシュに頼って通っていないかを見るため、毎回並びを変えてキャッシュを使わずに流す
+# 落ちたときは出力の -test.shuffle の値を GO_TEST_FLAGS='-shuffle=<値> -count=1' に渡すと同じ順番で再現できる
+GO_TEST_FLAGS ?= -shuffle=on -count=1
+
 .PHONY: test
-test: ## ホストで動くパッケージをテストする
-	@$(call ON_PACKAGES,host,$(RUN) go test -race)
-	cd $(DRIVER_SRC) && $(RUN) go test ./...
-	cd $(DOCCHECK_SRC) && $(RUN) go test ./...
+test: ## ホストで動くパッケージをテストする（並びは毎回変える。GO_TEST_FLAGS で上書き可）
+	@$(call ON_PACKAGES,host,$(RUN) go test -race $(GO_TEST_FLAGS))
+	cd $(DRIVER_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
+	cd $(DOCCHECK_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
 
 # golangci-lint の godot はコメントの規約と逆なので、doc コメントの書き出しや行末の句点は tools/doccheck で見る
 .PHONY: lint
