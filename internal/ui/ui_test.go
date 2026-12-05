@@ -72,9 +72,11 @@ func water(after time.Duration, t temperature.MilliCelsius) event {
 	}}
 }
 
+// holdingWarning 測り終えていない回の safety の判定として、保温の警告 warning を React に渡す
 func holdingWarning(warning bool) event {
-	return event{apply: func(m *Machine, _ time.Time) Action {
-		return m.updateHolding(warning)
+	return event{apply: func(m *Machine, now time.Time) Action {
+		action, _ := m.React(safety.Status{HoldingWarning: warning}, false, false, now)
+		return action
 	}}
 }
 
@@ -631,7 +633,7 @@ func TestMachineStop(t *testing.T) {
 	}
 }
 
-func TestMachineUpdateHolding(t *testing.T) {
+func TestMachineReactHoldingWarning(t *testing.T) {
 	t.Parallel()
 
 	ms := time.Millisecond
