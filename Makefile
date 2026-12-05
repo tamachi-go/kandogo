@@ -12,8 +12,10 @@ DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 DOCCHECK_SRC := tools/doccheck
 DOCCHECK     := $(BUILD_DIR)/tools/doccheck
-# streetsidesoftware/cspell-action@v9.2.0 が使う版に合わせる
-CSPELL       := npx --yes cspell@10.4.0
+# cspell は package-lock.json で間接依存まで固定する（版は .github/workflows/cspell.yml の cspell-action が使う版に合わせる）
+# 名前を _ で始めるのは、node_modules に Go のコードを含むパッケージ（flatted）があり、go の ./... から外すため
+CSPELL_DIR   := tools/_cspell
+CSPELL_STAMP := $(CSPELL_DIR)/node_modules/.package-lock.json
 # shfmt の書き方は .editorconfig（タブでインデント）と既定（case の中の分岐は字下げしない、#!/bin/sh から POSIX と判定）で決める
 SH_FILES     := $(wildcard scripts/*.sh)
 
@@ -93,8 +95,8 @@ fmt: ## gofmt / goimports / shfmt で整形する
 	$(RUN) shfmt -w $(SH_FILES)
 
 .PHONY: spell
-spell: ## cspell でスペルチェックする（SPELL_FILES で対象を指定）
-	$(RUN) $(CSPELL) --config ./cspell.config.yaml --no-progress --no-must-find-files --dot --gitignore --exclude ".git/**" $(SPELL_FILES)
+spell: $(CSPELL_STAMP) ## cspell でスペルチェックする（SPELL_FILES で対象を指定）
+	$(RUN) ./$(CSPELL_DIR)/node_modules/.bin/cspell --config ./cspell.config.yaml --no-progress --no-must-find-files --dot --gitignore --exclude ".git/**" $(SPELL_FILES)
 
 .PHONY: clean
 clean: ## ビルド成果物を消す
@@ -106,3 +108,6 @@ $(DRIVER): mise.toml $(wildcard $(DRIVER_SRC)/*.go) $(DRIVER_SRC)/go.mod $(DRIVE
 
 $(DOCCHECK): mise.toml $(wildcard $(DOCCHECK_SRC)/*.go) $(DOCCHECK_SRC)/go.mod
 	cd $(DOCCHECK_SRC) && $(RUN) go build -o '$(CURDIR)/$(DOCCHECK)' .
+
+$(CSPELL_STAMP): $(CSPELL_DIR)/package.json $(CSPELL_DIR)/package-lock.json
+	cd $(CSPELL_DIR) && $(RUN) npm ci --ignore-scripts --no-audit --no-fund

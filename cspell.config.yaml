@@ -7,3 +7,4 @@ dictionaries:
     - project-words
 ignorePaths:
     - 'go.sum'
+    - 'package-lock.json'
