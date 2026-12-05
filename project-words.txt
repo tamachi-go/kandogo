@@ -1,6 +1,5 @@
 kandogo
 tinygo
-rymiyamoto
 XIAO
 Seeed
 uxcell
@@ -76,3 +75,4 @@ govulncheck
 logfmt
 mktemp
 startswith
+AKIA

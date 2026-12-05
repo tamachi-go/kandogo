@@ -9,7 +9,7 @@ Docker は使わない（macOS の Docker からは USB に書き込めないた
 
 ```sh
 brew install mise   # 未導入の場合
-make setup          # go / tinygo / golangci-lint / lefthook / node / shellcheck / shfmt / actionlint を入れ、Git フックを設定
+make setup          # go / tinygo / golangci-lint / lefthook / node / shellcheck / shfmt / actionlint / picotool を入れ、Git フックを設定
 make help           # コマンド一覧
 ```
 
@@ -34,7 +34,7 @@ make help           # コマンド一覧
 | `build-all` | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                 |
 | `flash`     | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                        |
 | `monitor`   | シリアルモニタ                                                                                               |
-| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）                              |
+| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る       |
 | `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる |
 | `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                   |
 | `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                           |

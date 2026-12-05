@@ -4,11 +4,19 @@
 人が見るときも AI に頼むときも、この一覧を使う<br>
 規約そのものは [conventions.md](conventions.md)
 
+## 最初に流すもの
+
+- `make test`・`make lint`・`make build-all`・`make spell`・`make doccheck` がすべて通るか
+- 点検の中で書いたコマンドは、実際に流して動くことを確かめてから一覧や指摘に書く
+
 ## 安全
 
 - ヒーターのゲート（D0）が ON のまま残る経路がないか: パニック・エラーの戻り・起動直後・プローブの抜け・時刻の巻き戻り・ウォッチドッグのリセット
 - [control.md](control.md) の安全の説明と、`internal/safety` などの実際の動き（しきい値・判定の順序・限界）が一致しているか
-- 試験用プログラム（`cmd/heatercheck`）に動かす時間の上限があり、本体に書き込んでもヒーターを回し続けないか
+- シリアル（`println`）の出力が詰まったとき（PC が読まない・スリープなど）に、メインループが止まってゲートが残らないか、ウォッチドッグのリセットまでの間に何が起きるか
+- 試験用プログラム（`cmd/heatercheck` など）に動かす時間の上限があり、本体に書き込んでもヒーターを回し続けないか
+  - 試験用プログラムにはウォッチドッグがないので、止まったときにゲートがどうなるか
+  - 上限が、ブロックする呼び出し（シリアルの出力・`time.Sleep` など）があっても守られるか
 
 ## コード
 
@@ -18,7 +26,7 @@
 
 ## テスト
 
-- 網羅率（`go test -cover ./internal/...`）と、テストのない分岐
+- 網羅率（`mise exec -- go test -cover ./internal/...`）と、テストのない分岐
 - テストが途中で return・`t.Skip` して、確かめたつもりで通っていないか
 - ミューテーション（比較や定数を手で変えてもテストが落ちるか）で弱い箇所を探す
 
@@ -26,20 +34,31 @@
 
 - 見ればわかることの言い直しがないか（[conventions.md](conventions.md#コメント)）
 - 手元にしかないログやファイルへの参照がないか: `git grep -n -e "heat-test" -e "heat-logs" -e "/scratchpad/" -- ':!docs/review-checklist.md'`
+- `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか<br>
+  Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
+- 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか
 - 書いてある数値（温度・時間・周期・ピン）がコードの定数と一致しているか
+- [hardware.md](hardware.md) の部品の値（抵抗・プローブの ROM コードなど）が今の基板と合っているか（人が確かめる）
 - README と docs だけで、セットアップからビルド・書き込み・ログまで動かせるか
+  - 本体ごとに違う設定（`cmd/kandogo/probes.go` のプローブの ROM コードなど）を合わせる手順が抜けていないか
 
 ## セキュリティ・サプライチェーン
 
 - ワークフローの `permissions` が最小か、`actions/checkout` が `persist-credentials: false` か
-- `${{ }}` を `run:` に直接埋め込んでいないか（`env:` で渡す）
-- `.github/workflows/actions.lock`・`mise.lock`・`go.sum`・`tools/_cspell/package-lock.json` が更新に追いついているか
-- 秘密情報が混ざっていないか（履歴も）: `git log -p | grep -iE "token|secret|password"` など
-- 既知の脆弱性がないか: `govulncheck $(./scripts/packages.sh host)` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `govulncheck ./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）
-  - 入れずに版を固定して流すなら `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0`
+- リポジトリの既定のワークフローの権限が read か: `gh api repos/<owner>/<repo>/actions/permissions/workflow --jq .default_workflow_permissions`
+- `${{ }}` を `run:` に直接埋め込んでいないか（`env:` で渡す、`matrix` などの固定値は除く）
+- `.github/workflows/actions.lock`・`mise.lock`・`go.sum`・`tools/_cspell/package-lock.json` が更新に追いついているか<br>
+  確かめ方は [dependency-updates.md](dependency-updates.md#ビルドの整合性) の表
+- 秘密情報が混ざっていないか（履歴も）: `git log -p --all | grep -nE 'ghp_|github_pat_|BEGIN .*PRIVATE KEY|AKIA'` など<br>
+  `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
+- 既知の脆弱性がないか: `mise exec -- sh -c 'go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 $(./scripts/packages.sh host)'` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `mise exec -- go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`
+  - リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる
+  - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ、`tinygo.org/x/drivers`）は govulncheck では見ていないので、drivers の更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
 
 ## CI・ツール
 
 - lint の例外（`.golangci.yml` の除外・`nolint`・`# shellcheck disable=`）が広すぎないか、理由が書いてあるか
 - `renovate.json`・`.github/dependabot.yml` の分担と、コメントや [development.md](development.md#ツールと版の上げ方) の説明が食い違っていないか
 - Makefile のターゲット・lefthook のフック・CI のジョブに、足したファイルやツールの漏れがないか
+  - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
+- 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`
