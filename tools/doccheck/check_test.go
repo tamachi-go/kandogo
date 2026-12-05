@@ -238,6 +238,14 @@ func Foo() {
 	*/
 	_ = x
 }
+
+// Bar 全角のピリオドも見る．
+// 閉じ括弧の前の句点も見る（「止める。」）
+// 閉じ括弧の前の句点も見る（止める。）
+// 閉じ括弧の前も見る (stop.)
+// 閉じ括弧の前の省略記号は許す (e.g.)
+// 句点のない閉じ括弧は許す（止める）
+func Bar() {}
 `,
 			want: []string{
 				"3: comment line should not end with \"。\"",
@@ -245,6 +253,10 @@ func Foo() {
 				"9: comment line should not end with \"。\"",
 				"10: comment line should not end with \"。\"",
 				"11: comment line should not end with \".\"",
+				"16: comment line should not end with \"．\"",
+				"17: comment line should not end with \"。\"",
+				"18: comment line should not end with \"。\"",
+				"19: comment line should not end with \".\"",
 			},
 		},
 		{

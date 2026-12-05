@@ -251,10 +251,13 @@ func (c *checker) checkLines(cm *ast.Comment) {
 	allowedDotSuffixes := []string{"...", "e.g.", "i.e."}
 	start := c.fset.Position(cm.Pos()).Line
 	for i, l := range commentLines(cm) {
-		t := strings.TrimRightFunc(l, unicode.IsSpace)
+		// 「…した。」」「…した。）」のように、句点のあとに閉じ括弧が続くものも見る
+		t := strings.TrimRightFunc(l, func(r rune) bool { return unicode.IsSpace(r) || isClosingBracket(r) })
 		switch {
 		case strings.HasSuffix(t, "。"):
 			c.reportf(start+i, "comment line should not end with %q", "。")
+		case strings.HasSuffix(t, "．"):
+			c.reportf(start+i, "comment line should not end with %q", "．")
 		case strings.HasSuffix(t, ".") && !hasAnySuffix(t, allowedDotSuffixes):
 			c.reportf(start+i, "comment line should not end with %q", ".")
 		}
@@ -272,6 +275,11 @@ func commentLines(cm *ast.Comment) []string {
 	text := strings.TrimSuffix(strings.TrimPrefix(cm.Text, "/*"), "*/")
 
 	return strings.Split(text, "\n")
+}
+
+// isClosingBracket 句点のあとに来うる閉じ括弧・閉じ引用符
+func isClosingBracket(r rune) bool {
+	return strings.ContainsRune(")]}）」』】〕〉》］｝\"'”’", r)
 }
 
 func hasAnySuffix(s string, suffixes []string) bool {
