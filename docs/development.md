@@ -13,6 +13,21 @@ make setup          # go / tinygo / golangci-lint / lefthook / node / shellcheck
 make help           # コマンド一覧
 ```
 
+## VS Code
+
+そのままでは gopls が `machine` などの TinyGo のパッケージを見つけられずにエラーを出し、`build/` の下に TinyGo が作った `.go` ファイルにもエラーを出す<br>
+`make vscode` で、手元の TinyGo と Go に合わせた `.vscode/settings.json`（gitignore 済み）を作る
+
+- 既にあれば上書きせず中身を出すので、見比べて手で合わせる（`make vscode FORCE=1` で上書き）
+- `GOROOT` と Go のパスは版で変わるので、TinyGo か Go を上げたら（`mise.toml` の版を変えたら）流し直す
+- 作る設定と、それぞれが要る理由
+  - `go.toolsEnvVars` の `GOROOT`: `machine` などは TinyGo のキャッシュの GOROOT（`<TinyGo のキャッシュ>/goroot-<ハッシュ>`）にしかない
+  - `go.toolsEnvVars` の `GOOS`・`GOARCH`・`GOFLAGS`: TinyGo がこのボードでビルドするときと同じファイルを選ばせる（値は `tinygo info -json -target <TARGET>` から取る）
+  - `go.toolsEnvVars` の `GOARM`: gopls の既定（7）ではなく TinyGo の値に合わせる
+  - `go.alternateTools` の `go`: mise の shim は mise の Go の `GOROOT` を入れ直して起動し、上の `GOROOT` が効かなくなるので、Go の本体（`mise which go`）を渡す
+  - `gopls` の `build.directoryFilters`: `build/`（lint で TinyGo が作ったファイルのキャッシュ）を読ませない
+  - `search.exclude`: 検索の結果に `build/` を出さない
+
 ## ツールと版の上げ方
 
 - ツールの版は `mise.toml` と `mise.lock` で固定する
@@ -40,6 +55,7 @@ make help           # コマンド一覧
 | `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                           |
 | `fmt`       | gofmt / goimports / shfmt で整形する                                                                         |
 | `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）<br>辞書にない単語は `project-words.txt` に足す     |
+| `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                               |
 | `clean`     | ビルド成果物を消す                                                                                           |
 
 ## ビルドと書き込み
@@ -81,7 +97,7 @@ make help           # コマンド一覧
   - 本体の音（`internal/chime`）と画面の寸法（`internal/screen`）は、確認用プログラムも同じものを使う
   - 確認用プログラムが本体と違う値を意図して使うもの（ポーリングの間隔・LED の PWM・設定の誤りで止まったときの出し方など）は、それぞれの `cmd/` に置く
 - `scripts/`: Makefile から呼ぶスクリプト
-  - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
+  - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出し、`vscode.sh` は VS Code の設定を作る
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
 - `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（句点・段落の中の改行）を確かめるツール
 - `docs/`: このドキュメント
