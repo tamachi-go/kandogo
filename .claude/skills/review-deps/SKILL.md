@@ -13,24 +13,24 @@ argument-hint: "[PR番号 ...]"
 
 - 引数の PR 番号: $ARGUMENTS
 - 引数がなければ `gh pr list --label dependencies --state open` で開いている依存更新 PR をすべて
-- `gh` が PATH になければ Homebrew の場所（`/opt/homebrew/bin/gh` など）のものを使う
 
 ## PR ごとの手順
 
 1. 集める
-   - `gh pr view <番号> --json number,title,state,author,labels,createdAt,body,files,comments`
+   - `gh pr view <番号> --json number,title,state,author,labels,createdAt,commits,body,files`
    - `gh pr diff <番号>`・`gh pr checks <番号>`
-   - 上がった依存ごとの公開日（docs の表のコマンド）とリリースノート・CHANGELOG（`gh release view`・`gh api`）、飛ばした版も含める
+   - 上がった依存ごとの公開日（docs の表のコマンド）とリリースノート・CHANGELOG（`gh release view`・`gh api`）
 2. docs の 3 つの観点ごとに確かめる
-   - 手元でコマンドを流すときは、PR のブランチを別の worktree に取り出して流し、作業中のツリーを変えない
-   - 実機には書き込まない
-     実機の確認が要るなら、結論の「マージの前にすること」に書く
-   - 確かめられなかった観点は、確かめられなかったと書く
+   - 手元でコマンドを流すときは、作業中のツリーを変えないよう、リポジトリの外の一時ディレクトリに PR のブランチの worktree を作って流す（`git fetch origin pull/<番号>/head:review-deps/<番号>` と `git worktree add "$(mktemp -d)/pr-<番号>" review-deps/<番号>`）
+   - 終わったら `git worktree remove <worktree>` と `git branch -D review-deps/<番号>` で片付ける
+   - 新しい版のツールを手元で入れたり動かしたりするかは、docs の待ち期間の節に従う
+   - 実機の確認は [development.md](../../../docs/development.md#実機での確認) に従い、このスキルの中では行わず、マージの前にすることとして書く
 3. 結論と根拠を日本語で、docs の「結論の出し方」の形でまとめてユーザーに示す
 4. PR が開いていれば、コメントを投稿するか聞く
    - 投稿する本文をそのまま見せ、ユーザーの確認を取ってから `gh pr comment <番号> --body-file <ファイル>` で投稿する
    - 本文の先頭に `<!-- review-deps -->` を入れ、次からこのスキルのコメントを見分けられるようにする
-   - 同じ PR にこの印のコメントがすでにあれば、新しく足さずに更新する（`gh api -X PATCH repos/{owner}/{repo}/issues/comments/<id> -F body=@<ファイル>`）か、足すかをユーザーに聞く
+   - 前のコメントの id は `gh api 'repos/{owner}/{repo}/issues/<番号>/comments' --jq '.[] | select(.body | startswith("<!-- review-deps -->")) | .id'` で取る（`gh pr view` の id は PATCH に使えない）
+   - 前のコメントがあれば、新しく足さずに更新する（`gh api -X PATCH 'repos/{owner}/{repo}/issues/comments/<id>' -F body=@<ファイル>`）か、足すかをユーザーに聞く
    - 閉じた・マージ済みの PR には投稿せず、まとめを示すだけにする
 
 PR が複数なら、最後に PR ごとの結論を一覧にする

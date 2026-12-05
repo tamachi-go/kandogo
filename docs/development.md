@@ -102,6 +102,3 @@ make help           # コマンド一覧
 プロジェクトのスキル（`.claude/skills/`）:
 
 - `review-deps`（`/review-deps <PR番号>`）: Renovate・Dependabot の依存更新 PR を [dependency-updates.md](dependency-updates.md) の観点で確かめ、結論と根拠をまとめる
-  PR へのコメントは、内容をユーザーに見せて確認を取ってから投稿する
-  引数がなければ、開いている依存更新 PR をすべて見る
-- 人が手で確かめるときは [dependency-updates.md](dependency-updates.md) を上から見ていけばよい
