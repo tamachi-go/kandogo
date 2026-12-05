@@ -79,3 +79,4 @@ AKIA
 udevadm
 usermod
 dialout
+plugdev

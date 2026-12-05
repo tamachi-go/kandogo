@@ -64,9 +64,10 @@ make help           # コマンド一覧
 - 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi のボードが複数つながっているなど）は中止する
   - `make flash PORT=<シリアルポート>` で指定できる
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
-  - udev ルールは picotool の [udev/60-picotool.rules](https://github.com/raspberrypi/picotool/blob/master/udev/60-picotool.rules) を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
+  - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
+  - このルールは plugdev グループに USB を開かせるので、SSH などデスクトップのログインでないときは `sudo usermod -aG plugdev $USER` も要る
   - libusb-1.0 は Debian / Ubuntu なら `sudo apt install libusb-1.0-0`
-  - `make monitor`・`make log`・`make flash` でシリアルポートを開くには、`sudo usermod -aG dialout $USER` で dialout グループに入り、ログインし直す
+  - `make monitor`・`make log`・`make flash` でシリアルポートを開くには、Debian / Ubuntu なら `sudo usermod -aG dialout $USER` で dialout グループに入る（グループを足したらログインし直す）
 - macOS では `RPI-RP2` ドライブがマウントされないことがあるが、picotool は USB で直接書き込むので問題ない
 
 ## リポジトリの構成
