@@ -135,11 +135,11 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 0.03 ℃/分は minRiseMilliPerMinute より小さい
+			// 0.03 ℃/分は minRiseMilliPerMinute より小さい（残り 2℃ なら約 77 分で maxLeft より短いが、それでも出さない）
 			name: "rising too slowly",
 			runs: []run{{
 				until:  window + measureInterval,
-				target: atsukan,
+				target: startSake + 150 + 2*temperature.Degree,
 				sakeAt: func(elapsed time.Duration) temperature.MilliCelsius {
 					return startSake + seconds(elapsed)/2
 				},
@@ -147,9 +147,25 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 1 m℃/秒（0.06 ℃/分）で残り約 9.7℃ は maxLeft を超える
+			// 0.06 ℃/分は minRiseMilliPerMinute より大きい（残り 2℃ を 2000 秒、1.15 倍で 2300 秒を切り上げる）
+			name: "rising just fast enough",
+			runs: []run{{
+				until: window + measureInterval, target: startSake + 300 + 2*temperature.Degree, sakeAt: linear(startSake, 1),
+			}},
+			want:      39 * time.Minute,
+			wantKnown: true,
+		},
+		{
+			// 1 m℃/秒で残り 5.15℃ は 5922.5 秒で、切り上げてちょうど maxLeft
+			name:      "max",
+			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 5150, sakeAt: linear(startSake, 1)}},
+			want:      maxLeft,
+			wantKnown: true,
+		},
+		{
+			// 1 m℃/秒で残り 5.2℃ は 5980 秒で、切り上げると 100 分になり maxLeft を超える
 			name:      "longer than max",
-			runs:      []run{{until: window + measureInterval, target: atsukan, sakeAt: linear(startSake, 1)}},
+			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 5200, sakeAt: linear(startSake, 1)}},
 			wantKnown: false,
 		},
 		{
@@ -197,6 +213,17 @@ func TestEstimatorLeft(t *testing.T) {
 				target:  atsukan,
 				sakeAt:  steady,
 				waterAt: linear(startSake+2*waterAbove, -steadyRise/2),
+			}},
+			wantKnown: false,
+		},
+		{
+			// 水温が酒温の 0.4 倍の速さでしか上がらない（waterFollowPercent 以下）
+			name: "water rising too slowly",
+			runs: []run{{
+				until:   window + measureInterval,
+				target:  atsukan,
+				sakeAt:  steady,
+				waterAt: linear(startSake+waterAbove, steadyRise*4/10),
 			}},
 			wantKnown: false,
 		},
