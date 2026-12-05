@@ -1,6 +1,7 @@
 name: CI
 
 # ドキュメントや Go のビルドに関係しない設定だけの変更では走らせない
+# ワークフロー（.github/workflows/*.yml）は make lint の actionlint で検査するので除外しない
 on:
   push:
     branches:
@@ -8,7 +9,6 @@ on:
     paths-ignore: &ignore
       - '**/*.md'
       - 'LICENSE'
-      - '.github/workflows/cspell.yml'
       - '.github/dependabot.yml'
       - 'cspell.config.yaml'
       - 'project-words.txt'

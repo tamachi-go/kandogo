@@ -12,6 +12,8 @@ DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 # streetsidesoftware/cspell-action@v9.2.0 が使う版に合わせる
 CSPELL       := npx --yes cspell@10.4.0
+# shfmt の書き方は .editorconfig（タブでインデント）と既定（case の中の分岐は字下げしない、#!/bin/sh から POSIX と判定）で決める
+SH_FILES     := $(wildcard scripts/*.sh)
 
 # mise を有効化していないシェル（lefthook など）からでも固定バージョンのツールを使う
 RUN := mise exec --
@@ -64,16 +66,20 @@ test: ## ホストで動くパッケージをテストする
 	cd $(DRIVER_SRC) && $(RUN) go test ./...
 
 .PHONY: lint
-lint: $(DRIVER) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）
+lint: $(DRIVER) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・shellcheck・shfmt・actionlint
 	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
 	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER='$(CURDIR)/$(DRIVER)' TINYGO_TARGET=$(TARGET) \
 		TINYGO_PACKAGES_DRIVER_CACHE='$(CURDIR)/$(DRIVER_CACHE)' $(RUN) golangci-lint run)
 	cd $(DRIVER_SRC) && $(RUN) golangci-lint run ./...
+	$(RUN) shellcheck $(SH_FILES)
+	$(RUN) shfmt -d $(SH_FILES)
+	$(RUN) actionlint
 
 .PHONY: fmt
-fmt: ## gofmt / goimports で整形する
+fmt: ## gofmt / goimports / shfmt で整形する
 	$(RUN) golangci-lint fmt ./...
 	cd $(DRIVER_SRC) && $(RUN) golangci-lint fmt ./...
+	$(RUN) shfmt -w $(SH_FILES)
 
 .PHONY: spell
 spell: ## cspell でスペルチェックする（SPELL_FILES で対象を指定）

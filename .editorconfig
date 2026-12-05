@@ -1,0 +1,5 @@
+# shfmt はオプションを渡さないとここを読む。親ディレクトリの .editorconfig で結果が変わらないよう root にする
+root = true
+
+[*.sh]
+indent_style = tab
