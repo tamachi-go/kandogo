@@ -37,6 +37,7 @@ XIAO RP2040 で、酒温と水温を測りながらヒーターを制御する�
 ## 必要なもの
 
 - macOS または Linux と [mise](https://mise.jdx.dev/)（ツールはすべて mise で入れる）
+  - 確かめているのは Apple Silicon の macOS と x64 の Linux（CI）だけで、`mise.lock` もこの 2 つのプラットフォームの分しかない
   - Linux では `curl https://mise.run | sh` などで入れる（[mise の導入方法](https://mise.jdx.dev/getting-started.html)）
 - 初回の `make setup` では、mise が `mise.toml` を信頼するか聞くので確かめて許可する（`mise trust`）
 - Linux では picotool の udev ルールと libusb-1.0 も要る（[docs/development.md](docs/development.md#ビルドと書き込み)）

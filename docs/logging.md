@@ -78,7 +78,7 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 
 ### 古いログ（CSV）
 
-- 1f53bbd までの `kandogo` は、状態の行を `log,` で始まる CSV で出していた
+- #29 から、#59 で logfmt に変える前までの `kandogo` のファームウェアは、状態の行を `log,` で始まる CSV で出していた
 - 列は `log,t_s,state,target,water,sake,water_target,duty,on,stop` の順（`t_s` は今の `t`）<br>
   起動時に 1 回だけ出る見出しの行は、つなぎ直しのあいだに出るのでたいてい記録に残らない<br>
   空の列は、上の表でキーを出さないときに当たる

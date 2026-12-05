@@ -57,13 +57,17 @@ make help           # コマンド一覧
 | `kandogo`     | 本体<br>エンコーダーで燗を選び、ボタンで加熱開始、加熱中は経過時間と目標に届くまでの残り時間の見込みを表示、到達でブザーと LED、長押しで中止、保温中の短押しで保温の時間を延長<br>D0 を周期2秒の時間比例で制御し、異常で停止（ボタンで確認）<br>調整用に、温度を測るたびの状態を `msg=state` で始まる logfmt の行でシリアルに出す |
 
 - `encoder` で時計回りに回して位置が減るときは、`internal/board` の `EncoderPinA` と `EncoderPinB` を入れ替える
-- `encoder` のクリック位置の A/B の状態（`internal/board` の `EncoderDetent`）は実機で hh と確認済み
+- `encoder` のクリック位置の A/B の状態（`internal/board` の `EncoderDetent`）は実機で A/B とも High（`quadrature.PhaseAHighBHigh`）と確認済み
   - 違うと向きを変えた直後の 1 クリックがずれる
 - 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）
   - 失敗したら B+R（[README](../README.md#最短の手順)）をしてから再実行する
 - 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi のボードが複数つながっているなど）は中止する
   - `make flash PORT=<シリアルポート>` で指定できる
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
+  - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
+  - このルールは plugdev グループに USB を開かせるので、SSH などデスクトップのログインでないときは `sudo usermod -aG plugdev $USER` も要る
+  - libusb-1.0 は Debian / Ubuntu なら `sudo apt install libusb-1.0-0`
+  - `make monitor`・`make log`・`make flash` でシリアルポートを開くには、Debian / Ubuntu なら `sudo usermod -aG dialout $USER` で dialout グループに入る（グループを足したらログインし直す）
 - macOS では `RPI-RP2` ドライブがマウントされないことがあるが、picotool は USB で直接書き込むので問題ない
 
 ## リポジトリの構成
@@ -85,7 +89,7 @@ make help           # コマンド一覧
 ## lint とフック
 
 - `make setup` で lefthook の pre-commit フックが入る
-  - コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt`（整形した結果もコミットに含める）と `make lint`、ワークフローが変わっていれば `make lint`、Markdown が変わっていれば `make doccheck`、毎回 `make spell` が走る
+  - コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt`（整形した結果もコミットに含める）と `make lint`、ワークフローと lint の結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`tools` の下の `go.mod`・`Makefile`・`mise.toml`）が変わっていれば `make lint`、Markdown が変わっていれば `make doccheck`、毎回 `make spell` が走る
 - CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`）と `make spell`・`make doccheck`（`.github/workflows/cspell.yml`）を流す
   - `ci.yml` は毎回起動し、PR の変更が `*.md` などだけなら make のジョブを飛ばす（判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる

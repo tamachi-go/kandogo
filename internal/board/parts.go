@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	// HeaterPeriod ヒーターの時間比例制御の周期（docs/hardware.md のピン表の D0 の 1〜2 秒）
+	// HeaterPeriod ヒーターの時間比例制御の周期（docs/hardware.md のピン表の D0）
 	//
 	// 湯の温まり方（数分）より十分短く、MOSFET の切り替えが多すぎない長さ
 	HeaterPeriod = 2 * time.Second
