@@ -1,5 +1,6 @@
 name: cSpell
 
+# ci.yml と違い paths-ignore を置かず、*.md だけの変更でも走らせる
 on:
   push:
     branches:
@@ -16,6 +17,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: streetsidesoftware/cspell-action@v9.2.0
+      # lefthook と同じ cspell（tools/_cspell の package-lock.json）で見るため make spell を使う。version は ci.yml と揃える
+      - uses: jdx/mise-action@v5.3.0
         with:
-          config: ./cspell.config.yaml
+          version: 2026.11.14
+      - run: make spell

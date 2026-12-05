@@ -85,7 +85,7 @@ TinyGo のターゲットは `xiao-rp2040`。ドライバは `tinygo.org/x/drive
   - 決まった形のループは lint の `modernize` が指摘するが、自前のソートや重複除去などは拾えないので書くときに気をつける
 - lint（golangci-lint、`default: all`）は `nolint` で黙らせず、コードを直して通す。どうしても必要なときは理由を書く
   - `scripts/*.sh` は shellcheck と shfmt、`.github/workflows/*.yml` は actionlint で `make lint` にかける。`# shellcheck disable=` も同じく理由を書く
-- ツールの版は `mise.toml` と `mise.lock` で固定する。`mise.toml` を変えたら `mise lock` で `mise.lock` も更新してコミットする（CI は `mise lock --check` で古い lock を落とす）。cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
+- ツールの版は `mise.toml` と `mise.lock` で固定する。`mise.toml` を変えたら `mise lock` で `mise.lock` も更新してコミットする（CI は `mise lock --check` で古い lock を落とす）。`mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）。手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる。cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
 - テストは基本的に書く。テーブル駆動にして `t.Parallel()` で並列化する（サブテストも）
   - `t.Setenv` などグローバルな状態を触るため並列にできないものだけ、並列化を外してよい
 

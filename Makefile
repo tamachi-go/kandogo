@@ -12,7 +12,7 @@ DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 DOCCHECK_SRC := tools/doccheck
 DOCCHECK     := $(BUILD_DIR)/tools/doccheck
-# cspell は package-lock.json で間接依存まで固定する（版は .github/workflows/cspell.yml の cspell-action が使う版に合わせる）
+# cspell は package-lock.json で間接依存まで固定する
 # 名前を _ で始めるのは、node_modules に Go のコードを含むパッケージ（flatted）があり、go の ./... から外すため
 CSPELL_DIR   := tools/_cspell
 CSPELL_STAMP := $(CSPELL_DIR)/node_modules/.package-lock.json

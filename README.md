@@ -4,7 +4,7 @@ TinyGoで熱燗をつける湯煎マシン（燗銅壺）
 
 ## 開発環境
 
-ツールのバージョンは [mise](https://mise.jdx.dev/) で固定している（`mise.toml`）。ダウンロード元とチェックサムは `mise.lock` に固定しているので、ツールを上げたら `mise lock` で `mise.lock` も更新する（cspell は `tools/_cspell` の `package-lock.json`）。Docker は使わない（macOS の Docker からは USB に書き込めないため）。
+ツールのバージョンは [mise](https://mise.jdx.dev/) で固定している（`mise.toml`）。ダウンロード元とチェックサムは `mise.lock` に固定しているので、ツールを上げたら `mise lock` で `mise.lock` も更新する（mise は CI の mise-action の `version` 以上で。cspell は `tools/_cspell` の `package-lock.json`）。Docker は使わない（macOS の Docker からは USB に書き込めないため）。
 
 ```sh
 brew install mise   # 未導入の場合
