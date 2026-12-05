@@ -85,6 +85,8 @@ TinyGo のターゲットは `xiao-rp2040`。ドライバは `tinygo.org/x/drive
   - 決まった形のループは lint の `modernize` が指摘するが、自前のソートや重複除去などは拾えないので書くときに気をつける
 - lint（golangci-lint、`default: all`）は `nolint` で黙らせず、コードを直して通す。どうしても必要なときは理由を書く
   - `scripts/*.sh` は shellcheck と shfmt、`.github/workflows/*.yml` は actionlint で `make lint` にかける。`# shellcheck disable=` も同じく理由を書く
+- コミットメッセージは Conventional Commits の形（`<type>(<scope>): <説明>`、type は feat・fix・docs・refactor・test・chore・ci・build・perf・style・revert）で書く
+  - lefthook の commit-msg（`scripts/commit-msg.sh`）で1行目を確かめる。マージ・`Revert "..."`・fixup! などの例外もそこに書いてある
 - テストは基本的に書く。テーブル駆動にして `t.Parallel()` で並列化する（サブテストも）
   - `t.Setenv` などグローバルな状態を触るため並列にできないものだけ、並列化を外してよい
 
