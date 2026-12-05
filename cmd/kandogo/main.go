@@ -62,14 +62,14 @@ func main() {
 	println(telemetry.Header)
 	if restarted {
 		println("restarted by watchdog: heater was stopped, press the button to continue")
-		a.notifyRestart()
+		a.NotifyRestart()
 	}
 
 	// ここから先は halt などで止まり続けるとリセットされる（設定の誤りで止まるのはここより前だけ）
 	startWatchdog()
 	for {
 		machine.Watchdog.Update()
-		a.step(time.Now())
+		a.Step(time.Now())
 		time.Sleep(loopInterval)
 	}
 }

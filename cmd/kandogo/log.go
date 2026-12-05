@@ -1,0 +1,31 @@
+package main
+
+import (
+	"github.com/tamachi-go/kandogo/internal/safety"
+	"github.com/tamachi-go/kandogo/internal/telemetry"
+)
+
+// serialLog loop.Log をシリアル（println）に出す
+//
+// println は USB CDC（machine.Serial）に書き、送信バッファ（TinyGo 0.44 で 512 バイト）に空きができるまで戻らない
+// ホストの DTR も RTS も立っていないとき（ポートを開いていない）は書かずに捨てるので止まらないが、
+// 立ったままホストが読まないとき（ポートを開いたまま読まない、など）はバッファが埋まった時点でメインループが止まる
+// 開いたままケーブルを抜いても同じになる（今の基板のように 24V 側から 5V を給電し、USB を抜いても動き続けるとき）
+// そうなるとゲートは最後の状態のまま残り、watchdogTimeout（3 秒）でチップごとリセットされる
+// cmd/kandogo のほかの println（probes.go・sound.go など）も同じ
+type serialLog struct{}
+
+// Event msg を 1 行で出す
+func (*serialLog) Event(msg string) {
+	println(msg)
+}
+
+// Stopped 止めた理由 reason を 1 行で出す
+func (*serialLog) Stopped(reason safety.Reason) {
+	println("stopped:", reason.String())
+}
+
+// Record r を CSV の 1 行で出す（列は telemetry.Header）
+func (*serialLog) Record(r telemetry.Record) {
+	println(r.Line())
+}
