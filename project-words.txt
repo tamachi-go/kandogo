@@ -63,3 +63,5 @@ tobikiri
 heatercheck
 timeprop
 permille
+caffeinate
+localtime
