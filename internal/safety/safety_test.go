@@ -696,7 +696,7 @@ func TestNotRisingWithDutyDips(t *testing.T) {
 		want Reason
 	}{
 		{
-			// PID が stallMinDuty 前後で揺れ、10 秒ごとに 1 秒だけ下回る
+			// 出力率が stallMinDuty 前後で揺れ、10 秒ごとに 1 秒だけ下回る
 			name: "short dips keep tracking",
 			duty: func(at time.Duration) timeprop.Permille {
 				if at%(10*time.Second) == 0 {
@@ -1149,6 +1149,126 @@ func TestUnknownPhase(t *testing.T) {
 			st = run(&m, base().Add(testStep), maxHeatingTime-testStep, tt.phase, lowDuty, constant(roomTemp))
 			if st.Reason != HeatingTimeout {
 				t.Errorf("reason = %v, want %v", st.Reason, HeatingTimeout)
+			}
+		})
+	}
+}
+
+// allCauses judge の順に並べた、None 以外の止める理由
+func allCauses() []Reason {
+	return []Reason{
+		WaterSensorFault, SakeSensorFault, WaterTooHot, RisingTooFast,
+		NotRising, HeatingTimeout, HoldingTimeout,
+	}
+}
+
+// cause m を r の理由が成り立つ状態にし、judge に渡す stalled を返す
+//
+// 「上昇が急すぎる」と「上がらない」のように Update では同時に起こせない組み合わせもあるので、状態を直接作る
+func cause(t *testing.T, m *Monitor, r Reason) bool {
+	t.Helper()
+
+	switch r {
+	case WaterSensorFault:
+		m.water.failures = maxConsecutiveFailures
+	case SakeSensorFault:
+		m.sake.failures = maxConsecutiveFailures
+	case WaterTooHot:
+		m.water.hasTemp = true
+		m.water.temp = waterLimit
+	case RisingTooFast:
+		m.rise.add(0, roomTemp)
+		m.rise.add(riseWindowSpan, roomTemp+fastRisePerMinute)
+	case NotRising:
+		return true
+	case HeatingTimeout:
+		m.heatingTime = maxHeatingTime
+	case HoldingTimeout:
+		m.holdingTime = maxHoldingTime
+	case None:
+		t.Fatalf("cause(%v): None has no state to cause", r)
+	default:
+		t.Fatalf("cause(%v): unsupported reason", r)
+	}
+	return false
+}
+
+func TestJudgePriority(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		causes []Reason
+		want   Reason
+	}{
+		{name: "nothing", want: None},
+		// 隣り合う順位の組み合わせ（どこを入れ替えても落ちるように）
+		{name: "water fault over sake fault", causes: []Reason{WaterSensorFault, SakeSensorFault}, want: WaterSensorFault},
+		{name: "sake fault over water too hot", causes: []Reason{SakeSensorFault, WaterTooHot}, want: SakeSensorFault},
+		{name: "water too hot over rising too fast", causes: []Reason{WaterTooHot, RisingTooFast}, want: WaterTooHot},
+		{name: "rising too fast over not rising", causes: []Reason{RisingTooFast, NotRising}, want: RisingTooFast},
+		{name: "not rising over heating timeout", causes: []Reason{NotRising, HeatingTimeout}, want: NotRising},
+		{
+			name:   "heating timeout over holding timeout",
+			causes: []Reason{HeatingTimeout, HoldingTimeout}, want: HeatingTimeout,
+		},
+		// センサー異常はほかのどの理由より先
+		{name: "water fault over water too hot", causes: []Reason{WaterSensorFault, WaterTooHot}, want: WaterSensorFault},
+		{
+			name:   "water fault over holding timeout",
+			causes: []Reason{WaterSensorFault, HoldingTimeout}, want: WaterSensorFault,
+		},
+		{name: "sake fault over rising too fast", causes: []Reason{SakeSensorFault, RisingTooFast}, want: SakeSensorFault},
+		{name: "sake fault over heating timeout", causes: []Reason{SakeSensorFault, HeatingTimeout}, want: SakeSensorFault},
+		// 離れた順位の組み合わせ
+		{name: "water too hot over heating timeout", causes: []Reason{WaterTooHot, HeatingTimeout}, want: WaterTooHot},
+		{name: "water too hot over not rising", causes: []Reason{WaterTooHot, NotRising}, want: WaterTooHot},
+		{name: "rising too fast over holding timeout", causes: []Reason{RisingTooFast, HoldingTimeout}, want: RisingTooFast},
+		{name: "not rising over holding timeout", causes: []Reason{NotRising, HoldingTimeout}, want: NotRising},
+		{name: "all at once", causes: allCauses(), want: WaterSensorFault},
+		{name: "all but sensors", causes: allCauses()[2:], want: WaterTooHot},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var m Monitor
+			stalled := false
+			for _, r := range tt.causes {
+				stalled = cause(t, &m, r) || stalled
+			}
+			if got := m.judge(stalled); got != tt.want {
+				t.Errorf("judge(%v) with %v = %v, want %v", stalled, tt.causes, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestWaterFaultOverWaterTooHotThroughUpdate 水温が上限を超えたまま読めなくなったら、Update でもセンサー異常を返す
+func TestWaterFaultOverWaterTooHotThroughUpdate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		water thermometer.Result
+		want  Reason
+	}{
+		{name: "read fails after silence", water: thermometer.Result{Err: errRead}, want: WaterSensorFault},
+		{name: "reads again", water: valid(waterLimit), want: WaterTooHot},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Idle では止めないので、上限の水温を覚えたまま加熱に入れる
+			var m Monitor
+			m.Update(measured(base(), Idle, timeprop.Off, waterLimit))
+			in := Input{
+				Now: base().Add(sensorTimeout), Phase: Heating, Duty: timeprop.Full,
+				Measured: true, Water: tt.water, Sake: valid(roomTemp),
+			}
+			if st := m.Update(in); st.Reason != tt.want {
+				t.Errorf("Update() reason = %v, want %v", st.Reason, tt.want)
 			}
 		})
 	}
