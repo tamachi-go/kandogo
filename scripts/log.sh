@@ -1,18 +1,39 @@
 #!/bin/sh
 # Usage: log.sh
 #
-# ボードのシリアル出力を、各行の先頭に PC の時刻を付けて logs/<日時>[-<NAME>].log に記録する（Ctrl+C か USB を抜くと終わる）
-#   - ポートの決め方は port.sh と同じ（PORT で指定も可）。見つからないときは記録するものがないので中止する
+# ボードのシリアル出力を、各行の先頭に PC の時刻を付けて logs/<日時>[-<LOG_NAME>].log に記録する（Ctrl+C で終わる）
+#   - ポートの決め方は port.sh と同じ（PORT で指定も可）。始めるときに見つからなければ中止する
 #   - 行の形式は「<PC の時刻> <シリアルの1行そのまま>」。時刻はミリ秒までのローカル時刻（例 2026-12-06T13:05:12.345）
 #     ボードの t_s は再起動で 0 に戻るので、前後関係は PC の時刻で見る
+#   - ボードが再起動すると USB ごとつなぎ直しになりポートが一度消えるので、また現れるまで待って同じファイルに追記し続ける
+#     ウォッチドッグなどによる再起動こそ記録に残したいため。前後に「<時刻> # disconnected」「<時刻> # reconnected <ポート>」の行を残す
 #   - 記録中は caffeinate -i で PC をスリープさせない（読み取りが止まるとボードの送信が詰まり、ウォッチドッグで再起動するため）
 #   - 画面には流さない。端末への出力が止まる（スクロールの一時停止など）と読み取りも止まり、同じ詰まりが起き得るため
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 baud=115200
+# つなぎ直しを待つあいだにポートを探す間隔（秒）
+reconnect_poll=1
 
-name=${NAME-}
+# 引数の印の行を出してから、標準入力の各行に時刻を付けてすぐ書き出す（$| = 1）。TinyGo は改行に \r\n を出すので \r を落とす
+# shellcheck disable=SC2016 # perl のコードなのでシェルに展開させない
+stamp='
+	use POSIX qw(strftime);
+	use Time::HiRes qw(time);
+	$| = 1;
+	sub stamped {
+		my $now = time;
+		printf "%s.%03d %s\n", strftime("%Y-%m-%dT%H:%M:%S", localtime $now), ($now - int $now) * 1000, $_[0];
+	}
+	stamped($_) for @ARGV;
+	while (my $line = <STDIN>) {
+		$line =~ s/\r?\n\z//;
+		stamped($line);
+	}
+'
+
+name=${LOG_NAME-}
 case $name in
 *[!A-Za-z0-9_-]*)
 	echo "NAME には英数字・-・_ だけを使ってください: $name" >&2
@@ -20,26 +41,50 @@ case $name in
 	;;
 esac
 
-port=$("$root/scripts/port.sh")
-if [ -z "$port" ]; then
-	echo "ボードのシリアルポートが見つかりません。つないでから再実行するか、PORT=<ポート> で指定してください。" >&2
-	exit 1
-fi
+# held_by <ポート>: ポートを開いているプロセスの PID を空白区切りで出す
+# macOS のシリアルポートは複数のプログラムで同時に開けてしまい、行を取り合って両方の記録が欠けるので、開く前に確かめる
+held_by() {
+	command -v lsof >/dev/null 2>&1 || return 0
+	lsof -t "$1" 2>/dev/null | paste -sd ' ' - || true
+}
 
-# macOS のシリアルポートは複数のプログラムで同時に開けてしまい、行を取り合って両方の記録が欠けるので、先に確かめる
-if command -v lsof >/dev/null 2>&1 && holders=$(lsof -t "$port" 2>/dev/null); then
-	echo "$port はほかのプログラムが開いています（PID: $(echo "$holders" | paste -sd ' ' -)）。閉じてから再実行してください。" >&2
-	exit 1
-fi
+# start_recording <印の行> <画面に出す知らせ>: port を開いて設定し、記録する perl をバックグラウンドで動かす（PID は child）
+# 開いたまま stty する（stty -f で開いて閉じると、最後に閉じたときに設定が戻ることがあり \r が改行になる）
+# 開けない・設定できないときは perl を動かさず、知らせも出さずに 0 以外で終わる
+start_recording() {
+	(
+		exec 3>&2 2>/dev/null
+		exec <"$port" || exit 1
+		exec 2>&3 3>&-
+		stty "$baud" raw -echo 2>/dev/null || exit 1
+		echo "$2" >&2
+		exec perl -e "$stamp" "$1"
+	) >>"$root/$file" &
+	child=$!
+}
 
-if [ ! -r "$port" ]; then
-	echo "$port を開けません（抜けている・権限がないなど）。" >&2
-	exit 1
-fi
-# 開いたまま設定して読む（stty -f で開いて閉じると、最後に閉じたときに設定が戻ることがあり \r が改行になる）
-exec 3<"$port"
-if ! stty "$baud" raw -echo <&3; then
-	echo "$port の設定を変えられません。" >&2
+# find_port: 開いてよいポートを port に入れる。使えないときは 1 を返し、理由を reason（missing / ambiguous / held）と message に入れる
+find_port() {
+	if ! port=$("$root/scripts/port.sh" 2>/dev/null); then
+		reason=ambiguous
+		message="ポートを1つに決められません（Raspberry Pi のポートが複数ある・tinygo ports が失敗したなど）。"
+		return 1
+	fi
+	if [ -z "$port" ] || [ ! -e "$port" ]; then
+		reason=missing
+		message="ボードのシリアルポートが見つかりません。"
+		return 1
+	fi
+	holders=$(held_by "$port")
+	if [ -n "$holders" ]; then
+		reason=held
+		message="$port はほかのプログラムが開いています（PID: ${holders}）。"
+		return 1
+	fi
+}
+
+if ! find_port; then
+	echo "${message}つなぐ・閉じるなどしてから再実行するか、PORT=<ポート> で指定してください。" >&2
 	exit 1
 fi
 
@@ -53,29 +98,59 @@ if ! { : >"$root/$file"; } 2>/dev/null; then
 fi
 set +C
 
-echo "記録中: ${file}（${port}、Ctrl+C で終了。見るには別の端末で tail -f ${file}）"
-# Ctrl+C や USB を抜いたとき（SIGHUP）にも、どこに記録したかを最後に出す
+child=
+caffeinate_pid=
+# 子はバックグラウンドで動かして wait し、止めるときに trap から kill する
+# フォアグラウンドの子を待っている間は trap が動かず、シェルだけに送られたシグナルでは子が残るため
+# （非対話のシェルではバックグラウンドの子は SIGINT を無視するので、Ctrl+C でもここで止める）
+stop() {
+	trap - INT HUP TERM
+	for pid in $child $caffeinate_pid; do
+		kill "$pid" 2>/dev/null || true
+	done
+	exit "$1"
+}
+trap 'stop 130' INT
+trap 'stop 129' HUP
+trap 'stop 143' TERM
 trap 'echo "記録を終えました: $file"' EXIT
-trap 'exit 130' INT
-trap 'exit 129' HUP
-trap 'exit 143' TERM
 
-# caffeinate は macOS にしかないので、なければ付けずに動かす
+# caffeinate は macOS にしかないので、なければ付けずに動かす。-w でこのシェルが終われば一緒に終わる
 if command -v caffeinate >/dev/null 2>&1; then
-	set -- caffeinate -i
-else
-	set --
+	caffeinate -i -w $$ &
+	caffeinate_pid=$!
 fi
 
-# 行ごとに時刻を付けてすぐ書き出す（$| = 1）。TinyGo は改行に \r\n を出すので \r を落とす
-# shellcheck disable=SC2016 # perl のコードなのでシェルに展開させない
-"$@" perl -e '
-	use POSIX qw(strftime);
-	use Time::HiRes qw(time);
-	$| = 1;
-	while (my $line = <STDIN>) {
-		$line =~ s/\r?\n\z//;
-		my $now = time;
-		printf "%s.%03d %s\n", strftime("%Y-%m-%dT%H:%M:%S", localtime $now), ($now - int $now) * 1000, $line;
-	}
-' <&3 3<&- >>"$root/$file"
+start_recording "# connected $port" "記録中: ${file}（${port}、Ctrl+C で終了。見るには別の端末で tail -f ${file}）"
+if ! wait "$child"; then
+	echo "$port を開いて設定できません（権限など）。" >&2
+	child=
+	rm -f "$root/$file"
+	trap - EXIT
+	stop 1
+fi
+
+# ここに来るのはポートが消えたとき（ボードの再起動・USB を抜いたなど）。止めるのは Ctrl+C だけ
+while :; do
+	child=
+	perl -e "$stamp" "# disconnected" </dev/null >>"$root/$file"
+	echo "ポートが消えました（ボードの再起動など）。つなぎ直すのを待っています。" >&2
+
+	# 決められない・使用中のときも、止めるとその後の記録が残らないので待ち続ける（同じ知らせは1回だけ出す）
+	last_reason=
+	while :; do
+		sleep "$reconnect_poll"
+		if ! find_port; then
+			# 見つからないのはつなぎ直しを待っているいつもの状態なので知らせない
+			if [ "$reason" != missing ] && [ "$reason" != "$last_reason" ]; then
+				echo "${message}このまま待ちます（止めるには Ctrl+C、ポートは PORT=<ポート> で指定できる）。" >&2
+			fi
+			last_reason=$reason
+			continue
+		fi
+		start_recording "# reconnected $port" "つなぎ直しました: $port"
+		# 開けなかったとき（現れた直後でまだ使えないなど）は perl が動かず 0 以外で終わるので、待ち続ける
+		wait "$child" && break
+		child=
+	done
+done
