@@ -25,7 +25,7 @@ func (*serialLog) Stopped(reason safety.Reason) {
 	println("stopped:", reason.String())
 }
 
-// Record r を CSV の 1 行で出す（列は telemetry.Header）
+// Record r を logfmt の 1 行で出す（形式は telemetry.Record.Line）
 func (*serialLog) Record(r telemetry.Record) {
 	println(r.Line())
 }

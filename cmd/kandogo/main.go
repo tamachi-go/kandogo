@@ -13,8 +13,6 @@ package main
 import (
 	"machine"
 	"time"
-
-	"github.com/tamachi-go/kandogo/internal/telemetry"
 )
 
 // ピン割り当て（docs/hardware.md のピン表と同じ）
@@ -58,7 +56,6 @@ func main() {
 
 	a := newApp(g)
 	println("kandogo start")
-	println(telemetry.Header)
 	if restarted {
 		println("restarted by watchdog: heater was stopped, press the button to continue")
 		a.NotifyRestart()

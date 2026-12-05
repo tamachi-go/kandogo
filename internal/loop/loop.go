@@ -218,7 +218,7 @@ func (r *Runner[B, P, D]) estimate(now time.Time, status safety.Status) {
 	r.estimator.Add(now, r.panel.Selected().Target, status.Sake.Temp, status.Water.Temp)
 }
 
-// record 測り終えた回の状態を、制御の調整のために記録する（列は telemetry.Header）
+// record 測り終えた回の状態を、制御の調整のために記録する（形式は telemetry.Record.Line）
 func (r *Runner[B, P, D]) record(now time.Time, out heater.Output, status safety.Status) {
 	setpoint, aiming := r.driver.WaterSetpoint()
 	r.dev.Log.Record(telemetry.Record{
