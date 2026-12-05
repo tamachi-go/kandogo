@@ -19,6 +19,7 @@ const (
 	// dutyDivisor Top をこれで割った値を Set してデューティ 50% にする（圧電ブザーは方形波で最も大きく鳴る）
 	dutyDivisor = 2
 
+	// shortBeep / shortGap / reachedCount / alarmBeep 本体の音を確かめるので、cmd/kandogo の sound.go と同じ値にする
 	shortBeep    = 100 * time.Millisecond
 	shortGap     = 100 * time.Millisecond
 	reachedCount = 3

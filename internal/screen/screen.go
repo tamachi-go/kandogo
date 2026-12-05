@@ -1,7 +1,7 @@
 // Package screen 操作画面の状態と温度から、OLED に出す行の文字列を組み立てる
 //
 // 描画は呼び出し側が行うので、machine に依存せずホストでテストできる
-// OLED（128×64）に proggy TinySZ8pt7b を 1 文字 7×10 ピクセル（フォント本来の字送りより 1 ピクセル広げる）で出す前提で、英大文字・数字・記号だけを使う
+// OLED（Width×Height）に proggy TinySZ8pt7b を 1 文字 CharAdvance×LineHeight ピクセルで出す前提で、英大文字・数字・記号だけを使う
 package screen
 
 import (
@@ -16,10 +16,20 @@ import (
 )
 
 const (
-	// Columns 1 行に収まる文字数（128 ピクセル ÷ 7 ピクセル）
-	Columns = 18
-	// Rows 画面に収まる行数（64 ピクセル ÷ 10 ピクセル）
-	Rows = 6
+	// Width OLED の幅（ピクセル）
+	Width = 128
+	// Height OLED の高さ（ピクセル）
+	Height = 64
+	// CharAdvance 1 文字ごとに進める幅（ピクセル）
+	//
+	// フォントの XAdvance（6）のままだと字間が 1 ピクセルしかなく詰まって見えるので、1 ピクセル広げる
+	CharAdvance = 7
+	// LineHeight 行の間隔（ピクセル、フォントの YAdvance）
+	LineHeight = 10
+	// Columns 1 行に収まる文字数
+	Columns = Width / CharAdvance
+	// Rows 画面に収まる行数
+	Rows = Height / LineHeight
 )
 
 const (
@@ -59,7 +69,7 @@ const (
 	stoppedTitle = "STOPPED"
 	confirmHint  = "PRESS BTN TO OK"
 
-	secondsPerMinute = 60
+	secondsPerMinute = int(time.Minute / time.Second)
 	// clockDigits 経過時間の分・秒をゼロ埋めする桁数
 	clockDigits = 2
 )

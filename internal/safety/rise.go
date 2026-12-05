@@ -49,7 +49,6 @@ const (
 	stallResetAfter = time.Minute
 )
 
-// secondsPerMinute 上昇率を秒単位の整数で比べるための 1 分の秒数
 const secondsPerMinute = int64(time.Minute / time.Second)
 
 // sample ある時点の水温
