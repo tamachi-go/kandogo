@@ -10,6 +10,8 @@ UF2          := $(BUILD_DIR)/$(APP).uf2
 DRIVER_SRC   := tools/tinygo-packages-driver
 DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
+DOCCHECK_SRC := tools/doccheck
+DOCCHECK     := $(BUILD_DIR)/tools/doccheck
 # streetsidesoftware/cspell-action@v9.2.0 が使う版に合わせる
 CSPELL       := npx --yes cspell@10.4.0
 # shfmt の書き方は .editorconfig（タブでインデント）と既定（case の中の分岐は字下げしない、#!/bin/sh から POSIX と判定）で決める
@@ -64,13 +66,17 @@ log: ## シリアルの出力を PC の時刻つきで logs/ に記録する（N
 test: ## ホストで動くパッケージをテストする
 	@$(call ON_PACKAGES,host,$(RUN) go test -race)
 	cd $(DRIVER_SRC) && $(RUN) go test ./...
+	cd $(DOCCHECK_SRC) && $(RUN) go test ./...
 
+# golangci-lint の godot はコメントの規約と逆なので、doc コメントの書き出しや行末の句点は tools/doccheck で見る
 .PHONY: lint
-lint: $(DRIVER) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・shellcheck・shfmt・actionlint
+lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck（コメントの規約）・shellcheck・shfmt・actionlint
 	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
 	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER='$(CURDIR)/$(DRIVER)' TINYGO_TARGET=$(TARGET) \
 		TINYGO_PACKAGES_DRIVER_CACHE='$(CURDIR)/$(DRIVER_CACHE)' $(RUN) golangci-lint run)
 	cd $(DRIVER_SRC) && $(RUN) golangci-lint run ./...
+	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint run ./...
+	./$(DOCCHECK) .
 	$(RUN) shellcheck $(SH_FILES)
 	$(RUN) shfmt -d $(SH_FILES)
 	$(RUN) actionlint
@@ -79,6 +85,7 @@ lint: $(DRIVER) ## golangci-lint（ホスト向けと TinyGo 向けを別々に�
 fmt: ## gofmt / goimports / shfmt で整形する
 	$(RUN) golangci-lint fmt ./...
 	cd $(DRIVER_SRC) && $(RUN) golangci-lint fmt ./...
+	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint fmt ./...
 	$(RUN) shfmt -w $(SH_FILES)
 
 .PHONY: spell
@@ -92,3 +99,6 @@ clean: ## ビルド成果物を消す
 # Go を上げたら作り直す（export data の形式が Go の版に依存するため）
 $(DRIVER): mise.toml $(wildcard $(DRIVER_SRC)/*.go) $(DRIVER_SRC)/go.mod $(DRIVER_SRC)/go.sum
 	cd $(DRIVER_SRC) && $(RUN) go build -o '$(CURDIR)/$(DRIVER)' .
+
+$(DOCCHECK): mise.toml $(wildcard $(DOCCHECK_SRC)/*.go) $(DOCCHECK_SRC)/go.mod
+	cd $(DOCCHECK_SRC) && $(RUN) go build -o '$(CURDIR)/$(DOCCHECK)' .

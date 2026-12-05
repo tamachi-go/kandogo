@@ -1,0 +1,73 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestRun(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		files   map[string]string
+		want    string
+		wantErr error
+	}{
+		{
+			name: "no violations",
+			files: map[string]string{
+				"p/p.go": "// Package p 温度を扱う\npackage p\n",
+			},
+		},
+		{
+			name: "violations are reported as file:line",
+			files: map[string]string{
+				"p/p.go":         "// Package p 温度を扱う\npackage p\n\n// Foo は温度を読む\nfunc Foo() {}\n",
+				"cmd/blink/m.go": "// Blink LED を点滅させる。\npackage main\n",
+			},
+			want: "cmd/blink/m.go:1: comment line should not end with \"。\"\n" +
+				"p/p.go:4: doc comment should not put \"は\" after the name\n",
+			wantErr: errViolations,
+		},
+		{
+			name: "skipped directories",
+			files: map[string]string{
+				".git/x.go":         "// Package x は。\npackage x\n",
+				"build/x.go":        "// Package x は。\npackage x\n",
+				"p/testdata/x.go":   "// Package x は。\npackage x\n",
+				"vendor/x/x.go":     "// Package x は。\npackage x\n",
+				"node_modules/x.go": "// Package x は。\npackage x\n",
+				"p/README.md":       "末尾の句点。\n",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			for name, src := range tt.files {
+				path := filepath.Join(root, name)
+				if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var out strings.Builder
+			err := run([]string{root}, &out)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("run() error = %v, want %v", err, tt.wantErr)
+			}
+			if got := strings.ReplaceAll(out.String(), root+string(filepath.Separator), ""); got != tt.want {
+				t.Errorf("run() output =\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}

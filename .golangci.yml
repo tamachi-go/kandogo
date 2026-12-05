@@ -50,6 +50,10 @@ linters:
         linters:
           - funlen
           - goconst
+      # 日本語のコメントの規約を確かめるテストなので、入力のソースに日本語を書く
+      - path: doccheck/.*_test\.go$
+        linters:
+          - gosmopolitan
       # TinyGo のシリアル出力は println で行う（fmt はバイナリが大きくなる）
       - path: ^cmd/
         linters:
