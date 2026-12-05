@@ -59,7 +59,9 @@ const (
 	//
 	// 止めていたあと加熱し直した直後（まだ Add していない）や、酒温が読めない間に前の見込みを出し続けないため
 	staleAfter = 2 * sampleInterval
-	// maxLeft これより長い見込みは出さない（表示の桁と、加熱時間の上限 90 分に合わせる）
+	// maxLeft これより長い見込みは出さない（表示を 2 桁に収める）
+	//
+	// 加熱時間の上限（safety の maxHeatingTime）は見ないので、~95 MIN と出たまま上限で止まりうる
 	maxLeft = 99 * time.Minute
 	// riseHysteresis 見込みが前に出した値よりこれだけ以上増えるまでは、前の値を出し続ける
 	//
@@ -266,6 +268,7 @@ func (s slope) fasterThan(other slope, pct int64) bool {
 //
 // r = (S∞ − S) / τ を解くと、gap だけ上がる時間は −τ × ln(1 − gap / (r × τ))
 // gap が r × τ（この上がり方のまま釣り合う温度までの差）以上なら届かないので false を返す
+// 浮動小数を避ける方針（FPU がない）の例外で、表示用かつ 30 秒に 1 回なので許す
 func (s slope) timeToRise(gap temperature.MilliCelsius) (time.Duration, bool) {
 	// headroom 今の酒温から釣り合う温度までの差（m℃）
 	headroom := float64(s.rise) / float64(s.span) * lossTimeConstant.Seconds()
