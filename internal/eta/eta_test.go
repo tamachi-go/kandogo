@@ -325,6 +325,97 @@ func TestEstimatorLeftStale(t *testing.T) {
 	}
 }
 
+func TestSettle(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		shown      time.Duration
+		shownKnown bool
+		next       time.Duration
+		nextKnown  bool
+		want       time.Duration
+		wantKnown  bool
+	}{
+		{name: "first estimate", next: 43 * time.Minute, nextKnown: true, want: 43 * time.Minute, wantKnown: true},
+		{name: "unknown", shown: 43 * time.Minute, shownKnown: true, want: 0, wantKnown: false},
+		{
+			name: "decrease shows at once", shown: 43 * time.Minute, shownKnown: true,
+			next: 42 * time.Minute, nextKnown: true, want: 42 * time.Minute, wantKnown: true,
+		},
+		{
+			name: "same", shown: 43 * time.Minute, shownKnown: true,
+			next: 43 * time.Minute, nextKnown: true, want: 43 * time.Minute, wantKnown: true,
+		},
+		{
+			name: "small increase keeps the shown", shown: 43 * time.Minute, shownKnown: true,
+			next: 44 * time.Minute, nextKnown: true, want: 43 * time.Minute, wantKnown: true,
+		},
+		{
+			name: "increase by hysteresis shows", shown: 43 * time.Minute, shownKnown: true,
+			next: 43*time.Minute + riseHysteresis, nextKnown: true, want: 43*time.Minute + riseHysteresis, wantKnown: true,
+		},
+		{
+			// -- から戻ったときは前の値を使わない
+			name: "after unknown", shown: 43 * time.Minute, shownKnown: false,
+			next: 44 * time.Minute, nextKnown: true, want: 44 * time.Minute, wantKnown: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, known := settle(tt.shown, tt.shownKnown, tt.next, tt.nextKnown)
+			if got != tt.want || known != tt.wantKnown {
+				t.Errorf("settle(%v, %v, %v, %v) = %v, %v, want %v, %v",
+					tt.shown, tt.shownKnown, tt.next, tt.nextKnown, got, known, tt.want, tt.wantKnown)
+			}
+		})
+	}
+}
+
+// TestEstimatorHysteresis 一定の上がり方で window まで記録し、出している見込みを shown にしたあと、
+// 加熱を始めてから addAt の温度を渡したときに出す見込みを確かめる
+func TestEstimatorHysteresis(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		shown time.Duration
+		addAt time.Duration
+		want  time.Duration
+	}{
+		{
+			// 330 秒で 43.3℃、残り 6.7℃ を 670 秒、1.15 倍で 770.5 秒を切り上げて 13 分（1 分しか増えない）
+			name:  "keeps the shown on small rise",
+			shown: 12 * time.Minute, addAt: window + sampleInterval, want: 12 * time.Minute,
+		},
+		{
+			name: "shows a rise by hysteresis", shown: 11 * time.Minute, addAt: window + sampleInterval, want: 13 * time.Minute,
+		},
+		{
+			// 390 秒で 43.9℃、残り 6.1℃ を 610 秒、1.15 倍で 701.5 秒を切り上げて 12 分
+			// 記録が古くなって -- を出していたので、1 分増えても前の値を使わない
+			name:  "does not keep the shown after stale",
+			shown: 11 * time.Minute, addAt: window + 3*sampleInterval, want: 12 * time.Minute,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var e Estimator
+			addSteady(&e, window)
+			e.left = tt.shown
+			run{target: atsukan, sakeAt: linear(startSake, steadyRise)}.add(&e, tt.addAt)
+			got, known := e.Left(base().Add(tt.addAt))
+			if !known || got != tt.want {
+				t.Errorf("Left() = %v, %v, want %v, true", got, known, tt.want)
+			}
+		})
+	}
+}
+
 func TestEstimatorTimeGoesBack(t *testing.T) {
 	t.Parallel()
 

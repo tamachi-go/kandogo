@@ -52,6 +52,10 @@ const (
 	staleAfter = 2 * sampleInterval
 	// maxLeft これより長い見込みは出さない（表示の桁と、加熱時間の上限 90 分に合わせる）
 	maxLeft = 99 * time.Minute
+	// riseHysteresis 見込みが前に出した値よりこれだけ以上増えるまでは、前の値を出し続ける
+	//
+	// 当てはめの小さな揺れで 43 → 44 → 43 分のように行き来しないため（減るほうはすぐ出す）
+	riseHysteresis = 2 * time.Minute
 )
 
 // sample 記録した酒温と水温 1 組
@@ -74,6 +78,7 @@ type Estimator struct {
 	samples [maxSamples]sample
 	// count samples の先頭から使っている数（古い順）
 	count int
+	// left / known 出している見込みと、見込みを出しているか
 	left  time.Duration
 	known bool
 }
@@ -93,17 +98,35 @@ func (e *Estimator) Add(now time.Time, target, sake, water temperature.MilliCels
 		e.target = target
 	}
 	if e.count > 0 {
-		last := e.samples[e.count-1].at
-		// 時刻が戻ったら記録が当てにならないので最初からやり直す
-		if now.Before(last) {
+		since := now.Sub(e.samples[e.count-1].at)
+		switch {
+		case since < 0:
+			// 時刻が戻ったら記録が当てにならないので最初からやり直す
 			e.Reset()
 			e.target = target
-		} else if now.Sub(last) < sampleInterval {
+		case since < sampleInterval:
 			return
+		case since > staleAfter:
+			// Left が古いとして -- を出していた見込みは、戻ったときに使わない
+			e.known = false
 		}
 	}
 	e.push(sample{at: now, sake: sake, water: water})
-	e.left, e.known = e.estimate()
+	left, known := e.estimate()
+	e.left, e.known = settle(e.left, e.known, left, known)
+}
+
+// settle 出している見込み shown（shownKnown なら出している）と新しい見込み next から、次に出す見込みを返す
+//
+// 増えるほうは riseHysteresis 以上増えたときだけ変え、減るほうはすぐ変える（-- から戻ったときは next をそのまま出す）
+func settle(shown time.Duration, shownKnown bool, next time.Duration, nextKnown bool) (time.Duration, bool) {
+	if !nextKnown {
+		return 0, false
+	}
+	if shownKnown && next > shown && next-shown < riseHysteresis {
+		return shown, true
+	}
+	return next, true
 }
 
 // Left 時刻 now の時点で、見積もった残り時間を分単位に切り上げて返す
