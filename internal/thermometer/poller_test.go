@@ -31,19 +31,20 @@ func TestPoller(t *testing.T) {
 	errNoPresence := errors.New("no presence")
 
 	tests := []struct {
-		name       string
-		interval   time.Duration
-		bit        byte
-		selectErrs []error
-		reads      []byte
-		polls      []poll
+		name          string
+		interval      time.Duration
+		powerBit      byte
+		notConverting int
+		selectErrs    []error
+		reads         []byte
+		polls         []poll
 		// wantWritten 全 Poll のあとにバスへ書いたコマンド
 		wantWritten []byte
 	}{
 		{
 			name:     "reads after conversion time",
 			interval: time.Second,
-			bit:      1,
+			powerBit: 1,
 			reads:    slices.Concat(valid, valid),
 			polls: []poll{
 				{after: 0},
@@ -55,7 +56,7 @@ func TestPoller(t *testing.T) {
 		{
 			name:     "waits interval before next conversion",
 			interval: time.Second,
-			bit:      1,
+			powerBit: 1,
 			reads:    slices.Concat(valid, valid),
 			polls: []poll{
 				{after: 0},
@@ -68,7 +69,7 @@ func TestPoller(t *testing.T) {
 		{
 			name:     "interval shorter than conversion time",
 			interval: time.Millisecond,
-			bit:      1,
+			powerBit: 1,
 			reads:    slices.Concat(valid, valid),
 			polls: []poll{
 				{after: 0},
@@ -82,7 +83,7 @@ func TestPoller(t *testing.T) {
 		{
 			name:     "missing sensor",
 			interval: time.Second,
-			bit:      1,
+			powerBit: 1,
 			reads:    valid,
 			polls: []poll{
 				{after: 0},
@@ -97,7 +98,7 @@ func TestPoller(t *testing.T) {
 		{
 			name:       "select fails while reading one sensor",
 			interval:   time.Second,
-			bit:        1,
+			powerBit:   1,
 			selectErrs: []error{nil, nil, errNoPresence, nil},
 			reads:      valid,
 			polls: []poll{
@@ -114,7 +115,7 @@ func TestPoller(t *testing.T) {
 		{
 			name:       "convert fails every sensor and retries after interval",
 			interval:   time.Second,
-			bit:        1,
+			powerBit:   1,
 			selectErrs: []error{nil, errNoPresence},
 			reads:      slices.Concat(valid, valid),
 			polls: []poll{
@@ -133,9 +134,30 @@ func TestPoller(t *testing.T) {
 			},
 		},
 		{
+			name:          "conversion not started fails every sensor and retries after interval",
+			interval:      time.Second,
+			powerBit:      1,
+			notConverting: convertStartPolls,
+			polls: []poll{
+				{
+					after:  0,
+					wantOK: true,
+					want:   []Result{{Err: ErrNotConverting}, {Err: ErrNotConverting}},
+				},
+				// 前回の値が残るスクラッチパッドは読まない
+				{after: ConversionTime},
+				{
+					after:  time.Second,
+					wantOK: true,
+					want:   []Result{{Err: ErrNotConverting}, {Err: ErrNotConverting}},
+				},
+			},
+			wantWritten: []byte{readPowerSupply, convertT, readPowerSupply, convertT},
+		},
+		{
 			name:     "parasite power fails every sensor and retries after interval",
 			interval: time.Second,
-			bit:      0,
+			powerBit: 0,
 			polls: []poll{
 				{
 					after:  0,
@@ -156,7 +178,12 @@ func TestPoller(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			bus := &fakeBus{bit: tt.bit, selectErrs: slices.Clone(tt.selectErrs), reads: tt.reads}
+			bus := &fakeBus{
+				powerBit:      tt.powerBit,
+				notConverting: tt.notConverting,
+				selectErrs:    slices.Clone(tt.selectErrs),
+				reads:         tt.reads,
+			}
 			p := NewPoller(bus, tt.interval, water, sake)
 			for _, step := range tt.polls {
 				got, ok := p.Poll(start.Add(step.after))
