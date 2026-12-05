@@ -4,7 +4,14 @@
 // 24V のヒーターはつながず、MOSFET のドレインに 5V → 330Ω → LED のダミー負荷をつないで点灯時間の変化を目で確かめる
 // 温度も見ていないので、組み上がった本体（ヒーターつき）には書き込まない
 // 本体に誤って書き込んでもヒーターを回し続けないよう、runLimit（約72秒）で D0 を Low にして止まり、そのあとは Low のまま止まった旨を出し続ける
-// 配線は D0 → 100Ω → MOSFET ゲート（10kΩ で GND へプルダウン）、ソース → GND
+//
+// runLimit はループの経過で数えるので、ループが止まると効かない
+// 切り替わるたびの println は、ポートを開いたままホストが読まないと送信バッファが埋まって戻らない（cmd/kandogo の log.go の serialLog の doc）
+// ON にした直後にそこで詰まっても D0 が High のまま残らないよう、ウォッチドッグ（watchdogTimeout = 3 秒）でチップごとリセットする
+// リセットのあとは最初から回し直さず、D0 を Low のまま止まって、ウォッチドッグで止めた旨を出し続ける
+// 回し直すのは R ボタンか電源の入れ直しのとき
+//
+// 配線は D0 → 1kΩ → MOSFET ゲート（10kΩ で GND へプルダウン）、ソース → GND
 package main
 
 import (
@@ -68,11 +75,18 @@ func (g gate) Off() {
 
 func main() {
 	g := newGate(gatePin)
+	// startWatchdog が印を書き直す前に読む
+	if resetByWatchdog() {
+		stopAfterWatchdog(g)
+	}
 
 	ctrl, err := timeprop.New(controlPeriod)
 	if err != nil {
-		halt(g, err)
+		halt(g, "timeprop", err)
 	}
+
+	// ここから先は Update せずに止まり続けるとリセットされる（halt で止まるのはここより前だけ）
+	startWatchdog(g)
 
 	println("heatercheck: dummy LED load only, never flash to the unit with the heater")
 	println("heatercheck: stops after", int64(runLimit/time.Second), "s")
@@ -96,6 +110,7 @@ func main() {
 func run(ctrl *timeprop.Controller, g gate, hold time.Duration, on bool) bool {
 	start := time.Now()
 	for elapsed := time.Duration(0); elapsed < hold; elapsed = time.Since(start) {
+		machine.Watchdog.Update()
 		next := ctrl.On(time.Now())
 		g.Set(next)
 		if next != on {
@@ -117,10 +132,11 @@ func onOff(on bool) string {
 // halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 //
 // ヒーターが ON のまま止まらないよう、先に g を OFF にする
-func halt(g gate, err error) {
+// ウォッチドッグを動かす前にだけ呼ぶ（動かしたあとに呼ぶとリセットされる）
+func halt(g gate, what string, err error) {
 	g.Off()
 	for {
-		println("timeprop config error (fix controlPeriod in the code, not the wiring):", err.Error())
+		println(what, "config error (fix the constants in cmd/heatercheck, not the wiring):", err.Error())
 		time.Sleep(haltReportInterval)
 	}
 }
@@ -128,10 +144,25 @@ func halt(g gate, err error) {
 // stop 上限まで回し終えたあと、g を OFF にしたまま止まる
 //
 // シリアルモニタを後から開いても止まっているとわかるよう、止めた旨を出し直す
+// ここで println が詰まってもウォッチドッグでリセットされ、stopAfterWatchdog で Low のまま止まる
 func stop(g gate) {
 	g.Off()
 	for {
+		machine.Watchdog.Update()
 		println("heatercheck: stopped after", int64(runLimit/time.Second), "s, D0 stays low (reset to run again)")
+		time.Sleep(haltReportInterval)
+	}
+}
+
+// stopAfterWatchdog ウォッチドッグでリセットされたあと、回し直さずに g を OFF にしたまま止まる
+//
+// リセットのたびに最初から回すと、詰まるたびに ON が繰り返され、runLimit の上限がなくなるため
+// リセットのあとにウォッチドッグが止まっているかに頼らないよう Update を続ける（詰まって再びリセットされても印が残るのでここに戻る）
+func stopAfterWatchdog(g gate) {
+	g.Off()
+	for {
+		machine.Watchdog.Update()
+		println("heatercheck: restarted by watchdog (serial stalled), D0 stays low (reset to run again)")
 		time.Sleep(haltReportInterval)
 	}
 }
