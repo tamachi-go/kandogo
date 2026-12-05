@@ -1,6 +1,6 @@
 // Package telemetry 制御の調整のため、温度を測るたびの状態をシリアルに出す logfmt（key=value を空白で区切る）の 1 行を作る
 //
-// どの行も Prefix で始まるので、シリアルのほかの出力から grep で取り出せる
+// どの行も Marker を含むので、シリアルのほかの出力から grep で取り出せる
 // 浮動小数は使わない（RP2040 に FPU がないため）
 package telemetry
 
@@ -16,8 +16,8 @@ import (
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
-// Prefix 状態の行の先頭のキーと値（slog などの logfmt に合わせ、行の種類を msg に入れる）
-const Prefix = "msg=state"
+// Marker 状態の行の level の次に置くキーと値（slog などの logfmt に合わせ、行の種類を msg に入れる）
+const Marker = "msg=state"
 
 const (
 	// lineCapacity 止めた理由まで入った長めの行が収まる長さ（超えても Builder が伸ばす）
@@ -29,6 +29,12 @@ const (
 	hexDigits     = "0123456789abcdef"
 	nibbleBits    = 4
 	nibbleMask    = 0xf
+	// levelKey / levelInfo / levelWarn 行の重大度（slog などに合わせた名前で、OTel の severity に割り当てられる）
+	//
+	// safety が止めているときだけ levelWarn にする
+	levelKey  = "level="
+	levelInfo = "info"
+	levelWarn = "warn"
 	// readError 温度が読めなかったときの値
 	readError = "err"
 	// tenthOfSecond 経過時間を出す刻み
@@ -62,14 +68,17 @@ type Record struct {
 	Stop safety.Reason
 }
 
-// Line r を Prefix で始まる logfmt の 1 行にする（改行は付けない）
+// Line r を level と Marker で始まる logfmt の 1 行にする（改行は付けない）
 //
 // t は起動からの小数 1 桁の秒（切り捨て）、温度は小数 1 桁の ℃、duty は ‰ で出す
 // 読めなかった温度は err にし、当てはまらない water_target と stop はキーごと出さない
 func (r Record) Line() string {
 	var b strings.Builder
 	b.Grow(lineCapacity)
-	b.WriteString(Prefix)
+	b.WriteString(levelKey)
+	b.WriteString(level(r.Stop))
+	b.WriteByte(' ')
+	b.WriteString(Marker)
 	field(&b, "t", seconds(r.Uptime))
 	quotedField(&b, "state", r.State.String())
 	field(&b, "target", r.Target.FormatTenths())
@@ -84,6 +93,14 @@ func (r Record) Line() string {
 		quotedField(&b, "stop", r.Stop.String())
 	}
 	return b.String()
+}
+
+// level 止めた理由 stop から行の重大度を決める
+func level(stop safety.Reason) string {
+	if stop != safety.None {
+		return levelWarn
+	}
+	return levelInfo
 }
 
 // field b に空白 1 つと key=v を足す（v はクォートの要らない値）

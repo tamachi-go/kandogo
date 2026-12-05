@@ -28,13 +28,13 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   ```text
   2026-12-06T13:05:12.101 # connected /dev/cu.usbmodem1101
   2026-12-06T13:05:12.345 kandogo start
-  2026-12-06T13:05:13.351 msg=state t=83.4 state=heating target=50.0 water=58.6 sake=41.3 water_target=56.5 duty=1000 on=1
+  2026-12-06T13:05:13.351 level=info msg=state t=83.4 state=heating target=50.0 water=58.6 sake=41.3 water_target=56.5 duty=1000 on=1
   2026-12-06T13:12:30.198 water probe: crc mismatch
   2026-12-06T13:12:30.204 stopped: water sensor fault
-  2026-12-06T13:12:30.205 msg=state t=520.3 state=stopped target=50.0 water=err sake=49.8 duty=0 on=0 stop="water sensor fault"
+  2026-12-06T13:12:30.205 level=warn msg=state t=520.3 state=stopped target=50.0 water=err sake=49.8 duty=0 on=0 stop="water sensor fault"
   2026-12-06T13:20:41.002 # disconnected
   2026-12-06T13:20:43.517 # reconnected /dev/cu.usbmodem1101
-  2026-12-06T13:20:44.120 msg=state t=1.5 state=selecting target=50.0 water=61.2 sake=49.8 duty=0 on=0
+  2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=61.2 sake=49.8 duty=0 on=0
   ```
 
 - ボードが再起動する（ウォッチドッグ・リセットなど）と USB ごとつなぎ直しになるので、ポートがまた現れるまで待って同じファイルに追記し続ける<br>
@@ -50,23 +50,24 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 ### 状態の行
 
 - 温度を測るたびに 1 行、[logfmt](https://brandur.org/logfmt)（`key=value` を空白で区切る）で出す<br>
-  先頭はいつも `msg=state` で、ほかの出力（`kandogo start`・`stopped: …`・`water probe: …` などのイベント）と見分ける<br>
+  先頭はいつも `level=<重大度> msg=state` で、`msg=state` でほかの出力（`kandogo start`・`stopped: …`・`water probe: …` などのイベント）と見分ける<br>
   止めた回は、イベントの行（`water probe: …`・`stopped: …`）が先に出て、状態の行が後に出る
 - キーは次の順に並ぶ<br>
   数値に単位は付けない
 
-  | キー           | 値                                                                        |
-  | -------------- | ------------------------------------------------------------------------- |
-  | `msg`          | いつも `state`                                                            |
-  | `t`            | 起動からの秒（小数 1 桁、切り捨て）                                       |
-  | `state`        | `selecting`・`heating`・`holding`・`stopped`                              |
-  | `target`       | 選んでいる燗の目標の酒温（℃、小数 1 桁）                                  |
-  | `water`        | 水温の読み取り（℃、小数 1 桁）<br>読めなかったら `err`                    |
-  | `sake`         | 酒温の読み取り（℃、小数 1 桁）<br>読めなかったら `err`                    |
-  | `water_target` | 狙っている水温（℃、小数 1 桁）<br>狙っていないときはキーごと出さない      |
-  | `duty`         | ヒーターの出力率（‰、0〜1000）                                            |
-  | `on`           | そのときのゲート（`1` が ON、`0` が OFF）                                 |
-  | `stop`         | 止めた理由<br>止めていないときはキーごと出さない                          |
+  | キー           | 値                                                                            |
+  | -------------- | ----------------------------------------------------------------------------- |
+  | `level`        | 重大度<br>ふだんは `info`、安全装置が止めている（`stop` がある）ときは `warn` |
+  | `msg`          | いつも `state`                                                                |
+  | `t`            | 起動からの秒（小数 1 桁、切り捨て）                                           |
+  | `state`        | `selecting`・`heating`・`holding`・`stopped`                                  |
+  | `target`       | 選んでいる燗の目標の酒温（℃、小数 1 桁）                                      |
+  | `water`        | 水温の読み取り（℃、小数 1 桁）<br>読めなかったら `err`                        |
+  | `sake`         | 酒温の読み取り（℃、小数 1 桁）<br>読めなかったら `err`                        |
+  | `water_target` | 狙っている水温（℃、小数 1 桁）<br>狙っていないときはキーごと出さない          |
+  | `duty`         | ヒーターの出力率（‰、0〜1000）                                                |
+  | `on`           | そのときのゲート（`1` が ON、`0` が OFF）                                     |
+  | `stop`         | 止めた理由<br>止めていないときはキーごと出さない                              |
 
 - 値が空か、空白・`=`・`"`・制御文字（改行など）を含むときは `"` で囲む<br>
   中の `"` と `\` と制御文字は Go の文字列リテラルと同じく `\` でエスケープする（`\n`・`\r`・`\t`、ほかの制御文字は `\u00XX`）<br>
@@ -84,6 +85,7 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 ## 解析の例
 
 - 状態の行だけにするには `grep ' msg=state ' logs/<ファイル>.log`<br>
+  安全装置が止めている行だけなら `grep ' level=warn msg=state '`<br>
   そこから 1 つのキーを抜き出すには `grep -o ' water=[^ ]*'` のようにする
 - 時刻が付いた CSV にするには、キーごとに値を拾って並べる<br>
   出ていないキーは空の列になる<br>
@@ -91,7 +93,7 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 
   ```sh
   grep ' msg=state ' logs/<ファイル>.log | perl -ne '
-    BEGIN { @k = qw(t state target water sake water_target duty on stop); print join(",", "pc_time", @k), "\n" }
+    BEGIN { @k = qw(level t state target water sake water_target duty on stop); print join(",", "pc_time", @k), "\n" }
     ($pc) = /^(\S+)/; %v = / (\w+)=("(?:\\.|[^"\\])*"|\S*)/g;
     for (values %v) { s/^"(.*)"$/$1/ and s/\\(.)/$1/g }
     print join(",", $pc, map { $v{$_} // "" } @k), "\n"'
@@ -100,4 +102,5 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 - 元のシリアルの出力だけに戻すには `cut -d ' ' -f 2-`
 - OpenTelemetry に流すときは、OTel Collector の filelog receiver で読み、先頭の PC の時刻を regex_parser で切り出してから、残りを key_value_parser（既定の `=` と空白で区切る）にかければ属性にできる見込み（まだ試していない）<br>
   key_value_parser は `=` のないイベントの行でエラーになるので、先に ` msg=state ` を含む行だけに絞る<br>
+  `level` は severity_parser で OTel の severity に割り当てられる<br>
   key_value_parser は外側の `"` を外すだけで、エスケープの `\` は戻さない（今の値には `\` も `"` もないので困らない）

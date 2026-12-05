@@ -66,47 +66,49 @@ func TestRecordLine(t *testing.T) {
 		{
 			name: "zero value",
 			in:   Record{},
-			want: "msg=state t=0.0 state=selecting target=0.0 water=0.0 sake=0.0 duty=0 on=0",
+			want: "level=info msg=state t=0.0 state=selecting target=0.0 water=0.0 sake=0.0 duty=0 on=0",
 		},
 		{
 			name: "heating",
 			in:   heating,
-			want: "msg=state t=83.4 state=heating target=50.0 water=58.6 sake=41.3 water_target=56.5 duty=1000 on=1",
+			want: "level=info msg=state t=83.4 state=heating target=50.0 water=58.6 sake=41.3 water_target=56.5 duty=1000 on=1",
 		},
 		{
 			name: "water probe error",
 			in:   waterError,
-			want: "msg=state t=83.4 state=heating target=50.0 water=err sake=41.3 water_target=56.5 duty=1000 on=1",
+			want: "level=info msg=state t=83.4 state=heating target=50.0 water=err sake=41.3 water_target=56.5 duty=1000 on=1",
 		},
 		{
 			name: "below zero",
 			in:   belowZero,
-			want: "msg=state t=83.4 state=heating target=50.0 water=-5.1 sake=-0.1 water_target=56.5 duty=1000 on=1",
+			want: "level=info msg=state t=83.4 state=heating target=50.0 water=-5.1 sake=-0.1 water_target=56.5 duty=1000 on=1",
 		},
 		{
 			name: "negative rounding to zero",
 			in:   roundsToZero,
-			want: "msg=state t=83.4 state=heating target=50.0 water=0.0 sake=41.3 water_target=56.5 duty=1000 on=1",
+			want: "level=info msg=state t=83.4 state=heating target=50.0 water=0.0 sake=41.3 water_target=56.5 duty=1000 on=1",
 		},
 		{
 			name: "sake probe error",
 			in:   sakeError,
-			want: "msg=state t=83.4 state=heating target=50.0 water=58.6 sake=err water_target=56.5 duty=1000 on=1",
+			want: "level=info msg=state t=83.4 state=heating target=50.0 water=58.6 sake=err water_target=56.5 duty=1000 on=1",
 		},
 		{
 			name: "both probe errors",
 			in:   bothErrors,
-			want: `msg=state t=83.4 state=stopped target=50.0 water=err sake=err duty=0 on=0 stop="water sensor fault"`,
+			want: `level=warn msg=state t=83.4 state=stopped target=50.0 water=err sake=err duty=0 on=0` +
+				` stop="water sensor fault"`,
 		},
 		{
 			name: "stopped",
 			in:   stopped,
-			want: `msg=state t=83.4 state=stopped target=50.0 water=58.6 sake=41.3 duty=0 on=0 stop="water too hot"`,
+			want: `level=warn msg=state t=83.4 state=stopped target=50.0 water=58.6 sake=41.3 duty=0 on=0` +
+				` stop="water too hot"`,
 		},
 		{
 			name: "negative uptime",
 			in:   Record{Uptime: -time.Second},
-			want: "msg=state t=0.0 state=selecting target=0.0 water=0.0 sake=0.0 duty=0 on=0",
+			want: "level=info msg=state t=0.0 state=selecting target=0.0 water=0.0 sake=0.0 duty=0 on=0",
 		},
 	}
 	for _, tt := range tests {
@@ -115,6 +117,30 @@ func TestRecordLine(t *testing.T) {
 
 			if got := tt.in.Line(); got != tt.want {
 				t.Errorf("Line() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLevel(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		in   safety.Reason
+		want string
+	}{
+		{name: "not stopped", in: safety.None, want: "info"},
+		{name: "water too hot", in: safety.WaterTooHot, want: "warn"},
+		{name: "sensor fault", in: safety.WaterSensorFault, want: "warn"},
+		{name: "holding timeout", in: safety.HoldingTimeout, want: "warn"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := level(tt.in); got != tt.want {
+				t.Errorf("level(%v) = %q, want %q", tt.in, got, tt.want)
 			}
 		})
 	}
