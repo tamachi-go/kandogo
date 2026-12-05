@@ -1,6 +1,5 @@
 name: cSpell
 
-# ci.yml と違い paths-ignore を置かず、*.md だけの変更でも走らせる
 on:
   push:
     branches:
@@ -23,7 +22,7 @@ jobs:
         with:
           version: 2026.11.14
       - run: make spell
-      # ci.yml の make lint は *.md だけの変更では走らないので、docs と README の文章の規約もここで見る
+      # ci.yml の make lint は *.md だけの変更では飛ばすので、docs と README の文章の規約もここで見る
       # make spell が落ちても doccheck の結果を出す
       - if: ${{ !cancelled() }}
         run: make doccheck

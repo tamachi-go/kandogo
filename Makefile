@@ -87,7 +87,7 @@ lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向け�
 	$(RUN) shfmt -d $(SH_FILES)
 	$(RUN) actionlint
 
-# ci.yml の make lint は *.md だけの変更では走らないので、docs の文章は cspell.yml と lefthook でこれを流す
+# ci.yml の make lint は *.md だけの変更では飛ばすので、docs の文章は cspell.yml と lefthook でこれを流す
 .PHONY: doccheck
 doccheck: $(DOCCHECK) ## doccheck だけを流す（コメントと docs・README の文章の規約）
 	./$(DOCCHECK) .

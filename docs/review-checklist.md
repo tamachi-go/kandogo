@@ -61,4 +61,6 @@
 - `renovate.json`・`.github/dependabot.yml` の分担と、コメントや [development.md](development.md#ツールと版の上げ方) の説明が食い違っていないか
 - Makefile のターゲット・lefthook のフック・CI のジョブに、足したファイルやツールの漏れがないか
   - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
+- `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
+- `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`
