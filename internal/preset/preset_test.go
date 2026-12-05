@@ -10,7 +10,7 @@ import (
 func TestAll(t *testing.T) {
 	t.Parallel()
 
-	// CLAUDE.md の「燗のプリセット」と同じ並び・値
+	// docs/control.md の「燗のプリセット」と同じ並び・値
 	want := []Preset{
 		{Name: "HINATAKAN", Target: 30 * temperature.Degree},
 		{Name: "HITOHADA", Target: 35 * temperature.Degree},

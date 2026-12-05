@@ -1,0 +1,99 @@
+# 開発の進め方
+
+コーディング規約は [conventions.md](conventions.md)、点検の項目は [review-checklist.md](review-checklist.md)。
+
+## 開発環境
+
+ツールのバージョンは [mise](https://mise.jdx.dev/) で固定している（`mise.toml`）。Docker は使わない（macOS の Docker からは USB に書き込めないため）。
+
+```sh
+brew install mise   # 未導入の場合
+make setup          # go / tinygo / golangci-lint / lefthook / node / shellcheck / shfmt / actionlint を入れ、Git フックを設定
+make help           # コマンド一覧
+```
+
+## ツールと版の上げ方
+
+- ツールの版は `mise.toml` と `mise.lock` で固定する。ダウンロード元とチェックサムは `mise.lock` に入っている
+- `mise.toml` を変えたら `mise lock` で `mise.lock` も更新してコミットする（CI は `mise lock --check` で古い lock を落とす）
+- `mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）。手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
+- cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
+- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`・`tools/_cspell` の npm・mise-action の `version`）を Renovate（`renovate.json`）が出す。ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
+
+## make のターゲット
+
+| ターゲット  | 内容                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `setup`     | ツールのインストールと Git フックの設定                                                                       |
+| `build`     | `build/<APP>.uf2` をビルドする（`APP=blink`）                                                                 |
+| `build-all` | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                  |
+| `flash`     | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                         |
+| `monitor`   | シリアルモニタ                                                                                                |
+| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）                               |
+| `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない。`GO_TEST_FLAGS` で上書きできる）     |
+| `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                    |
+| `fmt`       | gofmt / goimports / shfmt で整形する                                                                          |
+| `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）。辞書にない単語は `project-words.txt` に足す        |
+| `clean`     | ビルド成果物を消す                                                                                            |
+
+## ビルドと書き込み
+
+| APP           | 内容                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `blink`       | 基板上の LED を点滅させる                                                                                  |
+| `thermo`      | D1 の 1-Wire バス上の DS18B20 を探し、ROM コードと温度を約1秒ごとに出す                                    |
+| `display`     | D4（SDA）/ D5（SCL）の I2C1 につないだ SSD1306 OLED に、約1秒ごとに変わるダミーの温度を出す                |
+| `encoder`     | D8/D9 のロータリーエンコーダーを回すたびに、積算した位置と向きを出す                                       |
+| `encoderled`  | D6 のエンコーダー内蔵の赤 LED を数回点滅させたあと、PWM で明るさをゆっくり上げ下げする                     |
+| `button`      | D10 の決定ボタンを押すと pressed、離すと押していた時間（ms）と押した回数を出す                             |
+| `buzzer`      | D2 の圧電ブザーで操作音・目標到達・異常停止の想定のビープと、2〜5kHz の周波数を順に鳴らす                  |
+| `heatercheck` | D0 のヒーター出力を周期2秒の時間比例制御で ON/OFF し、出力率を 25% 刻みで変える（LED のダミー負荷で確認）。温度を見ないので本体（ヒーターつき）には書き込まない。約72秒で D0 を Low にして止まる |
+| `kandogo`     | 本体。エンコーダーで燗を選び、ボタンで加熱開始、加熱中は経過時間と目標に届くまでの残り時間の見込みを表示、到達でブザーと LED、長押しで中止、保温中の短押しで保温の時間を延長。D0 を周期2秒の時間比例で制御し、異常で停止（ボタンで確認）。調整用に、温度を測るたびの状態を `log,` で始まる CSV 行でシリアルに出す |
+
+- `encoder` で時計回りに回して位置が減るときは、`cmd/encoder` の A 相と B 相のピンを入れ替える
+- `encoder` のクリック位置の A/B の状態（`cmd/encoder` の `detentPhase`）は実機で hh と確認済み。違うと向きを変えた直後の 1 クリックがずれる
+- 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）。失敗したら B+R（[README](../README.md#最短の手順)）をしてから再実行する
+- 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi のボードが複数つながっているなど）は中止する。`make flash PORT=<シリアルポート>` で指定できる
+- Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
+- macOS では `RPI-RP2` ドライブがマウントされないことがあるが、picotool は USB で直接書き込むので問題ない
+
+## リポジトリの構成
+
+- `cmd/<name>`: 動作確認用プログラムとファームウェア（TinyGo でビルド）
+- `internal/...`: 用途ごとのパッケージ。`machine` に依存しないものはホストで `go test`、依存するものは TinyGo 向けに lint する
+- `scripts/`: Makefile から呼ぶスクリプト。`flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出す
+- `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
+- `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）を確かめるツール
+- `docs/`: このドキュメント
+
+## lint とフック
+
+- `make setup` で lefthook の pre-commit フックが入る。コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt`（整形した結果もコミットに含める）と `make lint`、ワークフローが変わっていれば `make lint`、毎回 `make spell` が走る
+- CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`、`*.md` などだけの変更では走らない）と `make spell`（`.github/workflows/cspell.yml`）を流す
+- lint の方針は [conventions.md](conventions.md#lint)
+
+## PR とコミット
+
+- 作業は小さく分けて、それぞれ PR にする。ブランチは `feat/...`・`fix/...`・`docs/...`・`chore/...` のように種類から始める
+- コミットのメッセージと PR のタイトルは日本語の Conventional Commits（例: `fix: 「上がらない」判定を出力ほぼ全開のときだけにする`）。種類は `feat` / `fix` / `docs` / `test` / `refactor` / `chore` / `ci`
+- PR の本文は「## 概要」「## 補足」の日本語
+- push したら CI が通るのを確かめる
+
+## 実機での確認
+
+- 電源・配線・ボタン・ヒーターなどの物理的な操作は人が行う
+- コミット済みのプログラムの書き込み（`make flash`）とログの記録（`make log`）は、人がボードをつないで頼んだときに AI が行ってよい
+- 加熱を伴うテストは、人がその場にいるときだけ行う
+
+## 開発の段階
+
+1. TinyGo環境構築、XIAOのLED点滅
+2. DS18B20 ×2 の読み取り（シリアル出力）
+3. OLED表示、エンコーダー・ボタン・ブザー
+4. ヒーター出力（まずLED＋抵抗のダミー負荷で確認）
+5. 制御ロジックと安全機能
+6. 実機（水マス・ヒーター）で調整
+
+## AI での作業の補助
+
+リポジトリ直下の `CLAUDE.md` は Claude Code が読み込む入口で、作業のたびに要る docs（[conventions.md](conventions.md)・[development.md](development.md)・[hardware.md](hardware.md)・[control.md](control.md)）を取り込み、AI だけに要る注意を足している。決まりはすべて docs に書き、`CLAUDE.md` にだけある決まりは作らない
