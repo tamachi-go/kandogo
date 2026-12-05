@@ -33,8 +33,9 @@ jobs:
       - if: github.event_name == 'pull_request'
         id: diff
         # git diff が失敗したら判定で飛ばさずジョブごと落とすため、パイプにせず変数に受ける
+        # --no-renames は、Go から .md へのリネームで旧名が出ず関係ないと判定されるのを防ぐ
         run: |
-          files=$(git diff --name-only HEAD^1 HEAD)
+          files=$(git diff --no-renames --name-only HEAD^1 HEAD)
           relevant=false
           if grep -qvE '(\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$)' <<<"$files"; then
             relevant=true
@@ -66,11 +67,11 @@ jobs:
         env:
           MAKE_GOAL: ${{ matrix.target }}
 
-  # make が skipped（関係ない変更）なら通し、failure か cancelled なら落とす
+  # 通すのは changes が success で make が success か skipped（関係ない変更）のときだけ
   ci-ok:
     needs: [changes, make]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - if: needs.changes.result != 'success' || (needs.make.result != 'success' && needs.make.result != 'skipped')
         run: exit 1

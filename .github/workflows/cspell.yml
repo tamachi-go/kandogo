@@ -1,6 +1,5 @@
 name: cSpell
 
-# *.md だけの変更でも走らせる
 on:
   push:
     branches:
