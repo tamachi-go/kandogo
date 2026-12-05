@@ -4,6 +4,7 @@ import (
 	"machine"
 	"time"
 
+	"github.com/tamachi-go/kandogo/internal/eta"
 	"github.com/tamachi-go/kandogo/internal/heater"
 	"github.com/tamachi-go/kandogo/internal/preset"
 	"github.com/tamachi-go/kandogo/internal/safety"
@@ -27,6 +28,10 @@ type app struct {
 	presets []preset.Preset
 	panel   *ui.Machine
 	monitor safety.Monitor
+	// estimator 加熱中の酒温から目標に届くまでの残り時間を見積もる
+	//
+	// 止めても記録は消さない（同じ目標で短く止めて加熱し直したときは続きから見積もり、古い記録は eta.Estimator が捨てる）
+	estimator eta.Estimator
 	// duty 前のループからこのループまでゲートを動かしていた出力率（safety に渡す）
 	duty timeprop.Permille
 	// start 起動した時刻（記録の経過時間の起点）
@@ -114,12 +119,21 @@ func (a *app) step(now time.Time) {
 	a.duty = out.Duty
 	if measured {
 		a.record(now, out, status)
+		a.estimate(now, status)
 	}
 
 	perform(action, extended, a.sounds, a.led)
 	if a.display.Due(now) {
-		a.display.Show(now, screen.Render(view(a.panel, a.presets, status, now)))
+		a.display.Show(now, screen.Render(view(a.panel, a.presets, status, &a.estimator, now)))
 	}
+}
+
+// estimate 測り終えた回の酒温・水温 status を、加熱中なら残り時間の見積もりに渡す（読めなかった温度は渡さない）
+func (a *app) estimate(now time.Time, status safety.Status) {
+	if a.panel.State() != ui.Heating || !status.Sake.Valid || !status.Water.Valid {
+		return
+	}
+	a.estimator.Add(now, a.panel.Selected().Target, status.Sake.Temp, status.Water.Temp)
 }
 
 // record 測り終えた回の状態を、制御の調整のために CSV の 1 行でシリアルに出す（列は telemetry.Header）

@@ -82,30 +82,6 @@ func TestRender(t *testing.T) {
 			},
 		},
 		{
-			name: "heating",
-			view: View{State: ui.Heating, Presets: preset.All(), Selected: 2, Sake: sake, Water: water},
-			want: Lines{
-				"HEATING",
-				"NURUKAN   40C",
-				"SAKE  32.5C",
-				"WATER 45.1C",
-				"",
-				"HOLD BTN TO STOP",
-			},
-		},
-		{
-			name: "heating with unreadable sake",
-			view: View{State: ui.Heating, Presets: preset.All(), Selected: 2, Water: water},
-			want: Lines{
-				"HEATING",
-				"NURUKAN   40C",
-				"SAKE  --.-C",
-				"WATER 45.1C",
-				"",
-				"HOLD BTN TO STOP",
-			},
-		},
-		{
 			name: "holding",
 			view: View{
 				State:    ui.Holding,
@@ -127,21 +103,18 @@ func TestRender(t *testing.T) {
 			},
 		},
 		{
-			name: "heating with warm water",
-			view: View{State: ui.Heating, Presets: preset.All(), Selected: 0, Sake: sake, Water: water, WarmWater: true},
-			want: Lines{
-				"HEATING",
-				"HINATAKAN 30C",
-				"SAKE  32.5C",
-				"WATER 45.1C",
-				"WATER TOO WARM",
-				"HOLD BTN TO STOP",
-			},
-		},
-		{
 			// 到達したループ（safety がまだ保温の判定をしていない）は残り時間を出さない
-			name: "warm water and zero left are not shown while holding",
-			view: View{State: ui.Holding, Presets: preset.All(), Selected: 0, Sake: sake, Water: water, WarmWater: true},
+			name: "warm water, heating left and zero left are not shown while holding",
+			view: View{
+				State:            ui.Holding,
+				Presets:          preset.All(),
+				Selected:         0,
+				Sake:             sake,
+				Water:            water,
+				HeatingLeft:      5 * time.Minute,
+				HeatingLeftKnown: true,
+				WarmWater:        true,
+			},
 			want: Lines{
 				"KEEP      00:00",
 				"HINATAKAN 30C",
@@ -242,6 +215,105 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestRenderHeating(t *testing.T) {
+	t.Parallel()
+
+	sake := Reading{Temp: 32500, Valid: true}
+	water := Reading{Temp: 45062, Valid: true}
+
+	tests := []struct {
+		name string
+		view View
+		want Lines
+	}{
+		{
+			name: "heating",
+			view: View{
+				State:            ui.Heating,
+				Presets:          preset.All(),
+				Selected:         2,
+				Sake:             sake,
+				Water:            water,
+				HeatingElapsed:   12*time.Minute + 34*time.Second + 900*time.Millisecond,
+				HeatingLeft:      18 * time.Minute,
+				HeatingLeftKnown: true,
+			},
+			want: Lines{
+				"HEATING   12:34",
+				"NURUKAN   40C",
+				"SAKE  32.5C",
+				"WATER 45.1C",
+				"LEFT  ~18 MIN",
+				"HOLD BTN TO STOP",
+			},
+		},
+		{
+			// 始めてすぐはまだ見積もれない
+			name: "heating just started",
+			view: View{State: ui.Heating, Presets: preset.All(), Selected: 2, Sake: sake, Water: water},
+			want: Lines{
+				"HEATING   00:00",
+				"NURUKAN   40C",
+				"SAKE  32.5C",
+				"WATER 45.1C",
+				"LEFT  --",
+				"HOLD BTN TO STOP",
+			},
+		},
+		{
+			name: "heating with unreadable sake",
+			view: View{
+				State:          ui.Heating,
+				Presets:        preset.All(),
+				Selected:       2,
+				Water:          water,
+				HeatingElapsed: 100 * time.Minute,
+				HeatingLeft:    time.Minute, HeatingLeftKnown: true,
+			},
+			want: Lines{
+				"HEATING   100:00",
+				"NURUKAN   40C",
+				"SAKE  --.-C",
+				"WATER 45.1C",
+				"LEFT  ~1 MIN",
+				"HOLD BTN TO STOP",
+			},
+		},
+		{
+			// 湯が熱すぎることを見込みより優先して知らせる
+			name: "heating with warm water",
+			view: View{
+				State:            ui.Heating,
+				Presets:          preset.All(),
+				Selected:         0,
+				Sake:             sake,
+				Water:            water,
+				HeatingElapsed:   time.Minute,
+				HeatingLeft:      5 * time.Minute,
+				HeatingLeftKnown: true,
+				WarmWater:        true,
+			},
+			want: Lines{
+				"HEATING   01:00",
+				"HINATAKAN 30C",
+				"SAKE  32.5C",
+				"WATER 45.1C",
+				"WATER TOO WARM",
+				"HOLD BTN TO STOP",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := Render(tt.view); got != tt.want {
+				t.Errorf("Render() =\n%q\nwant\n%q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestRenderFitsColumns(t *testing.T) {
 	t.Parallel()
 
@@ -273,11 +345,15 @@ func TestRenderFitsColumns(t *testing.T) {
 						Sake:           r,
 						Water:          r,
 						Elapsed:        999 * time.Minute,
-						HoldingLeft:    999 * time.Minute,
-						HoldingWarning: true,
-						CanExtend:      true,
-						WarmWater:      true,
-						Fault:          ui.Fault{Reason: safety.WaterSensorFault},
+						HeatingElapsed: 999 * time.Minute,
+						// eta は 99 分までしか出さないが、桁の多い値でも収まるか確かめる
+						HeatingLeft:      999 * time.Minute,
+						HeatingLeftKnown: true,
+						HoldingLeft:      999 * time.Minute,
+						HoldingWarning:   true,
+						CanExtend:        true,
+						WarmWater:        true,
+						Fault:            ui.Fault{Reason: safety.WaterSensorFault},
 					}
 					for i, line := range Render(v) {
 						if len(line) > Columns {
@@ -347,6 +423,36 @@ func TestFaultText(t *testing.T) {
 				if len(text) > Columns {
 					t.Errorf("faultText(%+v) %q has %d chars, want at most %d", tt.fault, text, len(text), Columns)
 				}
+			}
+		})
+	}
+}
+
+func TestHeatingLeftLine(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		left  time.Duration
+		known bool
+		want  string
+	}{
+		{name: "unknown", left: 0, known: false, want: "LEFT  --"},
+		{name: "unknown ignores left", left: 3 * time.Minute, known: false, want: "LEFT  --"},
+		{name: "one minute", left: time.Minute, known: true, want: "LEFT  ~1 MIN"},
+		{name: "longest", left: 99 * time.Minute, known: true, want: "LEFT  ~99 MIN"},
+		{name: "three digits", left: 999 * time.Minute, known: true, want: "LEFT  ~999 MIN"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := heatingLeftLine(tt.left, tt.known)
+			if got != tt.want {
+				t.Errorf("heatingLeftLine(%v, %v) = %q, want %q", tt.left, tt.known, got, tt.want)
+			}
+			if len(got) > Columns {
+				t.Errorf("heatingLeftLine(%v, %v) has %d chars, want at most %d", tt.left, tt.known, len(got), Columns)
 			}
 		})
 	}
