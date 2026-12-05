@@ -34,7 +34,7 @@ const (
 	//
 	// 全開で温めているとき、上がり方 r は酒温 S に対して r = (S∞ − S) / lossTimeConstant のように落ちるとみる
 	// （S∞ はヒーターの熱と周りへ逃げる熱が釣り合う温度。酒温が 1℃ 上がると上がり方は 1/lossTimeConstant ℃/分 落ちる）
-	// 実測（heat-test18、20℃ から 55℃）では酒温の上がり方が 25℃ で約 0.62℃/分、53℃ で約 0.30℃/分で、1℃ あたり約 0.011℃/分落ちた（約 90 分）
+	// 実機で 20℃ から 55℃ まで温めたときは酒温の上がり方が 25℃ で約 0.62℃/分、53℃ で約 0.30℃/分で、1℃ あたり約 0.011℃/分落ちた（約 90 分）
 	// internal/bath の熱モデル（nominal）の熱容量 ÷ 逃げる熱でも約 100 分
 	lossTimeConstant = 90 * time.Minute
 	// slowdownPercent 上がり方の落ち方を見込んで求めた時間に、さらに掛ける割合（%）
@@ -59,7 +59,9 @@ const (
 	//
 	// 止めていたあと加熱し直した直後（まだ Add していない）や、酒温が読めない間に前の見込みを出し続けないため
 	staleAfter = 2 * sampleInterval
-	// maxLeft これより長い見込みは出さない（表示の桁と、加熱時間の上限 90 分に合わせる）
+	// maxLeft これより長い見込みは出さない（表示を 2 桁に収める）
+	//
+	// 加熱時間の上限（safety の maxHeatingTime）は見ないので、~95 MIN と出たまま上限で止まりうる
 	maxLeft = 99 * time.Minute
 	// riseHysteresis 見込みが前に出した値よりこれだけ以上増えるまでは、前の値を出し続ける
 	//
@@ -266,6 +268,7 @@ func (s slope) fasterThan(other slope, pct int64) bool {
 //
 // r = (S∞ − S) / τ を解くと、gap だけ上がる時間は −τ × ln(1 − gap / (r × τ))
 // gap が r × τ（この上がり方のまま釣り合う温度までの差）以上なら届かないので false を返す
+// 浮動小数を避ける方針（FPU がない）の例外で、表示用かつ 30 秒に 1 回なので許す
 func (s slope) timeToRise(gap temperature.MilliCelsius) (time.Duration, bool) {
 	// headroom 今の酒温から釣り合う温度までの差（m℃）
 	headroom := float64(s.rise) / float64(s.span) * lossTimeConstant.Seconds()

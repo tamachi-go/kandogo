@@ -179,6 +179,7 @@ func (r *Runner[B, P, D]) Step(now time.Time) {
 
 	// ヒーターは Action のエッジではなく、このループの状態と判定から毎回決める（止めたループですぐ OFF になる）
 	// 順番 2・3: React のあとの状態を読み直し、同じループの status を渡す
+	// Running を誤って常に true にしても、Idle では safety が HeatAllowed=false を返すので出力は変わらない（二重の守り）
 	out := r.driver.Update(heater.Input{
 		Now:      now,
 		Running:  r.panel.State().Phase() != safety.Idle,
