@@ -528,7 +528,7 @@ func TestNewView(t *testing.T) {
 			name: "heating with the left time",
 			setup: func(m *ui.Machine) {
 				heat(m)
-				m.UpdateWater(hot.Temp)
+				m.React(safety.Status{Water: hot}, true, false, start)
 			},
 			st:        safety.Status{Sake: sake, Water: hot},
 			left:      12 * time.Minute,
@@ -551,7 +551,7 @@ func TestNewView(t *testing.T) {
 			name: "holding",
 			setup: func(m *ui.Machine) {
 				heat(m)
-				m.UpdateSake(start.Add(10*time.Minute), nurukan)
+				m.React(safety.Status{Sake: safety.Reading{Temp: nurukan, Valid: true}}, true, false, start.Add(10*time.Minute))
 			},
 			st: safety.Status{
 				Sake:           safety.Reading{Temp: nurukan, Valid: true},

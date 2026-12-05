@@ -9,9 +9,14 @@ import (
 	"github.com/tamachi-go/kandogo/internal/bath"
 	"github.com/tamachi-go/kandogo/internal/debounce"
 	"github.com/tamachi-go/kandogo/internal/preset"
-	"github.com/tamachi-go/kandogo/internal/quadrature"
 	"github.com/tamachi-go/kandogo/internal/safety"
 	"github.com/tamachi-go/kandogo/internal/temperature"
+)
+
+// forward / backward エンコーダーを 1 クリック回したときの RotateBy の steps
+const (
+	forward  = 1
+	backward = -1
 )
 
 // startTime テストで使う起動時刻を返す（グローバル変数を避けるため関数にしている）
@@ -25,15 +30,15 @@ type event struct {
 	apply func(m *Machine, now time.Time) Action
 }
 
-func rotate(step quadrature.Step) event {
+func rotate(steps int) event {
 	return event{apply: func(m *Machine, _ time.Time) Action {
-		m.Rotate(step)
+		m.RotateBy(steps)
 		return NoAction
 	}}
 }
 
-func rotateTimes(step quadrature.Step, count int) []event {
-	return slices.Repeat([]event{rotate(step)}, count)
+func rotateTimes(steps, count int) []event {
+	return slices.Repeat([]event{rotate(steps)}, count)
 }
 
 func press(after time.Duration) event {
@@ -56,20 +61,20 @@ func tick(after time.Duration) event {
 
 func sake(after time.Duration, t temperature.MilliCelsius) event {
 	return event{after: after, apply: func(m *Machine, now time.Time) Action {
-		return m.UpdateSake(now, t)
+		return m.updateSake(now, t)
 	}}
 }
 
 func water(after time.Duration, t temperature.MilliCelsius) event {
 	return event{after: after, apply: func(m *Machine, _ time.Time) Action {
-		m.UpdateWater(t)
+		m.updateWater(t)
 		return NoAction
 	}}
 }
 
 func holdingWarning(warning bool) event {
 	return event{apply: func(m *Machine, _ time.Time) Action {
-		return m.UpdateHolding(warning)
+		return m.updateHolding(warning)
 	}}
 }
 
@@ -121,39 +126,39 @@ func TestMachine(t *testing.T) {
 		// 選択
 		{
 			name:   "forward selects hotter",
-			events: rotateTimes(quadrature.Forward, 2),
+			events: rotateTimes(forward, 2),
 			want:   result{state: Selecting, name: "NURUKAN"},
 		},
 		{
 			name:   "forward then backward",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 3), rotateTimes(quadrature.Backward, 1)),
+			events: slices.Concat(rotateTimes(forward, 3), rotateTimes(backward, 1)),
 			want:   result{state: Selecting, name: "NURUKAN"},
 		},
 		{
 			name:   "stops at the first",
-			events: rotateTimes(quadrature.Backward, 2),
+			events: rotateTimes(backward, 2),
 			want:   result{state: Selecting, name: "HINATAKAN"},
 		},
 		{
 			name:   "stops at the last",
-			events: rotateTimes(quadrature.Forward, 10),
+			events: rotateTimes(forward, 10),
 			want:   result{state: Selecting, name: "TOBIKIRI"},
 		},
 		{
 			name:   "backward from the last",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 10), rotateTimes(quadrature.Backward, 1)),
+			events: slices.Concat(rotateTimes(forward, 10), rotateTimes(backward, 1)),
 			want:   result{state: Selecting, name: "ATSUKAN"},
 		},
-		{name: "none step does not move", events: []event{rotate(quadrature.None)}, want: result{name: "HINATAKAN"}},
+		{name: "none step does not move", events: []event{rotate(0)}, want: result{name: "HINATAKAN"}},
 		// 決定
 		{
 			name:   "press starts heating",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0)}),
+			events: slices.Concat(rotateTimes(forward, 2), []event{press(0)}),
 			want:   result{state: Heating, name: "NURUKAN", actions: []Action{StartHeating}},
 		},
 		{
 			name:   "rotation while heating is ignored",
-			events: slices.Concat([]event{press(0)}, rotateTimes(quadrature.Forward, 2)),
+			events: slices.Concat([]event{press(0)}, rotateTimes(forward, 2)),
 			want:   result{state: Heating, name: "HINATAKAN", actions: []Action{StartHeating}},
 		},
 		// 起動時の押しっぱなし
@@ -213,9 +218,9 @@ func TestMachine(t *testing.T) {
 		},
 		{
 			name: "abort keeps the selection and allows deciding again",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{
+			events: slices.Concat(rotateTimes(forward, 2), []event{
 				press(0), release(100 * ms), press(200 * ms), tick(1200 * ms), release(1300 * ms),
-				rotate(quadrature.Forward), press(2000 * ms),
+				rotate(forward), press(2000 * ms),
 			}),
 			want: result{
 				state: Heating, name: "JOKAN", actions: []Action{StartHeating, stopped, StartHeating},
@@ -242,23 +247,23 @@ func TestMachine(t *testing.T) {
 		{
 			name: "rotation while holding is ignored",
 			events: slices.Concat([]event{press(0), sake(1000*ms, 30*temperature.Degree)},
-				rotateTimes(quadrature.Forward, 2)),
+				rotateTimes(forward, 2)),
 			want: result{state: Holding, name: "HINATAKAN", actions: []Action{StartHeating, reached}},
 		},
 		// 到達
 		{
 			name:   "below the target keeps heating",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0), sake(1000*ms, nurukan-1)}),
+			events: slices.Concat(rotateTimes(forward, 2), []event{press(0), sake(1000*ms, nurukan-1)}),
 			want:   result{state: Heating, name: "NURUKAN", actions: []Action{StartHeating}},
 		},
 		{
 			name:   "reaching exactly the target",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0), sake(1000*ms, nurukan)}),
+			events: slices.Concat(rotateTimes(forward, 2), []event{press(0), sake(1000*ms, nurukan)}),
 			want:   result{state: Holding, name: "NURUKAN", actions: []Action{StartHeating, reached}},
 		},
 		{
 			name: "reached action only once",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{
+			events: slices.Concat(rotateTimes(forward, 2), []event{
 				press(0), sake(1000*ms, nurukan), sake(2000*ms, nurukan+temperature.Degree),
 				sake(3000*ms, nurukan-temperature.Degree), sake(4000*ms, nurukan),
 			}),
@@ -306,12 +311,12 @@ func TestMachineSelectedIndex(t *testing.T) {
 		want   int
 	}{
 		{name: "initial", want: 0},
-		{name: "forward", events: rotateTimes(quadrature.Forward, 2), want: 2},
-		{name: "stops at the last", events: rotateTimes(quadrature.Forward, 10), want: 5},
-		{name: "stops at the first", events: rotateTimes(quadrature.Backward, 1), want: 0},
+		{name: "forward", events: rotateTimes(forward, 2), want: 2},
+		{name: "stops at the last", events: rotateTimes(forward, 10), want: 5},
+		{name: "stops at the first", events: rotateTimes(backward, 1), want: 0},
 		{
 			name:   "kept while heating",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 3), []event{press(0)}, rotateTimes(quadrature.Forward, 1)),
+			events: slices.Concat(rotateTimes(forward, 3), []event{press(0)}, rotateTimes(forward, 1)),
 			want:   3,
 		},
 	}
@@ -591,7 +596,7 @@ func TestMachineStop(t *testing.T) {
 		},
 		{
 			name:      "rotation while stopped is ignored",
-			events:    slices.Concat([]event{stop(0, hot, false)}, rotateTimes(quadrature.Forward, 2)),
+			events:    slices.Concat([]event{stop(0, hot, false)}, rotateTimes(forward, 2)),
 			want:      result{state: Stopped, name: "HINATAKAN", actions: []Action{alarm}},
 			wantFault: hot,
 		},
@@ -766,7 +771,7 @@ func TestMachineWarmWaterEachPreset(t *testing.T) {
 			t.Run(ps.Name+"/"+tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				events := append(rotateTimes(quadrature.Forward, i), press(0), water(1000*ms, tt.water))
+				events := append(rotateTimes(forward, i), press(0), water(1000*ms, tt.water))
 				if _, m := run(false, events); m.WarmWater() != tt.want {
 					t.Errorf("WarmWater() at water %v = %t, want %t", tt.water, m.WarmWater(), tt.want)
 				}
@@ -868,15 +873,15 @@ func TestMachineExtendHolding(t *testing.T) {
 	}
 }
 
-// rotateOneByOne RotateBy を入れる前に cmd/kandogo で行っていたのと同じく、steps の向きに Rotate を |steps| 回呼ぶ
+// rotateOneByOne steps の向きに 1 クリックずつ |steps| 回 RotateBy を呼ぶ
 func rotateOneByOne(m *Machine, steps int) {
-	step := quadrature.Forward
+	step := forward
 	if steps < 0 {
-		step = quadrature.Backward
+		step = backward
 		steps = -steps
 	}
 	for range steps {
-		m.Rotate(step)
+		m.RotateBy(step)
 	}
 }
 
@@ -894,18 +899,18 @@ func TestMachineRotateBy(t *testing.T) {
 		{name: "forward many", steps: 3, want: 3},
 		{name: "stops at the last", steps: 10, want: 5},
 		{name: "stops at the first", steps: -1, want: 0},
-		{name: "backward", events: rotateTimes(quadrature.Forward, 4), steps: -2, want: 2},
-		{name: "backward past the first", events: rotateTimes(quadrature.Forward, 2), steps: -10, want: 0},
-		{name: "forward from the last", events: rotateTimes(quadrature.Forward, 5), steps: 1, want: 5},
+		{name: "backward", events: rotateTimes(forward, 4), steps: -2, want: 2},
+		{name: "backward past the first", events: rotateTimes(forward, 2), steps: -10, want: 0},
+		{name: "forward from the last", events: rotateTimes(forward, 5), steps: 1, want: 5},
 		{
 			name:   "ignored while heating",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 2), []event{press(0)}),
+			events: slices.Concat(rotateTimes(forward, 2), []event{press(0)}),
 			steps:  2,
 			want:   2,
 		},
 		{
 			name:   "ignored while stopped",
-			events: slices.Concat(rotateTimes(quadrature.Forward, 1), []event{stop(0, Fault{Watchdog: true}, false)}),
+			events: slices.Concat(rotateTimes(forward, 1), []event{stop(0, Fault{Watchdog: true}, false)}),
 			steps:  -1,
 			want:   1,
 		},
@@ -922,7 +927,7 @@ func TestMachineRotateBy(t *testing.T) {
 			_, want := run(false, tt.events)
 			rotateOneByOne(want, tt.steps)
 			if got.SelectedIndex() != want.SelectedIndex() || got.State() != want.State() {
-				t.Errorf("RotateBy(%d) = (%d, %v), Rotate one by one = (%d, %v)",
+				t.Errorf("RotateBy(%d) = (%d, %v), one by one = (%d, %v)",
 					tt.steps, got.SelectedIndex(), got.State(), want.SelectedIndex(), want.State())
 			}
 		})
@@ -937,7 +942,7 @@ func TestMachinePresets(t *testing.T) {
 		events []event
 	}{
 		{name: "initial"},
-		{name: "after rotating", events: rotateTimes(quadrature.Forward, 3)},
+		{name: "after rotating", events: rotateTimes(forward, 3)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -963,12 +968,12 @@ func reactOneByOne(m *Machine, st safety.Status, measured, buttonHeld bool, now 
 		stopped = action != NoAction
 	}
 	if measured && st.Water.Valid {
-		m.UpdateWater(st.Water.Temp)
+		m.updateWater(st.Water.Temp)
 	}
 	if measured && st.Sake.Valid {
-		action |= m.UpdateSake(now, st.Sake.Temp)
+		action |= m.updateSake(now, st.Sake.Temp)
 	}
-	return action | m.UpdateHolding(st.HoldingWarning), stopped
+	return action | m.updateHolding(st.HoldingWarning), stopped
 }
 
 func TestMachineReact(t *testing.T) {
