@@ -1,6 +1,8 @@
 # 点検の項目
 
-全体を点検するときに見る観点。人が見るときも AI に頼むときも、この一覧を使う。規約そのものは [conventions.md](conventions.md)。
+全体を点検するときに見る観点<br>
+人が見るときも AI に頼むときも、この一覧を使う<br>
+規約そのものは [conventions.md](conventions.md)
 
 ## 安全
 
@@ -33,7 +35,8 @@
 - `${{ }}` を `run:` に直接埋め込んでいないか（`env:` で渡す）
 - `.github/workflows/actions.lock`・`mise.lock`・`go.sum`・`tools/_cspell/package-lock.json` が更新に追いついているか
 - 秘密情報が混ざっていないか（履歴も）: `git log -p | grep -iE "token|secret|password"` など
-- 既知の脆弱性がないか: `govulncheck $(./scripts/packages.sh host)` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `govulncheck ./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）。入れずに版を固定して流すなら `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0`
+- 既知の脆弱性がないか: `govulncheck $(./scripts/packages.sh host)` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `govulncheck ./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）
+  - 入れずに版を固定して流すなら `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0`
 
 ## CI・ツール
 

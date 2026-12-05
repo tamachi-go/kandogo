@@ -76,7 +76,7 @@ test: ## ホストで動くパッケージをテストする（並びは毎回�
 
 # golangci-lint の godot はコメントの規約と逆なので、doc コメントの書き出しや行末の句点は tools/doccheck で見る
 .PHONY: lint
-lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck（コメントの規約）・shellcheck・shfmt・actionlint
+lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck（コメントと文章の規約）・shellcheck・shfmt・actionlint
 	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
 	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER='$(CURDIR)/$(DRIVER)' TINYGO_TARGET=$(TARGET) \
 		TINYGO_PACKAGES_DRIVER_CACHE='$(CURDIR)/$(DRIVER_CACHE)' $(RUN) golangci-lint run)
@@ -86,6 +86,11 @@ lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向け�
 	$(RUN) shellcheck $(SH_FILES)
 	$(RUN) shfmt -d $(SH_FILES)
 	$(RUN) actionlint
+
+# ci.yml の make lint は *.md だけの変更では走らないので、docs の文章は cspell.yml と lefthook でこれを流す
+.PHONY: doccheck
+doccheck: $(DOCCHECK) ## doccheck だけを流す（コメントと docs・README の文章の規約）
+	./$(DOCCHECK) .
 
 .PHONY: fmt
 fmt: ## gofmt / goimports / shfmt で整形する

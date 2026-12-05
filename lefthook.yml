@@ -15,5 +15,8 @@ pre-commit:
         - "*.sh"
         - ".github/workflows/*.yml"
       run: make lint
+    doccheck:
+      glob: "*.md"
+      run: make doccheck
     spell:
       run: make spell

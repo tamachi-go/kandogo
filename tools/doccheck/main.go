@@ -1,9 +1,11 @@
-// Doccheck docs/conventions.md のコメントの規約のうち、機械的に見られるものを確かめる
+// Doccheck docs/conventions.md のコメントと文章の書き方の規約のうち、機械的に見られるものを確かめる
 //
 // golangci-lint の godot は文末に「.」を求める逆の規約なので無効にしてあり、代わりにこれで見る
 //   - doc コメントの最初の行は識別子名から書き始め、空白 1 つのあとに説明を続ける（助詞や「、」「:」を挟まない）
 //   - コメントの行末に「。」や「.」を付けない
 //   - 数字と ℃ の間に空白を入れない
+//
+// Markdown（README.md・CLAUDE.md・docs/ など）は、「。」を使わず文の終わりを改行にしているかと、段落の中の改行が <br> かを見る
 //
 // 使い方: doccheck [ディレクトリ ...]（省略時は .）。違反を「ファイル:行: 内容」で出し、あれば終了コード 1 で終わる
 package main
@@ -55,7 +57,7 @@ func run(dirs []string, out io.Writer) error {
 	return nil
 }
 
-// checkDir dir 以下の .go ファイルをすべて確かめる
+// checkDir dir 以下の .go と .md のファイルをすべて確かめる
 func checkDir(dir string) ([]issue, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
@@ -68,7 +70,7 @@ func checkDir(dir string) ([]issue, error) {
 	defer func() { _ = root.Close() }() // 読むだけなので閉じるときのエラーは結果に関わらない
 
 	fsys := root.FS()
-	names, err := goFiles(fsys)
+	names, err := sourceFiles(fsys)
 	if err != nil {
 		return nil, fmt.Errorf("walk %s: %w", dir, err)
 	}
@@ -78,8 +80,14 @@ func checkDir(dir string) ([]issue, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)
 		}
+		filename := filepath.Join(dir, filepath.FromSlash(name))
+		if strings.HasSuffix(name, ".md") {
+			issues = append(issues, checkMarkdown(filename, src)...)
+
+			continue
+		}
 		pkgDir := filepath.Base(filepath.Join(absDir, filepath.FromSlash(path.Dir(name))))
-		found, err := checkSource(filepath.Join(dir, filepath.FromSlash(name)), pkgDir, src)
+		found, err := checkSource(filename, pkgDir, src)
 		if err != nil {
 			return nil, err
 		}
@@ -89,11 +97,11 @@ func checkDir(dir string) ([]issue, error) {
 	return issues, nil
 }
 
-// goFiles fsys の中の .go ファイル
+// sourceFiles fsys の中の .go と .md のファイル
 //
 // 隠しディレクトリ・build・testdata・vendor・node_modules は見ない
 // fsys は os.Root から作るので、外を指すシンボリックリンクはたどらない
-func goFiles(fsys fs.FS) ([]string, error) {
+func sourceFiles(fsys fs.FS) ([]string, error) {
 	var names []string
 	err := fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
 		switch {
@@ -101,7 +109,7 @@ func goFiles(fsys fs.FS) ([]string, error) {
 			return err
 		case d.IsDir() && name != "." && skipDir(d.Name()):
 			return fs.SkipDir
-		case !d.IsDir() && strings.HasSuffix(name, ".go"):
+		case !d.IsDir() && (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".md")):
 			names = append(names, name)
 		}
 

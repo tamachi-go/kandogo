@@ -1,13 +1,16 @@
 # kandogo
 
-TinyGoで熱燗をつける湯煎マシン（燗銅壺）。XIAO RP2040 で、酒温と水温を測りながらヒーターを制御する個人開発プロジェクト。
+TinyGoで熱燗をつける湯煎マシン（燗銅壺）<br>
+XIAO RP2040 で、酒温と水温を測りながらヒーターを制御する個人開発プロジェクト
 
 ## 必要なもの
 
-- macOS または Linux と [mise](https://mise.jdx.dev/)（ツールはすべて mise で入れる）。Linux では `curl https://mise.run | sh` などで入れる（[mise の導入方法](https://mise.jdx.dev/getting-started.html)）
+- macOS または Linux と [mise](https://mise.jdx.dev/)（ツールはすべて mise で入れる）
+  - Linux では `curl https://mise.run | sh` などで入れる（[mise の導入方法](https://mise.jdx.dev/getting-started.html)）
 - 初回の `make setup` では、mise が `mise.toml` を信頼するか聞くので確かめて許可する（`mise trust`）
 - Linux では picotool の udev ルールと libusb-1.0 も要る（[docs/development.md](docs/development.md#ビルドと書き込み)）
-- Seeed XIAO RP2040 と USB ケーブル。本体を組むときの部品と配線は [docs/hardware.md](docs/hardware.md)
+- Seeed XIAO RP2040 と USB ケーブル
+  - 本体を組むときの部品と配線は [docs/hardware.md](docs/hardware.md)
 
 ## 最短の手順
 
@@ -21,8 +24,10 @@ make flash APP=kandogo # 本体のファームウェアを書き込む
 make log               # 本体のシリアルの出力を PC の時刻つきで logs/ に記録する
 ```
 
-- 初回（工場出荷時のファームウェア）は BOOTSEL モードにしてから `make flash` する。B ボタンを押したまま R ボタンを押して離し、B を離す
-- `APP` に指定できるプログラムと書き込みの注意は [docs/development.md](docs/development.md#ビルドと書き込み)。`heatercheck` は本体（ヒーターつき）には書き込まない
+- 初回（工場出荷時のファームウェア）は BOOTSEL モードにしてから `make flash` する
+  - B ボタンを押したまま R ボタンを押して離し、B を離す
+- `APP` に指定できるプログラムと書き込みの注意は [docs/development.md](docs/development.md#ビルドと書き込み)
+  - `heatercheck` は本体（ヒーターつき）には書き込まない
 - ログの形式と解析は [docs/logging.md](docs/logging.md)
 
 ## ドキュメント
