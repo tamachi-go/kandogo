@@ -17,8 +17,6 @@ const (
 	i2cFrequency = 400 * machine.KHz
 	// displayAddress モジュールの I2C アドレス（ドライバの既定は 0x3D なので明示する）
 	displayAddress = 0x3C
-	displayWidth   = 128
-	displayHeight  = 64
 
 	// renderInterval 組み立てで文字列をアロケーションするので、毎ループではなくこの間隔にする
 	renderInterval = 50 * time.Millisecond
@@ -31,15 +29,8 @@ const (
 
 	// textLeft などの座標はピクセル単位で、y は文字のベースライン
 	textLeft = 0
-	// charAdvance 1 文字ごとに x を進める幅
-	//
-	// フォントの XAdvance（6）のままだと字間が 1 ピクセルしかなく詰まって見えるので、1 ピクセル広げる
-	// screen.Columns はこの幅で 128 ピクセルに収まる文字数にしている
-	charAdvance = 7
 	// firstBaseline 1 行目のベースライン（フォントのベースラインより上の高さ）
 	firstBaseline = 7
-	// lineHeight 行の間隔（フォントの YAdvance）
-	lineHeight = 10
 )
 
 // display SSD1306 OLED に screen.Lines を出す
@@ -86,7 +77,7 @@ func (d *display) Show(now time.Time, lines screen.Lines) {
 	d.sentAt = now
 	// Configure は I2C のエラーを返さないので、Display の結果で接続を判断する
 	if !d.ready {
-		d.device.Configure(ssd1306.Config{Width: displayWidth, Height: displayHeight, Address: displayAddress})
+		d.device.Configure(ssd1306.Config{Width: screen.Width, Height: screen.Height, Address: displayAddress})
 	}
 	d.draw(lines)
 	if err := d.device.Display(); err != nil {
@@ -104,12 +95,12 @@ func (d *display) draw(lines screen.Lines) {
 	white := color.RGBA{R: math.MaxUint8, G: math.MaxUint8, B: math.MaxUint8, A: math.MaxUint8}
 	d.device.ClearBuffer()
 	for row, line := range lines {
-		y := int16(firstBaseline + row*lineHeight)
+		y := int16(firstBaseline + row*screen.LineHeight)
 		x := int16(textLeft)
-		// WriteLine はフォントの XAdvance で進めるので、1 文字ずつ charAdvance で描く
+		// WriteLine はフォントの XAdvance で進めるので、1 文字ずつ screen.CharAdvance で描く
 		for _, c := range line {
 			tinyfont.DrawChar(d.device, font, x, y, c, white)
-			x += charAdvance
+			x += screen.CharAdvance
 		}
 	}
 }

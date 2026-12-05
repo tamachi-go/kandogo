@@ -56,6 +56,7 @@ const (
 	// 給湯器のお湯から始めた直後のように、湯に溜まった熱で酒だけが速く上がっている間は、その速さが続かないため
 	waterFollowPercent = 50
 	percent            = 100
+	secondsPerMinute   = int64(time.Minute / time.Second)
 	// staleAfter 最後の記録からこれだけたったら、見積もりを古いとして使わない
 	//
 	// 止めていたあと加熱し直した直後（まだ Add していない）や、酒温が読めない間に前の見込みを出し続けないため
@@ -255,7 +256,6 @@ func fit(samples []sample, value func(sample) temperature.MilliCelsius) slope {
 
 // risingAtLeast 上がり方が milliPerMinute（m℃/分）以上か返す
 func (s slope) risingAtLeast(milliPerMinute int64) bool {
-	secondsPerMinute := int64(time.Minute / time.Second)
 	return s.span > 0 && s.rise*secondsPerMinute >= milliPerMinute*s.span
 }
 

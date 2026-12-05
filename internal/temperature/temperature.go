@@ -14,8 +14,11 @@ type MilliCelsius int32
 // Degree 1℃
 const Degree MilliCelsius = 1000
 
-// fractionDigits Degree の桁数に合わせた小数点以下の桁数
-const fractionDigits = 3
+const (
+	// fractionDigits Degree の桁数に合わせた小数点以下の桁数
+	fractionDigits = 3
+	decimal        = 10
+)
 
 // String 温度を "-12.345" のような ℃ 単位の10進数にする
 func (t MilliCelsius) String() string {
@@ -26,8 +29,8 @@ func (t MilliCelsius) String() string {
 		sign = "-"
 		v = -v
 	}
-	whole := strconv.FormatInt(v/int64(Degree), 10)
-	frac := strconv.FormatInt(v%int64(Degree), 10)
+	whole := strconv.FormatInt(v/int64(Degree), decimal)
+	frac := strconv.FormatInt(v%int64(Degree), decimal)
 	return sign + whole + "." + strings.Repeat("0", fractionDigits-len(frac)) + frac
 }
 
@@ -56,5 +59,7 @@ func (t MilliCelsius) FormatTenths() string {
 		sign = "-"
 		tenths = -tenths
 	}
-	return sign + strconv.FormatInt(tenths/tenthsPerDegree, 10) + "." + strconv.FormatInt(tenths%tenthsPerDegree, 10)
+	whole := strconv.FormatInt(tenths/tenthsPerDegree, decimal)
+	frac := strconv.FormatInt(tenths%tenthsPerDegree, decimal)
+	return sign + whole + "." + frac
 }

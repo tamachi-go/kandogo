@@ -15,8 +15,10 @@ const (
 	// dutyDivisor Top をこれで割った値を Set してデューティ 50% にする（圧電ブザーは方形波で最も大きく鳴る）
 	dutyDivisor = 2
 
-	shortBeep    = 100 * time.Millisecond
-	shortGap     = 100 * time.Millisecond
+	// shortBeep / shortGap 操作音と到達音の 1 回の長さと間（操作のたびに鳴るので短くする）
+	shortBeep = 100 * time.Millisecond
+	shortGap  = 100 * time.Millisecond
+	// reachedCount 到達音を鳴らす回数（1 回の操作音・長い 1 回の異常音と聞き分けられるよう何度か鳴らす）
 	reachedCount = 3
 	// alarmBeep 異常で止めたときに鳴らす長さ（ほかの音と聞き分けられるよう 1 回を長くする）
 	alarmBeep = time.Second

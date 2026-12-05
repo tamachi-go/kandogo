@@ -26,7 +26,9 @@ const (
 	// gatePin MOSFET のゲート（ボード定義で GPIO26）で、High でヒーター ON
 	gatePin = machine.D0
 
+	// controlPeriod 本体と同じ動きを確かめるので、cmd/kandogo の heaterPeriod と同じ周期にする
 	controlPeriod = 2 * time.Second
+	// cyclesPerDuty 1 つの出力率で LED の点灯時間を何度か見比べられるよう、1 周期で終わらせない
 	cyclesPerDuty = 3
 	// dutyHold 1つの出力率を続ける時間（周期の倍数にして、出力率を周期の切れ目で変える）
 	dutyHold = cyclesPerDuty * controlPeriod
