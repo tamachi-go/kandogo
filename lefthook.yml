@@ -16,6 +16,7 @@ pre-commit:
         - ".github/workflows/*.yml"
         - ".golangci.yml"
         - "go.mod"
+        - "*/go.mod"
         - "Makefile"
         - "mise.toml"
       run: make lint

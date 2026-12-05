@@ -137,7 +137,7 @@ func (r *Runner[B, P, D]) NotifyRestart() {
 // Step 時刻 now のメインループ 1 周分
 //
 // ゲートはここで毎回出し直すので、ループの間隔は時間比例の周期より十分短くする
-// 呼ばなくなるとゲートは最後の状態のまま残る（cmd/kandogo のウォッチドッグがチップごとリセットして OFF に戻す）
+// 呼ばなくなるとゲートは最後の状態のまま残る（cmd/kandogo が動かすウォッチドッグが board.WatchdogTimeout の 3 秒でチップごとリセットして OFF に戻す）
 //
 // 安全のため、次の順番を崩さない
 //  1. 操作（ClearFault）→ monitor.Reset を monitor.Update より前に呼ぶ
