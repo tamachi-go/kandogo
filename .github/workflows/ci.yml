@@ -32,7 +32,7 @@ jobs:
       # 1つ落ちても他の結果も見られるようにする
       fail-fast: false
       matrix:
-        target: [test, lint, build]
+        target: [test, lint, build-all]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
