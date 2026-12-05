@@ -65,6 +65,11 @@ const (
 	//
 	// 当てはめの小さな揺れで 43 → 44 → 43 分のように行き来しないため（減るほうはすぐ出す）
 	riseHysteresis = 2 * time.Minute
+	// minStreak 見積もれた回がこれだけ続くまでは見込みを出さない（sampleInterval ごとなので約 2 分）
+	//
+	// 出始めは上がり方がまだ速くなっている途中で r を小さく見積もり、ln がそれを大きくするため
+	// （実測の飛びきり燗で、出始めの見込みが実際より 20 分ほど長く出て、30 秒ごとに数分ずつ急に減った）
+	minStreak = 5
 )
 
 // sample 記録した酒温と水温 1 組
@@ -90,6 +95,8 @@ type Estimator struct {
 	// left / known 出している見込みと、見込みを出しているか
 	left  time.Duration
 	known bool
+	// streak 見積もれた回が続いている数（見積もれなかった回・記録が古くなったときに 0 に戻す）
+	streak int
 }
 
 // Reset 記録と見積もりを消す
@@ -116,13 +123,14 @@ func (e *Estimator) Add(now time.Time, target, sake, water temperature.MilliCels
 		case since < sampleInterval:
 			return
 		case since > staleAfter:
-			// Left が古いとして -- を出していた見込みは、戻ったときに使わない
+			// Left が古いとして -- を出していた見込みは、戻ったときに使わず、続いた数も数え直す
 			e.known = false
+			e.streak = 0
 		}
 	}
 	e.push(sample{at: now, sake: sake, water: water})
 	left, known := e.estimate()
-	e.left, e.known = settle(e.left, e.known, left, known)
+	e.left, e.known = settle(e.left, e.known, left, e.confirm(known))
 }
 
 // settle 出している見込み shown（shownKnown なら出している）と新しい見込み next から、次に出す見込みを返す
@@ -140,12 +148,22 @@ func settle(shown time.Duration, shownKnown bool, next time.Duration, nextKnown 
 
 // Left 時刻 now の時点で、見積もった残り時間を分単位に切り上げて返す
 //
-// 見積もれないとき（記録が足りない・上がり方が小さい・上がり方が落ち着いていない・maxLeft より長い・最後の記録が古い）は false を返す
+// 見積もれないとき（記録が足りない・上がり方が小さい・上がり方が落ち着いていない・maxLeft より長い・最後の記録が古い・見積もれた回が minStreak 続いていない）は false を返す
 func (e *Estimator) Left(now time.Time) (time.Duration, bool) {
 	if !e.known || now.Sub(e.samples[e.count-1].at) > staleAfter {
 		return 0, false
 	}
 	return e.left, true
+}
+
+// confirm このたび見積もれたか known を数え、見積もれた回が minStreak 続いたかを返す（見積もれなかったら数え直す）
+func (e *Estimator) confirm(known bool) bool {
+	if !known {
+		e.streak = 0
+		return false
+	}
+	e.streak++
+	return e.streak >= minStreak
 }
 
 // push s を記録し、window より古い記録を捨てる（いっぱいなら最も古い記録を捨てる）

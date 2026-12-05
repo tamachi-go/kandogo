@@ -18,6 +18,8 @@ const (
 	steadyRise = 10 * temperature.MilliCelsius(1)
 	// waterAbove ヒーターで温め続けているときの、酒温に対する水温の差
 	waterAbove = 3 * temperature.Degree
+	// settled 一定の上がり方で、見込みを出し始める加熱からの時間（minSpan で初めて見積もれ、minStreak 回続いたとき）
+	settled = minSpan + (minStreak-1)*sampleInterval
 )
 
 // base テストの時刻の起点（値に意味はない）
@@ -91,31 +93,31 @@ func TestEstimatorLeft(t *testing.T) {
 			wantKnown: false,
 		},
 		{
-			// 300 秒で 43℃、0.6 ℃/分で釣り合う温度までの差は 0.6 × 90 = 54℃、残り 7℃ は −90 × ln(1 − 7/54) ≒ 12.5 分、1.05 倍で 787 秒を切り上げる
+			// 360 秒で 43.6℃、0.6 ℃/分で釣り合う温度までの差は 0.6 × 90 = 54℃、
+			// 残り 6.4℃ は −90 × ln(1 − 6.4/54) ≒ 11.4 分、1.05 倍で 715 秒を切り上げる
 			name:      "steady rise",
-			runs:      []run{{until: window + measureInterval, target: atsukan, sakeAt: steady}},
-			want:      14 * time.Minute,
+			runs:      []run{{until: settled + measureInterval, target: atsukan, sakeAt: steady}},
+			want:      12 * time.Minute,
 			wantKnown: true,
 		},
 		{
-			// 240 秒で 42.4℃、残り 7.6℃ は 1.05 倍して 860 秒を切り上げる
+			// minSpan で見積もれても、minStreak 回続くまでは出さない
 			name:      "steady rise at min span",
 			runs:      []run{{until: minSpan + measureInterval, target: atsukan, sakeAt: steady}},
-			want:      15 * time.Minute,
-			wantKnown: true,
+			wantKnown: false,
 		},
 		{
-			// 600 秒で 46℃、残り 4℃ は 1.05 倍して 436 秒を切り上げる
+			// 720 秒で 47.2℃、残り 2.8℃ は 1.05 倍して 302 秒を切り上げる
 			name:      "keeps only the window",
-			runs:      []run{{until: 2*window + measureInterval, target: atsukan, sakeAt: steady}},
-			want:      8 * time.Minute,
+			runs:      []run{{until: 2*settled + measureInterval, target: atsukan, sakeAt: steady}},
+			want:      6 * time.Minute,
 			wantKnown: true,
 		},
 		{
-			// 300 秒で 44.98℃、残り 0.02℃ でも 0 分とは出さない
+			// 360 秒で 44.98℃、残り 0.02℃ でも 0 分とは出さない
 			name: "just below target is one minute",
 			runs: []run{{
-				until: window + measureInterval, target: jokan, sakeAt: linear(jokan-steadyRise*300-20, steadyRise),
+				until: settled + measureInterval, target: jokan, sakeAt: linear(jokan-steadyRise*seconds(settled)-20, steadyRise),
 			}},
 			want:      time.Minute,
 			wantKnown: true,
@@ -123,14 +125,14 @@ func TestEstimatorLeft(t *testing.T) {
 		{
 			name: "not rising",
 			runs: []run{{
-				until: window + measureInterval, target: atsukan, sakeAt: linear(startSake, 0),
+				until: settled + measureInterval, target: atsukan, sakeAt: linear(startSake, 0),
 			}},
 			wantKnown: false,
 		},
 		{
 			name: "falling",
 			runs: []run{{
-				until: window + measureInterval, target: atsukan, sakeAt: linear(startSake, -steadyRise),
+				until: settled + measureInterval, target: atsukan, sakeAt: linear(startSake, -steadyRise),
 			}},
 			wantKnown: false,
 		},
@@ -138,8 +140,8 @@ func TestEstimatorLeft(t *testing.T) {
 			// 0.03 ℃/分は minRiseMilliPerMinute より小さい（残り 1℃ なら約 44 分で maxLeft より短いが、それでも出さない）
 			name: "rising too slowly",
 			runs: []run{{
-				until:  window + measureInterval,
-				target: startSake + 150 + temperature.Degree,
+				until:  settled + measureInterval,
+				target: startSake + seconds(settled)/2 + temperature.Degree,
 				sakeAt: func(elapsed time.Duration) temperature.MilliCelsius {
 					return startSake + seconds(elapsed)/2
 				},
@@ -150,46 +152,35 @@ func TestEstimatorLeft(t *testing.T) {
 			// 0.06 ℃/分は minRiseMilliPerMinute より大きい（釣り合う温度までの差 5.4℃、残り 2℃ は 1.05 倍して 2623 秒を切り上げる）
 			name: "rising just fast enough",
 			runs: []run{{
-				until: window + measureInterval, target: startSake + 300 + 2*temperature.Degree, sakeAt: linear(startSake, 1),
+				until:  settled + measureInterval,
+				target: startSake + seconds(settled) + 2*temperature.Degree,
+				sakeAt: linear(startSake, 1),
 			}},
 			want:      44 * time.Minute,
 			wantKnown: true,
 		},
 		{
-			// 1 m℃/秒で残り 3.495℃ は 1.05 倍して 5907.7 秒で、切り上げてちょうど maxLeft
-			name:      "max",
-			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 3495, sakeAt: linear(startSake, 1)}},
-			want:      maxLeft,
-			wantKnown: true,
-		},
-		{
-			// 1 m℃/秒で残り 3.52℃ は 1.05 倍して 5982.6 秒で、切り上げると 100 分になり maxLeft を超える
-			name:      "longer than max",
-			runs:      []run{{until: window + measureInterval, target: startSake + 300 + 3520, sakeAt: linear(startSake, 1)}},
-			wantKnown: false,
-		},
-		{
 			// 始めてから 150 秒は動かず、そのあと上がり始めた（後半の上がり方が全体よりずっと大きい）
 			name: "still speeding up after start",
 			runs: []run{{
-				until: window + measureInterval, target: atsukan, sakeAt: delayed(startSake, steadyRise, window/2),
+				until: settled + measureInterval, target: atsukan, sakeAt: delayed(startSake, steadyRise, window/2),
 			}},
 			wantKnown: false,
 		},
 		{
-			// 遅れのあと上がり方が落ち着けば見積もる（600 秒で 44.5℃、残り 5.5℃ は 1.05 倍して 609 秒）
+			// 遅れのあと上がり方が落ち着けば見積もる（720 秒で 45.7℃、残り 4.3℃ は 1.05 倍して 471 秒）
 			name: "settled after the delay",
 			runs: []run{{
-				until: 2*window + measureInterval, target: atsukan, sakeAt: delayed(startSake, steadyRise, window/2),
+				until: 2*settled + measureInterval, target: atsukan, sakeAt: delayed(startSake, steadyRise, window/2),
 			}},
-			want:      11 * time.Minute,
+			want:      8 * time.Minute,
 			wantKnown: true,
 		},
 		{
 			// 後半は上がり方が半分に鈍った（後半の上がり方が全体の decelPercent 以下）
 			name: "slowing down",
 			runs: []run{{
-				until:  window + measureInterval,
+				until:  settled + measureInterval,
 				target: atsukan,
 				sakeAt: func(elapsed time.Duration) temperature.MilliCelsius {
 					half := window / 2
@@ -202,14 +193,14 @@ func TestEstimatorLeft(t *testing.T) {
 			// 給湯器のお湯から始めた直後のように、水温が上がらず酒温だけ上がっている
 			name: "water not rising",
 			runs: []run{{
-				until: window + measureInterval, target: atsukan, sakeAt: steady, waterAt: linear(startSake+waterAbove, 0),
+				until: settled + measureInterval, target: atsukan, sakeAt: steady, waterAt: linear(startSake+waterAbove, 0),
 			}},
 			wantKnown: false,
 		},
 		{
 			name: "water falling",
 			runs: []run{{
-				until:   window + measureInterval,
+				until:   settled + measureInterval,
 				target:  atsukan,
 				sakeAt:  steady,
 				waterAt: linear(startSake+2*waterAbove, -steadyRise/2),
@@ -220,7 +211,7 @@ func TestEstimatorLeft(t *testing.T) {
 			// 水温が酒温の 0.4 倍の速さでしか上がらない（waterFollowPercent 以下）
 			name: "water rising too slowly",
 			runs: []run{{
-				until:   window + measureInterval,
+				until:   settled + measureInterval,
 				target:  atsukan,
 				sakeAt:  steady,
 				waterAt: linear(startSake+waterAbove, steadyRise*4/10),
@@ -231,41 +222,41 @@ func TestEstimatorLeft(t *testing.T) {
 			// 目標の近くで水温の目標が下がり、水温が酒温より遅く（waterFollowPercent より速く）上がるときは見積もる
 			name: "water rising slower than sake",
 			runs: []run{{
-				until:   window + measureInterval,
+				until:   settled + measureInterval,
 				target:  atsukan,
 				sakeAt:  steady,
 				waterAt: linear(startSake+waterAbove, steadyRise*6/10),
 			}},
-			want:      14 * time.Minute,
+			want:      12 * time.Minute,
 			wantKnown: true,
 		},
 		{
 			name: "target changed",
 			runs: []run{
-				{until: window + measureInterval, target: atsukan, sakeAt: steady},
-				{from: window + measureInterval, until: window + 2*measureInterval, target: jokan, sakeAt: steady},
+				{until: settled + measureInterval, target: atsukan, sakeAt: steady},
+				{from: settled + measureInterval, until: settled + 2*measureInterval, target: jokan, sakeAt: steady},
 			},
 			wantKnown: false,
 		},
 		{
 			// 止めていた 1 分の前の記録も window の中なら使う（湯の熱で、止めている間も酒温は同じように上がった）
-			// 360 秒で 43.6℃、残り 6.4℃ は 1.05 倍して 715 秒を切り上げる
+			// 420 秒で 44.2℃、残り 5.8℃ は 1.05 倍して 644 秒を切り上げる
 			name: "short stop keeps the history",
 			runs: []run{
-				{until: window + measureInterval, target: atsukan, sakeAt: steady},
-				{from: window + time.Minute, until: window + time.Minute + measureInterval, target: atsukan, sakeAt: steady},
+				{until: settled + measureInterval, target: atsukan, sakeAt: steady},
+				{from: settled + time.Minute, until: settled + time.Minute + measureInterval, target: atsukan, sakeAt: steady},
 			},
-			want:      12 * time.Minute,
+			want:      11 * time.Minute,
 			wantKnown: true,
 		},
 		{
 			// 止めている間に酒温が上がらなかったときは、後半の上がり方が鈍って見えるので見積もらない
 			name: "short stop without rise",
 			runs: []run{
-				{until: window + measureInterval, target: atsukan, sakeAt: steady},
+				{until: settled + measureInterval, target: atsukan, sakeAt: steady},
 				{
-					from: window + time.Minute, until: window + time.Minute + measureInterval,
-					target: atsukan, sakeAt: linear(startSake+steadyRise*300, 0),
+					from: settled + time.Minute, until: settled + time.Minute + measureInterval,
+					target: atsukan, sakeAt: linear(startSake+steadyRise*seconds(settled), 0),
 				},
 			},
 			wantKnown: false,
@@ -273,7 +264,7 @@ func TestEstimatorLeft(t *testing.T) {
 		{
 			name: "long stop drops the history",
 			runs: []run{
-				{until: window + measureInterval, target: atsukan, sakeAt: steady},
+				{until: settled + measureInterval, target: atsukan, sakeAt: steady},
 				{from: 3 * window, until: 3*window + measureInterval, target: atsukan, sakeAt: steady},
 			},
 			wantKnown: false,
@@ -316,9 +307,9 @@ func TestEstimatorLeftStale(t *testing.T) {
 			t.Parallel()
 
 			var e Estimator
-			// 300 秒ちょうどが最後の記録
-			addSteady(&e, window)
-			if _, known := e.Left(base().Add(window + tt.after)); known != tt.wantKnown {
+			// settled ちょうどが最後の記録
+			addSteady(&e, settled)
+			if _, known := e.Left(base().Add(settled + tt.after)); known != tt.wantKnown {
 				t.Errorf("Left() known = %v %v after the last record, want %v", known, tt.after, tt.wantKnown)
 			}
 		})
@@ -374,7 +365,7 @@ func TestSettle(t *testing.T) {
 	}
 }
 
-// TestEstimatorHysteresis 一定の上がり方で window まで記録し、出している見込みを shown にしたあと、
+// TestEstimatorHysteresis 一定の上がり方で settled まで記録し、出している見込みを shown にしたあと、
 // 加熱を始めてから addAt の温度を渡したときに出す見込みを確かめる
 func TestEstimatorHysteresis(t *testing.T) {
 	t.Parallel()
@@ -386,18 +377,13 @@ func TestEstimatorHysteresis(t *testing.T) {
 		want  time.Duration
 	}{
 		{
-			// 330 秒で 43.3℃、残り 6.7℃ は 1.05 倍して 751 秒を切り上げて 13 分（1 分しか増えない）
+			// 390 秒で 43.9℃、残り 6.1℃ は 1.05 倍して 680 秒を切り上げて 12 分（1 分しか増えない）
 			name:  "keeps the shown on small rise",
-			shown: 12 * time.Minute, addAt: window + sampleInterval, want: 12 * time.Minute,
+			shown: 11 * time.Minute, addAt: settled + sampleInterval, want: 11 * time.Minute,
 		},
 		{
-			name: "shows a rise by hysteresis", shown: 11 * time.Minute, addAt: window + sampleInterval, want: 13 * time.Minute,
-		},
-		{
-			// 390 秒で 43.9℃、残り 6.1℃ は 1.05 倍して 680 秒を切り上げて 12 分
-			// 記録が古くなって -- を出していたので、1 分増えても前の値を使わない
-			name:  "does not keep the shown after stale",
-			shown: 11 * time.Minute, addAt: window + 3*sampleInterval, want: 12 * time.Minute,
+			name:  "shows a rise by hysteresis",
+			shown: 10 * time.Minute, addAt: settled + sampleInterval, want: 12 * time.Minute,
 		},
 	}
 	for _, tt := range tests {
@@ -405,12 +391,129 @@ func TestEstimatorHysteresis(t *testing.T) {
 			t.Parallel()
 
 			var e Estimator
-			addSteady(&e, window)
+			addSteady(&e, settled)
 			e.left = tt.shown
 			run{target: atsukan, sakeAt: linear(startSake, steadyRise)}.add(&e, tt.addAt)
 			got, known := e.Left(base().Add(tt.addAt))
 			if !known || got != tt.want {
 				t.Errorf("Left() = %v, %v, want %v, true", got, known, tt.want)
+			}
+		})
+	}
+}
+
+// TestEstimatorEstimate 見込みを出すかを決める前の見積もり（maxLeft の境目）を確かめる
+func TestEstimatorEstimate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		gap       temperature.MilliCelsius
+		want      time.Duration
+		wantKnown bool
+	}{
+		// 1 m℃/秒で残り 3.495℃ は 1.05 倍して 5907.7 秒で、切り上げてちょうど maxLeft
+		{name: "max", gap: 3495, want: maxLeft, wantKnown: true},
+		// 1 m℃/秒で残り 3.52℃ は 1.05 倍して 5982.6 秒で、切り上げると 100 分になり maxLeft を超える
+		{name: "longer than max", gap: 3520, wantKnown: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var e Estimator
+			sake := linear(startSake, 1)
+			r := run{target: sake(window) + tt.gap, sakeAt: sake}
+			for elapsed := time.Duration(0); elapsed <= window; elapsed += measureInterval {
+				r.add(&e, elapsed)
+			}
+			got, known := e.estimate()
+			if known != tt.wantKnown || (known && got != tt.want) {
+				t.Errorf("estimate() = %v, %v, want %v, %v", got, known, tt.want, tt.wantKnown)
+			}
+		})
+	}
+}
+
+// TestEstimatorConfirm 見積もれた回を数え、minStreak 回続いたときだけ出すことを確かめる
+func TestEstimatorConfirm(t *testing.T) {
+	t.Parallel()
+
+	const (
+		ok = true
+		ng = false
+	)
+	tests := []struct {
+		name   string
+		knowns []bool
+		want   []bool
+	}{
+		{
+			name:   "shows at the min streak",
+			knowns: []bool{ok, ok, ok, ok, ok, ok},
+			want:   []bool{ng, ng, ng, ng, ok, ok},
+		},
+		{
+			name:   "counts again after unknown",
+			knowns: []bool{ok, ok, ok, ok, ok, ng, ok, ok, ok, ok, ok},
+			want:   []bool{ng, ng, ng, ng, ok, ng, ng, ng, ng, ng, ok},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var e Estimator
+			for i, known := range tt.knowns {
+				if got := e.confirm(known); got != tt.want[i] {
+					t.Errorf("confirm() #%d = %v, want %v", i, got, tt.want[i])
+				}
+			}
+		})
+	}
+}
+
+// TestEstimatorStreak 一定の上がり方で、見込みを出し始めるまでと、記録が古くなったあとに数え直すことを確かめる
+func TestEstimatorStreak(t *testing.T) {
+	t.Parallel()
+
+	// resumed 最後の記録から staleAfter より長くあけて、記録し直し始める時間
+	resumed := settled + 3*sampleInterval
+	tests := []struct {
+		name string
+		// runs 一定の上がり方で記録する、加熱を始めてからの時間（from 以上 until 以下）
+		runs      [][2]time.Duration
+		wantKnown bool
+	}{
+		{name: "one before the min streak", runs: [][2]time.Duration{{0, settled - sampleInterval}}, wantKnown: false},
+		{name: "at the min streak", runs: [][2]time.Duration{{0, settled}}, wantKnown: true},
+		{
+			// 最後の記録から staleAfter より長くあいたので、そこから minStreak 回続くまでは出さない
+			name:      "one before the min streak after stale",
+			runs:      [][2]time.Duration{{0, settled}, {resumed, resumed + (minStreak-2)*sampleInterval}},
+			wantKnown: false,
+		},
+		{
+			name:      "at the min streak after stale",
+			runs:      [][2]time.Duration{{0, settled}, {resumed, resumed + (minStreak-1)*sampleInterval}},
+			wantKnown: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var e Estimator
+			r := run{target: atsukan, sakeAt: linear(startSake, steadyRise)}
+			var last time.Duration
+			for _, span := range tt.runs {
+				for elapsed := span[0]; elapsed <= span[1]; elapsed += measureInterval {
+					r.add(&e, elapsed)
+					last = elapsed
+				}
+			}
+			if _, known := e.Left(base().Add(last)); known != tt.wantKnown {
+				t.Errorf("Left() known = %v, want %v", known, tt.wantKnown)
 			}
 		})
 	}
@@ -431,12 +534,12 @@ func TestEstimatorTimeGoesBack(t *testing.T) {
 			t.Parallel()
 
 			var e Estimator
-			addSteady(&e, window)
-			if _, known := e.Left(base().Add(window)); !known {
+			addSteady(&e, settled)
+			if _, known := e.Left(base().Add(settled)); !known {
 				t.Fatal("Left() is unknown before time goes back")
 			}
-			back := base().Add(window - tt.back)
-			sake := linear(startSake, steadyRise)(window)
+			back := base().Add(settled - tt.back)
+			sake := linear(startSake, steadyRise)(settled)
 			e.Add(back, atsukan, sake, sake+waterAbove)
 			if got, known := e.Left(back); known {
 				t.Errorf("Left() after time went back = %v, true, want unknown", got)
@@ -452,7 +555,7 @@ func TestEstimatorReset(t *testing.T) {
 		name string
 		span time.Duration
 	}{
-		{name: "known", span: window},
+		{name: "known", span: settled},
 		{name: "unknown", span: time.Minute},
 	}
 	for _, tt := range tests {
