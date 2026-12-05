@@ -34,6 +34,18 @@ func TestRun(t *testing.T) {
 			wantErr: errViolations,
 		},
 		{
+			name: "markdown files are checked",
+			files: map[string]string{
+				"README.md":  "# x\n\n末尾の句点。\n",
+				"docs/x.md":  "- 改行で終わる\n- 句点で終わる。\n",
+				"docs/x.txt": "Markdown 以外は見ない。\n",
+				"docs/ok.md": "文の終わりは改行\n",
+			},
+			want: "README.md:3: sentence should end with a line break, not \"。\"\n" +
+				"docs/x.md:2: sentence should end with a line break, not \"。\"\n",
+			wantErr: errViolations,
+		},
+		{
 			name: "skipped directories",
 			files: map[string]string{
 				".git/x.go":         "// Package x は。\npackage x\n",
@@ -41,7 +53,8 @@ func TestRun(t *testing.T) {
 				"p/testdata/x.go":   "// Package x は。\npackage x\n",
 				"vendor/x/x.go":     "// Package x は。\npackage x\n",
 				"node_modules/x.go": "// Package x は。\npackage x\n",
-				"p/README.md":       "末尾の句点。\n",
+				".claude/x.md":      "末尾の句点。\n",
+				"build/x.md":        "末尾の句点。\n",
 			},
 		},
 	}

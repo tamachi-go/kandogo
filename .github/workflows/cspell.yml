@@ -22,3 +22,5 @@ jobs:
         with:
           version: 2026.11.14
       - run: make spell
+      # ci.yml の make lint は *.md だけの変更では走らないので、docs と README の文章の規約もここで見る
+      - run: make doccheck
