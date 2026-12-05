@@ -62,8 +62,8 @@ func TestNew(t *testing.T) {
 			if err != nil {
 				return
 			}
-			if got := c.Duty(); got != Off {
-				t.Errorf("New(%v).Duty() = %d, want %d", tt.period, got, Off)
+			if got := c.next; got != Off {
+				t.Errorf("New(%v): next duty = %d, want %d", tt.period, got, Off)
 			}
 			if c.On(base()) {
 				t.Errorf("New(%v).On() = true, want false (starts at 0%%)", tt.period)
@@ -91,8 +91,8 @@ func TestSetDutyClamps(t *testing.T) {
 			t.Parallel()
 
 			c := newTestController(t, tt.duty)
-			if got := c.Duty(); got != tt.want {
-				t.Errorf("SetDuty(%d) then Duty() = %d, want %d", tt.duty, got, tt.want)
+			if got := c.next; got != tt.want {
+				t.Errorf("SetDuty(%d): next duty = %d, want %d", tt.duty, got, tt.want)
 			}
 		})
 	}

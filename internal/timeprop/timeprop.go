@@ -60,14 +60,9 @@ func (c *Controller) SetDuty(d Permille) {
 	c.onTime = min(c.onTime, c.onTimeOf(c.next))
 }
 
-// Duty 次の周期から使う出力率を返す
-func (c *Controller) Duty() Permille {
-	return c.next
-}
-
 // Current 今の周期で実際に使っている出力率を返す
 //
-// 上げた出力率は次の周期まで反映しないので、実際の出力を知りたいとき（安全判定に渡すなど）は Duty ではなくこちらを使う
+// 上げた出力率は次の周期まで反映しないので、実際の出力を知りたいとき（安全判定に渡すなど）はこれを使う
 // 時刻が戻ってその周期を OFF にしたときは Off を返す
 func (c *Controller) Current() Permille {
 	return c.current

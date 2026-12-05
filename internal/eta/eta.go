@@ -103,18 +103,13 @@ type Estimator struct {
 	streak int
 }
 
-// Reset 記録と見積もりを消す
-func (e *Estimator) Reset() {
-	*e = Estimator{}
-}
-
 // Add 加熱中に測った時刻 now の酒温 sake と水温 water を、目標 target とともに渡す
 //
 // sake と water には検証済みの値だけ渡す
 // 前の記録から sampleInterval たっていなければ何もしない
 func (e *Estimator) Add(now time.Time, target, sake, water temperature.MilliCelsius) {
 	if target != e.target {
-		e.Reset()
+		e.reset()
 		e.target = target
 	}
 	if e.count > 0 {
@@ -122,7 +117,7 @@ func (e *Estimator) Add(now time.Time, target, sake, water temperature.MilliCels
 		switch {
 		case since < 0:
 			// 時刻が戻ったら記録が当てにならないので最初からやり直す
-			e.Reset()
+			e.reset()
 			e.target = target
 		case since < sampleInterval:
 			return
@@ -162,6 +157,10 @@ func (e *Estimator) Left(now time.Time) (time.Duration, bool) {
 		return 0, false
 	}
 	return e.left, true
+}
+
+func (e *Estimator) reset() {
+	*e = Estimator{}
 }
 
 // confirm このたび見積もれたか known を数え、見積もれた回が minStreak 続いたかを返す（見積もれなかったら数え直す）

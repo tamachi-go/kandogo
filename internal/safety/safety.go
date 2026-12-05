@@ -122,7 +122,7 @@ type Input struct {
 	Phase Phase
 	// Duty 実際にゲートを動かしている出力率（HeatAllowed が false でゲートを止めている間は timeprop.Off を渡す）
 	//
-	// timeprop.Controller.Duty() は次の周期から使う値で、今の周期の出力とずれることがあるので注意する
+	// 上げた出力率は次の周期から使われるので、SetDuty に渡した値ではなく timeprop.Controller.Current を渡す
 	Duty timeprop.Permille
 	// Measured 前回の Update のあとに測り終えたか（false なら Water と Sake は見ない）
 	Measured bool
@@ -147,7 +147,7 @@ type Status struct {
 	HeatAllowed bool
 	// Water / Sake 読めなかった値と跳んだ値を除いた水温・酒温
 	//
-	// 目標への到達（ui.Machine.UpdateSake）にはこの Sake を渡す前提（85℃ などの誤った値で到達させないため）
+	// 目標への到達（ui.Machine.React）にはこの Sake を渡す前提（85℃ などの誤った値で到達させないため）
 	Water Reading
 	Sake  Reading
 	// HoldingLeft 保温を止めるまでの残り時間（保温中で止めていないときだけ 0 より大きい）
