@@ -26,14 +26,15 @@
 
 ## テスト
 
-- 網羅率（`mise exec -- go test -cover ./internal/...`）と、テストのない分岐
+- 網羅率（`mise exec -- sh -c 'go test -cover $(./scripts/packages.sh host)'`）と、テストのない分岐
 - テストが途中で return・`t.Skip` して、確かめたつもりで通っていないか
 - ミューテーション（比較や定数を手で変えてもテストが落ちるか）で弱い箇所を探す
 
 ## コメントとドキュメント
 
 - 見ればわかることの言い直しがないか（[conventions.md](conventions.md#コメント)）
-- 手元にしかないログやファイルへの参照がないか: `git grep -n -e "heat-test" -e "heat-logs" -e "/scratchpad/" -- ':!docs/review-checklist.md'`
+- 手元にしかないログやファイルへの参照がないか: `git grep -n -e "heat-test" -e "heat-logs" -e "/tmp/" -e "/Users/" -e "/home/" -- ':!docs/review-checklist.md'`<br>
+  作業用の一時ファイルは `/tmp/` や `/private/tmp/` の下にあるので、その名前で探す（`/scratchpad/` で探すと `internal/scratchpad` のパスにも当たる）
 - `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか<br>
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
 - 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか
@@ -51,6 +52,8 @@
   確かめ方は [dependency-updates.md](dependency-updates.md#ビルドの整合性) の表
 - 秘密情報が混ざっていないか（履歴も）: `git log -p --all | grep -nE 'ghp_|github_pat_|BEGIN .*PRIVATE KEY|AKIA'` など<br>
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
+- 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
+  `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
 - 既知の脆弱性がないか: `mise exec -- sh -c 'go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 $(./scripts/packages.sh host)'` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `mise exec -- go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`
   - リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる
   - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ、`tinygo.org/x/drivers`）は govulncheck では見ていないので、drivers の更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
@@ -60,7 +63,7 @@
 - lint の例外（`.golangci.yml` の除外・`nolint`・`# shellcheck disable=`）が広すぎないか、理由が書いてあるか
 - `renovate.json`・`.github/dependabot.yml` の分担と、コメントや [development.md](development.md#ツールと版の上げ方) の説明が食い違っていないか
 - Makefile のターゲット・lefthook のフック・CI のジョブに、足したファイルやツールの漏れがないか
-  - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
+  - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`

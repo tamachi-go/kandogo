@@ -76,3 +76,6 @@ logfmt
 mktemp
 startswith
 AKIA
+udevadm
+usermod
+dialout
