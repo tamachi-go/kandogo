@@ -12,7 +12,7 @@
 // 水温の目標の上乗せ（holdMargin）は、実機の保温で要った湯と酒の差（日向燗 30℃ で約 0.7℃、熱燗 50℃ で約 2℃）に合わせた
 //
 // 安全との役割分担: ヒーターを止める判定（センサー異常・水温の上限・空焚き・時間の上限）は internal/safety が行う
-// ここで Off にするのは安全側に倒すためだけで、読めない温度のときと、酒温が目標を sakeCutoff 以上超えたとき
+// ここで Off にするのは安全側に倒すためだけで、読めない温度のときと、酒温が目標＋ sakeCutoff 以上のとき
 // 後者は保温中に水温プローブが湯から外れて低く読め、出力が Full に張り付くのを酒温の側で止めるため
 // （保温中は safety の「上がらない」判定が効かず、safety は水温と酒温の矛盾を見ていないため）
 //
@@ -67,7 +67,7 @@ const (
 	// （湯の熱の一部は周囲に逃げるので、比ちょうどより少し大きくても酒は目標の少し上で止まる）
 	sakeLeadNum = 1
 	sakeLeadDen = 2
-	// sakeCutoff 酒温が目標をこれだけ超えたら、水温によらず Off にする
+	// sakeCutoff 酒温が目標＋これ以上なら、水温によらず Off にする
 	//
 	// 正常なら酒温は目標の +1.5℃ 以内に収まるので、それより十分上にする
 	sakeCutoff = 3 * temperature.Degree
@@ -159,7 +159,7 @@ type Controller struct {
 //
 // 温度を測った回（1 秒ごと）に呼ぶ想定
 // 水温か酒温が読めないときは Off を返し、積分は進めない
-// 酒温が目標を sakeCutoff 以上超えたときも Off を返す
+// 酒温が目標＋ sakeCutoff 以上のときも Off を返す
 func (c *Controller) Update(in Input) timeprop.Permille {
 	c.aiming = false
 	if !in.Water.Valid || !in.Sake.Valid {
@@ -180,7 +180,7 @@ func (c *Controller) Update(in Input) timeprop.Permille {
 
 // WaterSetpoint 最後の Update で狙った水温の目標を返す
 //
-// その Update が水温の目標を決めずに Off を返したとき（読めない温度・酒温が目標を sakeCutoff 以上超えた）と、
+// その Update が水温の目標を決めずに Off を返したとき（読めない温度・酒温が目標＋ sakeCutoff 以上）と、
 // Reset・Resume のあとまだ Update していないときは false を返す
 func (c *Controller) WaterSetpoint() (temperature.MilliCelsius, bool) {
 	return c.setpoint, c.aiming
