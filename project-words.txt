@@ -87,3 +87,8 @@ goarm
 goflags
 gsub
 Bambu
+DCDC
+Multicomp
+PLRVF
+IWISS
+ELPA
