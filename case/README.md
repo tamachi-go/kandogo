@@ -50,7 +50,7 @@ STL も [LICENSE](../LICENSE)（MIT）に従う
 ## 印刷の設定
 
 - プリンター: Bambu A1 mini（造形範囲 180mm 角、どの部品も 1 個ずつなら収まる）
-- 材料: eSUN PETG の黒（ベーシック）と、銘板だけ赤（ベーシックではない通常版）も使う（[docs/hardware.md の工具と材料](../docs/hardware.md#工具と材料)）
+- 材料: eSUN PETG の黒（ベーシック）、銘板だけ赤（ベーシックではない通常版）も使う（[docs/hardware.md の工具と材料](../docs/hardware.md#工具と材料)）
 - Bambu Studio のフィラメントのプリセットを Generic PETG から複製して、次のように変える
   - ノズル 240℃（「1層目」だけでなく「他の層」も）
   - ベッド 70℃（Generic PETG のまま）
