@@ -86,3 +86,4 @@ goarch
 goarm
 goflags
 gsub
+Bambu
