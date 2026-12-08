@@ -20,7 +20,7 @@ jobs:
       # version は ci.yml と揃える
       - uses: jdx/mise-action@v5.3.0
         with:
-          version: 2026.11.14
+          version: 2026.11.15
       - run: make spell
       # ci.yml の make lint は *.md だけの変更では飛ばすので、docs と README の文章の規約もここで見る
       # make spell が落ちても doccheck の結果を出す
