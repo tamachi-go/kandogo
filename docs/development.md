@@ -107,7 +107,7 @@ make help           # コマンド一覧
 - `make setup` で lefthook の pre-commit フックが入る
   - コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt`（整形した結果もコミットに含める）と `make lint`、ワークフローと lint の結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`tools` の下の `go.mod`・`Makefile`・`mise.toml`）が変わっていれば `make lint`、Markdown が変わっていれば `make doccheck`、毎回 `make spell` が走る
 - CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`）と `make spell`・`make doccheck`（`.github/workflows/cspell.yml`）を流す
-  - `ci.yml` は毎回起動し、PR の変更が `*.md` などだけなら make のジョブを飛ばす（判定は `changes` ジョブ、main への push では常に走らせる）
+  - `ci.yml` は毎回起動し、PR の変更が `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - 公開後は main のルールセットで `ci-ok` と `cspell` を必須チェックにする予定
 - lint の方針は [conventions.md](conventions.md#lint)

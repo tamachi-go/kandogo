@@ -78,6 +78,7 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 | [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                             |
 | [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                            |
 | [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                            |
+| [case/README.md](case/README.md)                         | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て            |
 
 ## 使用しているフォント
 

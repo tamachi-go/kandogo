@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # ドキュメントや Go のビルドに関係しない設定だけの変更なら relevant=false
+      # ドキュメント・3D プリントの STL（case/）・Go のビルドに関係しない設定だけの変更なら relevant=false
       # ワークフロー（.github/workflows/*.yml）は make lint の actionlint で検査するので関係ありとする
       - if: github.event_name == 'pull_request'
         id: diff
@@ -37,7 +37,7 @@ jobs:
         run: |
           files=$(git diff --no-renames --name-only HEAD^1 HEAD)
           relevant=false
-          if grep -qvE '(\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$)' <<<"$files"; then
+          if grep -qvE '(\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$|^case/.*\.stl$)' <<<"$files"; then
             relevant=true
           fi
           echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
