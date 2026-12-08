@@ -83,6 +83,8 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   起動時に 1 回だけ出る見出しの行は、つなぎ直しのあいだに出るのでたいてい記録に残らない<br>
   空の列は、上の表でキーを出さないときに当たる
 - 時刻が付いた CSV にするには `grep ' log,' logs/<ファイル>.log | sed 's/ /,/'`（1列目が PC の時刻、2列目が `log` になる）
+- 古いログを CSV にした例は [data/heat_cold_to_55c.csv](data/heat_cold_to_55c.csv)（取ったときの条件とグラフは [control.md](control.md#制御方針)）<br>
+  状態の行だけを残して `log` の列を除き、見出しの行を付けている（PC の時刻は付いていない）
 
 ## 解析の例
 
