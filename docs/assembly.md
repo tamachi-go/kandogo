@@ -64,8 +64,8 @@ AC アダプターを抜き、USB もつながず、XH のハウジングを抜�
   4. `thermo` を書き込んで（初めて書き込むときは [README の最短の手順](../README.md#最短の手順)）、`make monitor` で見る
      - 約1秒ごとに `sensors found: 1 expected: 2` と、室温に近い温度の行（`<ROM コード> <温度> C`）が出れば正しい（1 本だけなので `expected: 2` と出るのは正しい）
      - 次のどちらかが出続けるなら、DS18B20 が温度を変換する前の値（85℃）のままで、正しく読めていない<br>
-       純正品なら、温度の行の代わりに `<ROM コード> error: scratchpad ...: power-on reset value (85 C), conversion missed`<br>
-       電源投入時の COUNT REMAIN の値が純正品と違う互換品なら、`<ROM コード> 85.000 C`
+       多くの純正品では、温度の行の代わりに `<ROM コード> error: scratchpad ...: power-on reset value (85 C), conversion missed` が出る<br>
+       互換品などでは、`<ROM コード> 85.000 C` が出る（見分けに使う電源投入時の値はデータシートで保証されておらず、純正品でもこちらになることがある）
      - `found sensor` は見つけたときに 1 回しか出ず、`make monitor` を開く前に流れることがあるので、確かめるのには使わない
      - 見つからないときの出力の見方は [hardware.md のプローブの ROM コード](hardware.md#プローブの-rom-コード) の手順 2<br>
        見つからず、プローブが熱くならないときは、線を付け替える前に、プルアップとデータ線（D1）と XIAO の向きを確かめる
