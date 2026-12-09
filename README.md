@@ -89,7 +89,7 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 | ファイル                                                 | 内容                                                                             |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [docs/hardware.md](docs/hardware.md)                     | 部品の取り付けと使い方・配線図・ピン割り当て・電源                               |
-| [docs/parts.md](docs/parts.md)                           | 部品の型番と購入先・工具と材料                                                   |
+| [docs/parts.md](docs/parts.md)                           | 部品の型番・購入先・定格、工具と材料                                             |
 | [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・画面の文言と対処・安全の仕組みと限界 |
 | [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック・PR とコミット            |
 | [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                                 |

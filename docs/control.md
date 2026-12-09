@@ -1,6 +1,6 @@
 # 燗のプリセットと制御
 
-部品と配線は [hardware.md](hardware.md)<br>
+部品は [parts.md](parts.md)、取り付けと配線は [hardware.md](hardware.md)<br>
 この文書の図は概要で、図と文章が食い違うときは文章に合わせる
 
 ## 燗のプリセット（目標の酒温）
