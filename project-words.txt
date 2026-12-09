@@ -93,3 +93,4 @@ PLRVF
 IWISS
 ELPA
 VBUS
+gopkg
