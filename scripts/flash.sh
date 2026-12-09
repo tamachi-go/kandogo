@@ -24,13 +24,13 @@ fi
 # 数えられないとき（権限がない・libusb の失敗など）は error を入れ、picotool の出力を out・終了コードを status に残す
 # picotool info は複数台でも成功し、見出しに "Multiple RP-series devices" を出すだけなので文言で数える
 # BOOTSEL のボードがないときは ERROR_NO_DEVICE（-7）で終わるので終了コードは 249 になり、"No accessible RP-series devices" を出す
-# 開けない RP2040 のボード（Linux で udev ルールがないなど）があっても同じく 249 で、"but picotool was unable to connect" を足すだけなので文言で分ける
+# 開けない RP-series のボード（Linux で udev ルールがないなど）があっても同じく 249 で、"but picotool was unable to connect" を足すだけなので文言で分ける
 # 開けないのが動作中のボード（USB シリアル）でも失敗とするのは、BOOTSEL に切り替えたあとも開けないことが多く、書き込めないまま BOOTSEL に残すのを避けるため
 # 出力は 80 桁で折り返されるので、改行を空白にしてから探す
 bootsel_count() {
 	status=0
 	out=$(picotool info 2>&1) || status=$?
-	flat=$(echo "$out" | tr '\n' ' ' | tr -s ' ')
+	flat=$(printf '%s\n' "$out" | tr '\n' ' ' | tr -s ' ')
 	count=error
 	if [ "$status" = 0 ]; then
 		case $flat in
@@ -45,10 +45,14 @@ bootsel_count() {
 	fi
 }
 
-# picotool_failed <ボードの状態>: bootsel_count が数えられなかったときに、picotool の出力と原因を出して止める
+# picotool_failed <ボードの状態と次の手>: bootsel_count が数えられなかったときに、picotool の出力と原因を出して止める
 picotool_failed() {
-	echo "$out" >&2
-	echo "picotool info が失敗したため（終了コード ${status}）、BOOTSEL モードのボードを確かめられません。${1}Linux では picotool の udev ルールが要ります（docs/development.md の「ビルドと書き込み」）。" >&2
+	printf '%s\n' "$out" >&2
+	udev_hint=
+	if [ "$(uname -s)" = Linux ]; then
+		udev_hint="Linux では picotool の udev ルールが要ります（docs/development.md の「ビルドと書き込み」）。"
+	fi
+	echo "picotool info が失敗したため（終了コード ${status}）、BOOTSEL モードのボードを確かめられません。${udev_hint}${1}" >&2
 	exit 1
 }
 
@@ -59,7 +63,7 @@ if [ -n "$port" ]; then
 	bootsel_count
 	case $count in
 	0) ;;
-	error) picotool_failed "ボードには何もしていません。" ;;
+	error) picotool_failed "ボードには何もしていません。原因を直してから再実行してください。" ;;
 	*)
 		echo "$port とは別に BOOTSEL モードのボードがあり、書き込み先を特定できません。そのボードを外してから再実行してください。" >&2
 		exit 1
@@ -88,9 +92,9 @@ many)
 	;;
 error)
 	if [ -n "$port" ]; then
-		picotool_failed "ボードは BOOTSEL モードに切り替わっていることがあります。"
+		picotool_failed "ボードは BOOTSEL モードに切り替わっていることがあります。原因を直してから再実行すると、BOOTSEL モードのまま書き込めます（書き込まずに戻すには R を押してください）。"
 	fi
-	picotool_failed ""
+	picotool_failed "原因を直してから再実行してください。"
 	;;
 *)
 	echo "BOOTSEL モードのボードが見つかりません。$bb_hint" >&2

@@ -59,15 +59,23 @@ if ! command -v lsof >/dev/null 2>&1; then
 fi
 
 # held_by <ポート>: ポートを開いているプロセスの PID を空白区切りで holders に入れる
-# lsof は誰も開いていないときも 1 で終わるので、終了コードではなく何か出したかで失敗を見分ける（-t では PID だけを出し、-w で警告を黙らせる）
-# 確かめられないときは 1 を返し、lsof の出力を lsof_out に入れる
+# lsof は誰も開いていないときも 1 で終わるので、「誰も開いていない」は 1 で何も出さなかったときだけとし、ほかは失敗とする
+# -t では標準出力に PID だけを出すので、数字だけの行を PID、それ以外をエラーの文として分ける（-w で警告を黙らせる）
+# 確かめられないときは 1 を返し、エラーの最初の行を lsof_err に入れる
+# 見えるのは自分のユーザーのプロセスだけ（ほかのユーザーのプロセスが開いていても、誰も開いていないと同じに見える）
 held_by() {
-	holders=
-	if lsof_out=$(lsof -w -t "$1" 2>&1); then
-		holders=$(echo "$lsof_out" | paste -sd ' ' -)
-		return 0
-	fi
-	[ -z "$lsof_out" ]
+	lsof_status=0
+	lsof_out=$(lsof -w -t "$1" 2>&1) || lsof_status=$?
+	holders=$(printf '%s\n' "$lsof_out" | grep -E '^[0-9]+$' | paste -sd ' ' -)
+	lsof_err=$(printf '%s\n' "$lsof_out" | grep -vE '^([0-9]+)?$' | head -n 1)
+	case $lsof_status in
+	0) [ -n "$holders" ] ;;
+	1) [ -z "$lsof_out" ] ;;
+	*) false ;;
+	esac || {
+		lsof_err=${lsof_err:-"終了コード ${lsof_status}"}
+		return 1
+	}
 }
 
 # start_recording <印の行> <画面に出す知らせ>: port を開いて設定し、記録する perl をバックグラウンドで動かす（PID は child）
@@ -151,7 +159,7 @@ find_port() {
 			return 1
 		fi
 		reason=lsof
-		message="lsof で $port をほかのプログラムが開いていないか確かめられません（${lsof_out}）。"
+		message="lsof で $port をほかのプログラムが開いていないか確かめられません（${lsof_err}）。"
 		return 1
 	fi
 	if [ -n "$holders" ]; then
@@ -165,7 +173,7 @@ if ! find_port verbose; then
 	# 決められないときは port.sh が理由（候補のポートなど）を出しているので重ねない
 	[ "$reason" = ambiguous ] && exit 1
 	if [ "$reason" = lsof ]; then
-		echo "$message" >&2
+		echo "${message}lsof が動くことを確かめてから再実行してください。" >&2
 		exit 1
 	fi
 	echo "${message}つなぐ・閉じるなどしてから再実行するか、PORT=<ポート>（scripts を直接呼ぶときは BOARD_PORT=<ポート>）で指定してください。" >&2
