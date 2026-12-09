@@ -21,6 +21,16 @@ XIAO RP2040 で、酒温と水温を測りながらヒーターを制御する�
 - ソフトの安全機能だけに頼らない<br>
   ヒーターの配線に直列の温度ヒューズ（99℃）と、電源側のヒューズ（5A）を必ず入れる<br>
   温度ヒューズは取り付けの位置も [docs/hardware.md](docs/hardware.md) のとおりにしないと、空焚きのときに切れるのが遅れたり、効かなかったりする
+- 安全装置で止まったとき（画面に `STOPPED` が出てブザーが鳴ったとき）は、画面で原因を読んでから電源スイッチ（背面のロッカースイッチ）を切る<br>
+  使い終わったとき（長押しで中止したあと・保温の上限で止まったあとも）と、使わないときも電源スイッチを切っておく<br>
+  MOSFET が壊れて ON のまま（ドレインとソースがつながったまま）になると、プログラムがゲートを OFF にしてもヒーターの電流は止まらず、ソフトでは止められないため（[docs/control.md](docs/control.md#安全) の限界）<br>
+  そのとき流れるのはヒーターの約 1.6A だけなので、電源側のヒューズ（5A）も AC アダプターの過電流保護も働かない<br>
+  選択の画面では安全の判定をしないので、水温が上がり続けても知らせない<br>
+  電源スイッチは 24V の経路にあるので、MOSFET が ON のまま壊れていても、切ればヒーターは止まる<br>
+  USB をつないでいなければ、電源スイッチを切ると画面が消える<br>
+  消えなければ電源スイッチを確かめ、AC アダプターを抜く（ON-ON 型のスイッチを ON/OFF に使っているので、キャップの印からは OFF の側がわからない、[docs/hardware.md](docs/hardware.md#部品)）<br>
+  長く使わないときも AC アダプターを抜く<br>
+  画面の文言と、そのときにすることは [docs/control.md](docs/control.md#画面の文言と対処)
 - AC 100V 側は自作せず、市販の AC アダプター（24V 2.5A）を使う<br>
   別のアダプターにするなら、ヒューズ（5A）を見直す
 - 湯面がヒーターより下がるのはプログラムで検知できない<br>
@@ -70,19 +80,21 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 - `APP` に指定できるプログラムと書き込みの注意は [docs/development.md](docs/development.md#ビルドと書き込み)
   - `heatercheck` は本体（ヒーターつき）には書き込まない
 - ログの形式と解析は [docs/logging.md](docs/logging.md)
+  - 加熱しながら `make log` を取ると、24V を入れたまま USB で PC とつなぐことになり、PC 側の電圧が DC-DC の 5V（ダイオードを通って約 4.7V）より低いときは、それが PC の USB ポートへ出る（[docs/hardware.md](docs/hardware.md#電源)）<br>
+    作者はこのままつないで記録している
 
 ## ドキュメント
 
-| ファイル                                                 | 内容                                                                  |
-| -------------------------------------------------------- | --------------------------------------------------------------------- |
-| [docs/hardware.md](docs/hardware.md)                     | 部品・配線図・ピン割り当て・電源                                      |
-| [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・安全の仕組みと限界        |
-| [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック・PR とコミット |
-| [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                      |
-| [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                             |
-| [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                            |
-| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                            |
-| [case/README.md](case/README.md)                         | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て            |
+| ファイル                                                 | 内容                                                                             |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [docs/hardware.md](docs/hardware.md)                     | 部品・配線図・ピン割り当て・電源                                                 |
+| [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・画面の文言と対処・安全の仕組みと限界 |
+| [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック・PR とコミット            |
+| [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                                 |
+| [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                                        |
+| [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                                       |
+| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                                       |
+| [case/README.md](case/README.md)                         | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て                       |
 
 ## 使用しているフォント
 
