@@ -89,20 +89,20 @@ make monitor           # シリアルの出力を記録せずに見る
 
 ## ドキュメント
 
-| ファイル                                                 | 内容                                                                             |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [docs/usage.md](docs/usage.md)                           | 使い方の手順と、手順ごとの注意                                                   |
-| [docs/hardware.md](docs/hardware.md)                     | 部品の取り付けと使い方・配線図・ピン割り当て・電源                               |
-| [docs/parts.md](docs/parts.md)                           | 部品の型番・購入先・定格、工具と材料                                             |
-| [docs/assembly.md](docs/assembly.md)                     | 組み立ての順・通電前の確認・ダミー負荷でのヒーター出力の確認                     |
-| [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・画面の文言と対処・安全の仕組みと限界 |
-| [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック                           |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・PR・実機に関わる変更       |
-| [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                                 |
-| [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                                        |
-| [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                                       |
-| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                                       |
-| [case/README.md](case/README.md)                         | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て                       |
+| ファイル                                                 | 内容                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| [docs/usage.md](docs/usage.md)                           | 使い方の手順と手順ごとの注意・止まったときの原因ごとの対処・MOSFET が ON のまま壊れたときの見分け方とすること |
+| [docs/hardware.md](docs/hardware.md)                     | 部品の取り付けと使い方・配線図・プローブの ROM コード・電源・USB と 24V のつなぎ方・ピン割り当て              |
+| [docs/parts.md](docs/parts.md)                           | 部品の型番・購入先・定格、工具と材料                                                                          |
+| [docs/assembly.md](docs/assembly.md)                     | 組み立ての順・通電前の確認・ダミー負荷でのヒーター出力の確認                                                  |
+| [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・安全の仕組みと限界                                                |
+| [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック                                                        |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・PR・実機に関わる変更                                    |
+| [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                                                              |
+| [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                                                                     |
+| [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                                                                    |
+| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                                                                    |
+| [case/README.md](case/README.md)                         | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て                                                    |
 
 ## 使用しているフォント
 
