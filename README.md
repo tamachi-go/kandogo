@@ -83,7 +83,7 @@ make monitor           # シリアルの出力を記録せずに見る
 - `APP` に指定できるプログラムと書き込みの注意は [docs/development.md](docs/development.md#ビルドと書き込み)
   - `heatercheck` は本体（ヒーターつき）には書き込まない
 - ログの形式と解析は [docs/logging.md](docs/logging.md)
-  - 加熱しながら `make log` を取るときは、湯を張ってから、USB を挿して電源スイッチを入れる（電源スイッチの OFF の確かめ方と順番は [docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
+  - 加熱しながら `make log` を取るときは、湯を張り、電源スイッチの OFF を確かめてから、USB を挿して電源スイッチを入れる（確かめ方は [docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
 - `make monitor` の注意
   - `make log` の途中で開かない（`make log` がほかのプログラムを調べるのは、始めるときとつなぎ直すときだけなので、行を取り合って記録が黙って欠ける）
   - 加熱中に見るなら、`make log` で記録して別の端末で `tail -f` する（[docs/logging.md の始める前に](docs/logging.md#始める前に)）<br>
