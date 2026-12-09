@@ -86,7 +86,8 @@ make help           # コマンド一覧
 - picotool がないとき（mise を有効にしていないシェルで `scripts/flash.sh` を直接呼んだなど）は、ボードに何もせずに中止する
 - picotool がボードに接続できないなどで BOOTSEL のボードを数えられないときは、picotool の出力を出して中止する<br>
   BOOTSEL に切り替える前にわかったときは、動作中のボードには何もしない<br>
-  切り替えたあとにわかったときはボードが BOOTSEL のまま残るので、原因を直してから再実行すればそのまま書き込める（書き込まずに戻すには R を押す）
+  切り替えたあとにわかったときはボードが BOOTSEL のまま残っていることがあり、原因を直してから `PORT=` を付けずに再実行すればそのまま書き込める（書き込まずに戻すには R を押す）<br>
+  `PORT=` を付けたままだと、指定したポートとは別に BOOTSEL のボードがあるとして中止する
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
   - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
   - このルールは plugdev グループに USB を開かせるので、SSH などデスクトップのログインでないときは `sudo usermod -aG plugdev $USER` も要る

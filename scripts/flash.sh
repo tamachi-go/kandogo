@@ -92,7 +92,7 @@ many)
 	;;
 error)
 	if [ -n "$port" ]; then
-		picotool_failed "ボードは BOOTSEL モードに切り替わっていることがあります。原因を直してから再実行すると、BOOTSEL モードのまま書き込めます（書き込まずに戻すには R を押してください）。"
+		picotool_failed "ボードは BOOTSEL モードに切り替わっていることがあります。原因を直してから PORT（直接呼ぶときは BOARD_PORT）を付けずに再実行すると、BOOTSEL モードのまま書き込めます（書き込まずに戻すには R を押してください）。"
 	fi
 	picotool_failed "原因を直してから再実行してください。"
 	;;

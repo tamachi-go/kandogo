@@ -66,6 +66,8 @@ fi
 held_by() {
 	lsof_status=0
 	lsof_out=$(lsof -w -t "$1" 2>&1) || lsof_status=$?
+	# CR が混ざると PID の行に見えず、理由の文言も端末で上書きされるので落とす
+	lsof_out=$(printf '%s\n' "$lsof_out" | tr -d '\r')
 	holders=$(printf '%s\n' "$lsof_out" | grep -E '^[0-9]+$' | paste -sd ' ' -)
 	lsof_err=$(printf '%s\n' "$lsof_out" | grep -vE '^([0-9]+)?$' | head -n 1)
 	case $lsof_status in
