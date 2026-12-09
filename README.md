@@ -85,7 +85,8 @@ make monitor           # シリアルの出力を記録せずに見る
 - `make monitor` の注意
   - `make log` の途中で開かない（`make log` がほかのプログラムを調べるのは、始めるときとつなぎ直すときだけなので、行を取り合って記録が黙って欠ける）
   - 加熱中に見るなら、`make log` で記録して別の端末で `tail -f` する（[docs/logging.md の始める前に](docs/logging.md#始める前に)）<br>
-    `make monitor` は PC のスリープを止めないので、スリープでシリアルが詰まると `WATCHDOG RESET` で止まりうる
+    `make monitor` は PC のスリープを止めないので、スリープでシリアルの出力が詰まると、加熱中でも `WATCHDOG RESET` で止まりうる（[docs/logging.md のシリアルの出力が詰まるとき](docs/logging.md#シリアルの出力が詰まるとき)）<br>
+    `make log` がスリープを止めるのは macOS で `caffeinate` があるときだけで、蓋を閉じたときや手動のスリープは止めない（[docs/logging.md の始める前に](docs/logging.md#始める前に)）
 
 ## ドキュメント
 
@@ -99,7 +100,8 @@ make monitor           # シリアルの出力を記録せずに見る
 | [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック                                                        |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・PR・実機に関わる変更                                    |
 | [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                                                              |
-| [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                                                                     |
+| [docs/logging.md](docs/logging.md)                       | `make log` の使い方・シリアルの出力が詰まるとき・ログの形式・解析の例                                         |
+| [docs/data/README.md](docs/data/README.md)               | 実測データ（冷えた状態から 55℃ までの加熱）と列の意味                                                         |
 | [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                                                                    |
 | [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                                                                    |
 | [case/README.md](case/README.md)                         | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て                                                    |
