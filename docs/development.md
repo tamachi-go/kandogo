@@ -84,6 +84,8 @@ make help           # コマンド一覧
   - `make flash PORT=<シリアルポート>` で指定できる（`scripts/flash.sh` を直接呼ぶときは `BOARD_PORT=<シリアルポート>`）
   - 空の `PORT=` は指定の誤りとして中止する
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
+  - `make flash` は picotool がないときや、picotool がボードに接続できないなどで BOOTSEL のボードを数えられないときは、原因（picotool の出力）を出して中止する<br>
+    BOOTSEL に切り替える前にわかったときは、動作中のボードには何もしない
   - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
   - このルールは plugdev グループに USB を開かせるので、SSH などデスクトップのログインでないときは `sudo usermod -aG plugdev $USER` も要る
   - libusb-1.0 は Debian / Ubuntu なら `sudo apt install libusb-1.0-0`
