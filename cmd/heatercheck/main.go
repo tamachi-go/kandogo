@@ -6,8 +6,8 @@
 // 本体に誤って書き込んでもヒーターを回し続けないよう、runLimit（約72秒）で D0 を Low にして止まり、そのあとは Low のまま止まった旨を出し続ける
 //
 // runLimit はループの経過で数えるので、ループが止まると効かない
-// 切り替わるたびの println は、ポートを開いたままホストが読まないと送信バッファが埋まって戻らない（cmd/kandogo の log.go の serialLog の doc）
-// ポートを開いたまま USB を抜いたときも同じになる（24V 側から 5V を給電するなど、別の電源で動き続けるとき）
+// 切り替わるたびの println は、ポートを開いたままホストが受け取らなくなると（USB を抜く・PC のスリープなど）送信バッファが埋まって戻らない（cmd/kandogo の log.go の serialLog の doc）
+// USB を抜いて止まるのは、24V 側から 5V を給電するなど、別の電源で動き続けるとき
 // ON にした直後にそこで詰まっても D0 が High のまま残らないよう、ウォッチドッグ（board.WatchdogTimeout = 3 秒）でチップごとリセットする
 // リセットのあとは最初から回し直さず、D0 を Low のまま止まって、ウォッチドッグで止めた旨を出し続ける
 // 回し直すのは R ボタンか電源の入れ直しのとき
@@ -16,7 +16,7 @@
 package main
 
 import (
-	"machine"
+	"machine/watchdog"
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/board"
@@ -89,7 +89,7 @@ func main() {
 func run(ctrl *timeprop.Controller, g board.Gate, hold time.Duration, on bool) bool {
 	start := time.Now()
 	for elapsed := time.Duration(0); elapsed < hold; elapsed = time.Since(start) {
-		machine.Watchdog.Update()
+		watchdog.Update()
 		next := ctrl.On(time.Now())
 		g.Set(next)
 		if next != on {
@@ -127,7 +127,7 @@ func halt(g board.Gate, what string, err error) {
 func stop(g board.Gate) {
 	g.Off()
 	for {
-		machine.Watchdog.Update()
+		watchdog.Update()
 		println("heatercheck: stopped after", int64(runLimit/time.Second), "s, D0 stays low (reset to run again)")
 		time.Sleep(haltReportInterval)
 	}
@@ -142,7 +142,7 @@ func stopAfterWatchdog(g board.Gate) {
 	g.Off()
 	startWatchdog(g)
 	for {
-		machine.Watchdog.Update()
+		watchdog.Update()
 		println("heatercheck: restarted by watchdog (serial stalled), D0 stays low (reset to run again)")
 		time.Sleep(haltReportInterval)
 	}

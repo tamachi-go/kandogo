@@ -2,11 +2,11 @@ package board
 
 import (
 	"device/rp"
-	"machine"
+	"machine/watchdog"
 	"time"
 )
 
-// WatchdogTimeout StartWatchdog のあと、この時間 machine.Watchdog.Update が呼ばれなかったらチップごとリセットする
+// WatchdogTimeout StartWatchdog のあと、この時間 watchdog.Update が呼ばれなかったらチップごとリセットする
 //
 // 止まったときにゲートが ON のまま残るのはこの時間までで、約 38W × 3 秒（約 115J）は湯 500ml を約 0.05℃ 上げる程度
 // リセットで GPIO も初期化され、ゲートは 10kΩ のプルダウンで OFF になり、起動後は NewGate で Low から始める
@@ -16,7 +16,7 @@ import (
 const WatchdogTimeout = 3 * time.Second
 
 const (
-	// watchdogTimeoutMillis machine.WatchdogConfig に渡す WatchdogTimeout（ms）
+	// watchdogTimeoutMillis watchdog.Config に渡す WatchdogTimeout（ms）
 	watchdogTimeoutMillis = uint32(WatchdogTimeout / time.Millisecond)
 	// watchdogMagic ウォッチドッグを動かしている印として SCRATCH4 に書く値
 	//
@@ -35,16 +35,16 @@ func ResetByWatchdog() bool {
 
 // StartWatchdog WatchdogTimeout でウォッチドッグを動かし始める
 //
-// 以後は止まり続けるループでも毎回 machine.Watchdog.Update を呼ぶこと（呼ばずに止まり続けるとリセットされる）
+// 以後は止まり続けるループでも毎回 watchdog.Update を呼ぶこと（呼ばずに止まり続けるとリセットされる）
 // リセットのあとのウォッチドッグの状態に頼らないよう、リセットのあとも呼んで設定し直す
 // 設定し直さないと Update が LOAD に 0 を書くだけになり、ENABLE が残っていればすぐリセットを繰り返す
 // 失敗したら *ConfigError を返す
 func StartWatchdog() error {
 	rp.WATCHDOG.SCRATCH4.Set(watchdogMagic)
-	if err := machine.Watchdog.Configure(machine.WatchdogConfig{TimeoutMillis: watchdogTimeoutMillis}); err != nil {
+	if err := watchdog.Configure(watchdog.Config{TimeoutMillis: watchdogTimeoutMillis}); err != nil {
 		return &ConfigError{Op: "watchdog configure", Err: err}
 	}
-	if err := machine.Watchdog.Start(); err != nil {
+	if err := watchdog.Start(); err != nil {
 		return &ConfigError{Op: "watchdog start", Err: err}
 	}
 	return nil
