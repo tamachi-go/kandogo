@@ -77,7 +77,7 @@ make help           # コマンド一覧
   - 違うと向きを変えた直後の 1 クリックがずれる
 - 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）
   - 失敗したら B+R（[README](../README.md#最短の手順)）をしてから再実行する
-- 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi のボードが複数つながっているなど）は中止する
+- 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi の USB の VID `2E8A` のボードが複数つながっているなど）は中止する
   - `make flash PORT=<シリアルポート>` で指定できる
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
   - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
@@ -109,7 +109,7 @@ make help           # コマンド一覧
 - CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`）と `make spell`・`make doccheck`（`.github/workflows/cspell.yml`）を流す
   - `ci.yml` は毎回起動し、PR の変更が `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
-  - 公開後は main のルールセットで `ci-ok` と `cspell` を必須チェックにする予定
+  - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
 - lint の方針は [conventions.md](conventions.md#lint)
 
 ## PR とコミット
