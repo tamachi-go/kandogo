@@ -17,8 +17,15 @@ Renovate と Dependabot が出す依存の更新の PR を、マージする前�
 | golangci-lint・lefthook・shellcheck・shfmt・actionlint・node・picotool | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない               |
 | cspell                                                                 | Renovate                          | `tools/_cspell/package.json`・`package-lock.json`                    | 入らない               |
 
-Renovate の PR は `go mod tidy` で間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
+Renovate の PR は `go.sum` を揃えるときに間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
 上がったものはすべて確かめる
+
+Renovate は `go.mod` の版を書き換えたあと、その `go.mod` のディレクトリで `go get -t <goGetDirs>` と `go mod tidy` を流して `go.sum` を揃える<br>
+既定の `./...` は本体では `machine` に依存するパッケージで必ず落ちるので、`renovate.json` の `goGetDirs` で `machine` に依存しないパッケージ（`./internal/crc8/...`）だけを渡し、`go.sum` は `go mod tidy` に揃えさせている<br>
+渡すパッケージは `drivers`・`tinyfont` を import しなくてよい（`go mod tidy` が `cmd/` の import まで含めて揃える）ので、パッケージを足したり import を変えたりしても見直しは要らない<br>
+見直すのは、渡しているパッケージが `machine` に依存するようになったとき（`mise exec -- ./scripts/packages.sh tinygo` に `./internal/crc8` が出る）<br>
+消えたときは `go get` が警告を出すだけで `go mod tidy` は流れるが、残っているパッケージに替える<br>
+major の更新では Renovate が `go mod tidy` を流さないので、`go.sum` が揃っているかを下の [ビルドの整合性](#ビルドの整合性) の表で確かめる
 
 ## 既存が壊れないか・動作が変わらないか
 
@@ -54,7 +61,7 @@ Renovate の PR は `go mod tidy` で間接依存も一緒に上げることが�
 | -------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
 | Renovate の更新（下の 3 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
 | Renovate の Go モジュールの major      | 14 日    | `renovate.json`                                                                      |
-| Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（`go.mod` と `mise.toml` が別々に上がらないように）                  |
+| Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（公式の配布を `mise.lock` のチェックサムで確かめるので）             |
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
 | Dependabot の Actions                  | 7 日     | `.github/dependabot.yml` の `cooldown`（脆弱性の修正も待つので、急ぐなら手で上げる） |
 
@@ -62,19 +69,21 @@ Renovate の PR は `go mod tidy` で間接依存も一緒に上げることが�
   PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）<br>
   Renovate の PR は `renovate/stability-days` のチェックも見る
 - 公開日の調べ方は下の表
-- Go 本体は待たない設定なので、公開日を自分で見て、7 日たっていなければ待つかどうかを決める
+- Go 本体は公式（go.dev）が出していて `mise.lock` のチェックサムで確かめるので、待ち期間を置かずに入れてよい<br>
+  `mise.lock` の go の `url` が `https://dl.google.com/go/` で始まり、`checksum` が `curl -s https://dl.google.com/go/go<版>.linux-amd64.tar.gz.sha256` と合うかを見る<br>
+  CI と実機の確認は今までどおり行う
 - 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `govulncheck`、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る<br>
   影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
 - 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない
-- 待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る
+- 待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る（Go 本体は上の `mise.lock` の確認が済めばよい）
 
-| 依存                                                     | 公開日の調べ方                                                              |
-| -------------------------------------------------------- | --------------------------------------------------------------------------- |
-| GitHub のリリース（Actions・TinyGo・golangci-lint など） | `gh release view <タグ> -R <owner>/<repo> --json publishedAt`               |
-| Go モジュール                                            | `go list -m -json <モジュール>@<版>` の `Time`                              |
-| Go 本体                                                  | `go list -m -json golang.org/toolchain@v0.0.1-go<版>.linux-amd64` の `Time` |
-| npm                                                      | `npm view <パッケージ> time --json` の `"<版>"`                             |
+| 依存                                                     | 公開日の調べ方                                                                                                                                                                                                                    |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub のリリース（Actions・TinyGo・golangci-lint など） | `gh release view <タグ> -R <owner>/<repo> --json publishedAt`                                                                                                                                                                     |
+| Go モジュール                                            | `go list -m -json <モジュール>@<版>` の `Time`                                                                                                                                                                                    |
+| Go 本体                                                  | [リリースの履歴](https://go.dev/doc/devel/release) の `(released <日付>)` か、`curl -sI https://dl.google.com/go/go<版>.linux-amd64.tar.gz` の `Last-Modified`<br>`golang.org/toolchain` の `Time` は公開より数日早いので使わない |
+| npm                                                      | `npm view <パッケージ> time --json` の `"<版>"`                                                                                                                                                                                   |
 
 ## ビルドの整合性
 
