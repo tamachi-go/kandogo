@@ -39,7 +39,7 @@
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
 - 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか
 - 書いてある数値（温度・時間・周期・ピン）がコードの定数と一致しているか
-- [hardware.md](hardware.md) の部品の値（抵抗・プローブの ROM コードなど）が今の基板と合っているか（人が確かめる）
+- [parts.md](parts.md) と [hardware.md](hardware.md) の部品の値（抵抗・プローブの ROM コードなど）が今の基板と合っているか（人が確かめる）
 - README と docs だけで、セットアップからビルド・書き込み・ログまで動かせるか
   - 本体ごとに違う設定（`cmd/kandogo/probes.go` のプローブの ROM コードなど）を合わせる手順が抜けていないか
 

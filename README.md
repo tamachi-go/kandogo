@@ -28,7 +28,7 @@ XIAO RP2040 で、酒温と水温を測りながらヒーターを制御する�
   選択の画面では安全の判定をしないので、水温が上がり続けても知らせない<br>
   電源スイッチは 24V の経路にあるので、MOSFET が ON のまま壊れていても、切ればヒーターは止まる<br>
   USB をつないでいなければ、電源スイッチを切ると画面が消える<br>
-  消えなければ電源スイッチを確かめ、AC アダプターを抜く（ON-ON 型のスイッチを ON/OFF に使っているので、キャップの印からは OFF の側がわからない、[docs/hardware.md](docs/hardware.md#部品)）<br>
+  消えなければ電源スイッチを確かめ、AC アダプターを抜く（ON-ON 型のスイッチを ON/OFF に使っているので、キャップの印からは OFF の側がわからない、[docs/parts.md](docs/parts.md#部品)）<br>
   長く使わないときも AC アダプターを抜く<br>
   画面の文言と、そのときにすることは [docs/control.md](docs/control.md#画面の文言と対処)
 - AC 100V 側は自作せず、市販の AC アダプター（24V 2.5A）を使う<br>
@@ -58,7 +58,7 @@ XIAO RP2040 で、酒温と水温を測りながらヒーターを制御する�
 - `make log` には perl と lsof も要る（macOS には入っている）
 - VS Code で開くなら `make vscode` で設定を作る（[docs/development.md](docs/development.md#vs-code)）
 - Seeed XIAO RP2040 と USB ケーブル
-  - 本体を組むときの部品と配線は [docs/hardware.md](docs/hardware.md)
+  - 本体を組むときの部品は [docs/parts.md](docs/parts.md)、取り付けと配線は [docs/hardware.md](docs/hardware.md)
 
 ## 最短の手順
 
@@ -88,7 +88,8 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 
 | ファイル                                                 | 内容                                                                             |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [docs/hardware.md](docs/hardware.md)                     | 部品・配線図・ピン割り当て・電源                                                 |
+| [docs/hardware.md](docs/hardware.md)                     | 部品の取り付けと使い方・配線図・ピン割り当て・電源                               |
+| [docs/parts.md](docs/parts.md)                           | 部品の型番と購入先・工具と材料                                                   |
 | [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・画面の文言と対処・安全の仕組みと限界 |
 | [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック・PR とコミット            |
 | [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                                 |
