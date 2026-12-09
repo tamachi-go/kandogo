@@ -2,7 +2,7 @@
 # Usage: flash.sh <uf2>
 #
 # 別のボードに書き込まないよう、書き込み先を次のように1台に決められたときだけ書き込む
-#   - 動作中の TinyGo ボードは Raspberry Pi の USB VID (2E8A) のシリアルポートとして見える（PORT で指定も可）
+#   - 動作中の TinyGo ボードは Raspberry Pi の USB VID (2E8A) のシリアルポートとして見える（make の PORT=<ポート>、直接呼ぶときは BOARD_PORT で指定も可）
 #   - ポートが1つ: BOOTSEL のボードが他にないことを確かめてから 1200 baud で開いて BOOTSEL に切り替え、
 #     現れた1台に書き込む（TinyGo の USB シリアルにはシリアル番号がなく picotool --ser では紐付けられないため）
 #   - ポートが複数: どれか決められないので中止する

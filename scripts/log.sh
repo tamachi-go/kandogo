@@ -2,7 +2,7 @@
 # Usage: log.sh
 #
 # ボードのシリアル出力を、各行の先頭に PC の時刻を付けて logs/<日時>[-<LOG_NAME>].log に記録する（Ctrl+C で終わる）
-#   - ポートの決め方は port.sh と同じ（PORT で指定も可）
+#   - ポートの決め方は port.sh と同じ（make の PORT=<ポート>、直接呼ぶときは BOARD_PORT で指定も可）
 #     始めるときに見つからなければ中止する
 #   - 行の形式は「<PC の時刻> <シリアルの1行そのまま>」
 #     時刻はミリ秒までのローカル時刻（例 2026-12-06T13:05:12.345）
@@ -126,7 +126,11 @@ find_port() {
 	fi
 	if [ -z "$port" ] || [ ! -e "$port" ]; then
 		reason=missing
-		message="ボードのシリアルポートが見つかりません。"
+		if [ -n "${BOARD_PORT-}" ]; then
+			message="指定されたポート（PORT / BOARD_PORT）の $port が見つかりません。"
+		else
+			message="ボードのシリアルポートが見つかりません。"
+		fi
 		return 1
 	fi
 	holders=$(held_by "$port")
@@ -140,7 +144,7 @@ find_port() {
 if ! find_port verbose; then
 	# 決められないときは port.sh が理由（候補のポートなど）を出しているので重ねない
 	[ "$reason" = ambiguous ] && exit 1
-	echo "${message}つなぐ・閉じるなどしてから再実行するか、PORT=<ポート> で指定してください。" >&2
+	echo "${message}つなぐ・閉じるなどしてから再実行するか、PORT=<ポート>（scripts を直接呼ぶときは BOARD_PORT=<ポート>）で指定してください。" >&2
 	exit 1
 fi
 
@@ -199,7 +203,7 @@ while :; do
 		if ! find_port; then
 			# 見つからないのはつなぎ直しを待っているいつもの状態なので知らせない
 			if [ "$reason" != missing ] && [ "$reason" != "$last_reason" ]; then
-				echo "${message}このまま待ちます（止めるには Ctrl+C、ポートは PORT=<ポート> で指定できる）。" >&2
+				echo "${message}このまま待ちます（止めるには Ctrl+C、ポートは PORT=<ポート>（scripts を直接呼ぶときは BOARD_PORT=<ポート>）で指定できる）。" >&2
 			fi
 			last_reason=$reason
 			continue

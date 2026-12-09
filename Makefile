@@ -1,6 +1,7 @@
-TARGET      ?= xiao-rp2040
-APP         ?= blink
-SPELL_FILES ?= "**"
+# 環境変数は拾わず、コマンドラインで指定したときだけ上書きする（同じ名前の環境変数が別の用途で入っていることがあるため）
+TARGET      := xiao-rp2040
+APP         := blink
+SPELL_FILES := "**"
 
 # 新しいプログラムを足しても build-all から漏れないよう探す（macOS の make 3.81 は cmd/*/ でファイルにも一致するので main.go で絞る）
 APPS := $(patsubst cmd/%/main.go,%,$(wildcard cmd/*/main.go))
@@ -50,23 +51,26 @@ build-all: ## cmd/ 以下のすべての UF2 をビルドする
 	if [ -n "$$failed" ]; then echo "build failed:$$failed" >&2; exit 1; fi
 
 # 書き込み先の決め方は scripts/flash.sh を参照（PORT=<ポート> で指定可）
+# PORT はコマンドラインで指定したときだけ BOARD_PORT として渡す（環境変数の PORT は Web の開発環境などで別のポート番号が入っていることがあるため）
+# 環境やコマンドラインの BOARD_PORT は消す（複数台のときの中止をすり抜けて別のボードに書き込み得るため）
 .PHONY: flash
 flash: build ## ビルドして picotool で書き込む（APP=blink, PORT=<ポート>）
-	$(if $(filter undefined,$(origin PORT)),,PORT='$(PORT)') $(RUN) ./scripts/flash.sh $(UF2)
+	unset BOARD_PORT; $(if $(filter command line,$(origin PORT)),BOARD_PORT='$(PORT)') $(RUN) ./scripts/flash.sh $(UF2)
 
 .PHONY: monitor
 monitor: ## シリアルモニタを開く
 	$(RUN) tinygo monitor -target=$(TARGET)
 
 # ポートの決め方と行の形式は scripts/log.sh を参照（PORT=<ポート> で指定可）
-# NAME はコマンドラインで指定したときだけ渡す（環境変数の NAME は WSL などでホスト名が入っていることがあるため）
+# NAME と PORT はコマンドラインで指定したときだけ渡し、環境やコマンドラインの LOG_NAME・BOARD_PORT は消す（環境変数の NAME は WSL などでホスト名が入っていることがあるため）
 .PHONY: log
 log: ## シリアルの出力を PC の時刻つきで logs/ に記録する（NAME=<接尾辞>, PORT=<ポート>）
-	$(if $(filter undefined,$(origin PORT)),,PORT='$(PORT)') $(if $(filter command line,$(origin NAME)),LOG_NAME='$(NAME)') $(RUN) ./scripts/log.sh
+	unset BOARD_PORT LOG_NAME; $(if $(filter command line,$(origin PORT)),BOARD_PORT='$(PORT)') $(if $(filter command line,$(origin NAME)),LOG_NAME='$(NAME)') $(RUN) ./scripts/log.sh
 
 # テストの順番やキャッシュに頼って通っていないかを見るため、毎回並びを変えてキャッシュを使わずに流す
-# 落ちたときは出力の -test.shuffle の値を GO_TEST_FLAGS='-shuffle=<値> -count=1' に渡すと同じ順番で再現できる
-GO_TEST_FLAGS ?= -shuffle=on -count=1
+# 落ちたときは出力の -test.shuffle の値を make test GO_TEST_FLAGS='-shuffle=<値> -count=1' のように渡すと同じ順番で再現できる
+# 環境変数から取らないのは、空の GO_TEST_FLAGS= が export されているとシャッフルとキャッシュ無効が黙って外れるため
+GO_TEST_FLAGS := -shuffle=on -count=1
 
 .PHONY: test
 test: ## ホストで動くパッケージをテストする（並びは毎回変える、GO_TEST_FLAGS で上書き可）
