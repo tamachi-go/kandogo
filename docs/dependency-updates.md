@@ -28,18 +28,19 @@ Renovate は `go.mod` の版を書き換えたあと、その `go.mod` のディ
 major の更新では Renovate が `go mod tidy` を流さず、`go get` は新しい版の `/go.mod` の行しか足さないので、`go.sum` が必ず欠ける（`go mod verify` は通るが、`go mod tidy -diff` と CI の `make build-all` で落ちる）<br>
 PR のブランチで手元で直してコミットする
 
-- パスが変わらない major（v0→v1、gopkg.in を除く）: `go mod tidy` を流して `go.sum` を揃える
+- パスが変わらない major（v0→v1 と `+incompatible` の版への更新、gopkg.in を除く）: `go mod tidy` を流して `go.sum` を揃える
 - パスが変わる major（`/vN`、gopkg.in は `.vN`）: Renovate は `go.mod` の require だけを新しいパスに書き換え、import は元のパスのまま残す<br>
   そのまま `go mod tidy` を流すと、元のパスの require が待ち期間を通っていない最新の版で足されるので、先に import のパスを書き換える<br>
-  `_test.go`・build タグつきのファイル・ほかのディレクトリも含めて、`git grep -nE '"<元のパス>["/]' -- '*.go' | grep -vF '"<新しいパス>'` が何も出さないのを確かめてから `go mod tidy` を流す（`/vN` は元のパスで始まるので `grep -vF` で外す）<br>
-  依存（tinyfont が drivers を import するなど）がまだ元のパスを import していると、`go mod tidy` が元のパスの古い版を `// indirect` で足して、その依存が使う版を黙って下げる<br>
+  `_test.go`・build タグつきのファイル・ほかのディレクトリも含めて、`git grep -nE '"<元のパス>["/]' -- ':/*.go' | grep -vF '"<新しいパス>'` が何も出さないのを確かめてから `go mod tidy` を流す（`:/` でリポジトリ全体を探す、v0・v1 から上げるときは新しいパスが元のパスで始まるので `grep -vF` で外す）<br>
+  依存（tinyfont が drivers を import するなど）がまだ元のパスを import していると、`go mod tidy` が元のパスの古い版を `// indirect` で足して、その依存が使う版を黙って下げることがある<br>
   これは import の書き換えでは直せないので、マージせずに依存が新しいパスに移るのを待つ
-- どちらも、`go mod tidy` のあとに `git diff HEAD -- go.mod`（`git diff go.mod` はステージしたあとの変更を出さない）を見て、次のどれかがあればコミットせずに止める
+- どちらも、`go mod tidy` の出力と、そのあとの `git diff HEAD -- go.mod`（`git diff go.mod` はステージしたあとの変更を出さない）を見て、次のどれかがあればコミットせずに止める
   - Renovate が上げた require が消えたか、別の版に変わった
   - パスが変わる major で、元のパスの require が足された（`// indirect` も含む）
   - もとからある require の版が上がった
-- 新しく依存の木に入ったモジュールの `// indirect` が、依存が求める最小の版で足されるのは正しいので、止めなくてよい
-- パスが変わる major で `go mod tidy` が `finding module for package` を出したら、import されているのに require がないパッケージを探しにいっているので、元のパスが残っている印
+  - `go` ディレクティブが変わった
+  - `go mod tidy` が `finding module for package` を出した（import されているのに require がないパッケージを探し、最新の版を `// indirect` で足す、パスが変わる major なら元のパスが残っている印）
+- `finding module for package` が出ていなければ、新しく依存の木に入ったモジュールの `// indirect` は依存が求める最小の版で足されるので、止めなくてよい
 
 ## 既存が壊れないか・動作が変わらないか
 
