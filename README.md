@@ -92,6 +92,7 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 | [docs/usage.md](docs/usage.md)                           | 使い方の手順と、手順ごとの注意                                                   |
 | [docs/hardware.md](docs/hardware.md)                     | 部品の取り付けと使い方・配線図・ピン割り当て・電源                               |
 | [docs/parts.md](docs/parts.md)                           | 部品の型番・購入先・定格、工具と材料                                             |
+| [docs/assembly.md](docs/assembly.md)                     | 組み立ての順・通電前の確認・ダミー負荷でのヒーター出力の確認                     |
 | [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・画面の文言と対処・安全の仕組みと限界 |
 | [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック                           |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・PR・実機に関わる変更       |
