@@ -11,7 +11,7 @@
 
 @docs/control.md
 
-必要なときに読むもの: ログの解析は [docs/logging.md](docs/logging.md)、全体の点検は [docs/review-checklist.md](docs/review-checklist.md)
+必要なときに読むもの: 部品の型番・購入先・定格と、工具と材料は [docs/parts.md](docs/parts.md)、ログの解析は [docs/logging.md](docs/logging.md)、全体の点検は [docs/review-checklist.md](docs/review-checklist.md)
 
 ## AI だけに要る注意
 
