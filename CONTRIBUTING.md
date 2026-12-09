@@ -11,13 +11,10 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 
 ## 準備
 
-ツールはすべて [mise](https://mise.jdx.dev/) で入れ、`make setup` でツールのインストールと Git フックの設定をする<br>
-初回の `make setup` では、mise が `mise.toml` を信頼するか聞くので確かめて許可する（`mise trust`）
-
-- `make setup` で lefthook の pre-commit フックが入る
-  - コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt` と `make lint`、Markdown が変わっていれば `make doccheck`、毎回 `make spell` が走る
-  - 詳しい条件は [docs/development.md](docs/development.md#lint-とフック)
-- 必要なものと最短の手順は [README](README.md#最短の手順)、開発環境の詳細は [docs/development.md](docs/development.md#開発環境)
+- 必要なものは [README](README.md#必要なもの)、開発環境は [docs/development.md](docs/development.md#開発環境)
+- `make setup` でツールを入れ、Git フックを設定する
+  - コミットのたびに走るものは [docs/development.md](docs/development.md#lint-とフック)
+- AI で作業するときは [CLAUDE.md](CLAUDE.md) を見る
 
 ## 決まり
 
@@ -25,9 +22,9 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 要点は次のとおり
 
 - Go は [Google Go Style Guide](https://google.github.io/styleguide/go/) に従い、パッケージは用途ごとに細かく分ける
-- docs・README・コードのコメントでは `。` を使わず、1 行に 1 文で書く
-  - 同じ段落の中で文ごとに改行するときは、行末に `<br>` を付ける
-  - 括弧の中の補足に 2 文目を書かない
+- docs・README・コードのコメントとも、`。` を使わず 1 行に 1 文で書く
+  - Markdown の同じ段落の中で文ごとに改行するときは、行末に `<br>` を付ける（[文章の書き方](docs/conventions.md#文章の書き方)）
+  - コードのコメントでは、括弧の中の補足に 2 文目を書かない（[コメント](docs/conventions.md#コメント)）
 - lint は `nolint` で黙らせず、コードを直して通す
   - どうしても必要なときは理由を書く
 
@@ -35,8 +32,10 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 
 - `make test`・`make lint`・`make build-all`・`make spell`・`make doccheck` がすべて通るか確かめる
   - CI も同じものを流す
-- ルート直下・`docs/`・`case/`・`.claude/` の Markdown だけを変えたときは、`make doccheck` と `make spell` を流す
+- ルート直下・`docs/`・`case/`・`.claude/` の Markdown だけを変えたときは、`make doccheck` と `make spell` だけでよい
   - PR の CI もこのときは `make test`・`make lint`・`make build-all` を飛ばす
+- `mise.toml` を変えたら `mise lock` で `mise.lock` も直す（[docs/development.md](docs/development.md#ツールと版の上げ方)）
+  - CI は `mise lock --check` で古い lock を落とす
 - ターゲットの一覧は [docs/development.md](docs/development.md#make-のターゲット)、点検の項目は [docs/review-checklist.md](docs/review-checklist.md)
 
 ## ブランチ・コミット・PR
@@ -47,12 +46,10 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
   - 種類は `feat` / `fix` / `docs` / `test` / `refactor` / `chore` / `ci`
 - PR の本文は「## 概要」「## 補足」の日本語
 - push したら CI が通るのを確かめる
+  - fork からの PR は、メンテナーが承認するまで CI が走らないことがある
 
 ## 実機に関わる変更
 
-- 加熱を伴うテストは、人がその場にいるときだけ行う
-  - 電源・配線・ボタン・ヒーターなどの物理的な操作は人が行う
-  - 実機での確認と、TinyGo や drivers を上げたときの手順は [docs/development.md](docs/development.md#実機での確認)
-- 安全の値（`internal/safety` の定数）を変えるときは、[docs/control.md](docs/control.md#安全) の「安全」・定数の doc コメント・`internal/safety/values_test.go` を合わせて直す
+- 動かすときの注意は [README](README.md#注意)、実機での確認と TinyGo や drivers を上げたときの手順は [docs/development.md](docs/development.md#実機での確認)
+- [docs/control.md](docs/control.md#安全) の「安全」に値を書いた定数を変えるときは、docs/control.md・定数の doc コメント・`internal/safety/values_test.go` を合わせて直す
   - `values_test.go` は docs/control.md に書いた値を数字で固定している
-- AI で作業するときは [CLAUDE.md](CLAUDE.md) を見る

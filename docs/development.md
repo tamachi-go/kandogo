@@ -1,6 +1,6 @@
 # 開発の進め方
 
-コーディング規約は [conventions.md](conventions.md)、点検の項目は [review-checklist.md](review-checklist.md)、ブランチ・コミット・PR の決まりは [CONTRIBUTING.md](../CONTRIBUTING.md)
+コーディング規約は [conventions.md](conventions.md)、点検の項目は [review-checklist.md](review-checklist.md)
 
 ## 開発環境
 
