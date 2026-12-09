@@ -26,7 +26,12 @@ Renovate は `go.mod` の版を書き換えたあと、その `go.mod` のディ
 見直すのは、渡しているパッケージが `machine` に依存するようになったとき（`mise exec -- ./scripts/packages.sh tinygo` に `./internal/crc8` で始まるものが出る、`/...` でサブパッケージも渡すため）<br>
 消えたときは `go get` が警告を出すだけで `go mod tidy` は流れるが、残っているパッケージに替える<br>
 major の更新では Renovate が `go mod tidy` を流さず、`go get` は新しい版の `/go.mod` の行しか足さないので、`go.sum` が必ず欠ける（`go mod verify` は通るが、`go mod tidy -diff` と CI の `make build-all` で落ちる）<br>
-PR のブランチで手元で `go mod tidy` を流し、足りない行を足してコミットする
+PR のブランチで手元で直してコミットする
+
+- パスが変わらない major（v0→v1）: `go mod tidy` を流して `go.sum` を揃える
+- パスに `/vN` が付く major（v2 以上）: Renovate は `go.mod` の require だけを `<モジュール>/vN` に書き換え、import は元のパスのまま残す<br>
+  そのまま `go mod tidy` を流すと `/vN` の require が消えて元のパスの最新の版（待ち期間を通っていないこともある）に戻るので、先に import のパスを書き換えてから流す
+- どちらも、`go mod tidy` のあとの `git diff go.mod` で Renovate が上げた require が消えたり別の版に変わったりしていたら、更新が取り消されているのでコミットせずに止める
 
 ## 既存が壊れないか・動作が変わらないか
 
