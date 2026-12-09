@@ -85,7 +85,8 @@ make monitor           # シリアルの出力を記録せずに見る
 - `make monitor` の注意
   - `make log` の途中で開かない（`make log` がほかのプログラムを調べるのは、始めるときとつなぎ直すときだけなので、行を取り合って記録が黙って欠ける）
   - 加熱中に見るなら、`make log` で記録して別の端末で `tail -f` する（[docs/logging.md の始める前に](docs/logging.md#始める前に)）<br>
-    `make monitor` は PC のスリープを止めないので、スリープでシリアルの出力が詰まり得る（[docs/logging.md のシリアルの出力が詰まるとき](docs/logging.md#シリアルの出力が詰まるとき)）
+    `make monitor` は PC のスリープを止めないので、スリープでシリアルの出力が詰まると、加熱中でも `WATCHDOG RESET` で止まりうる（[docs/logging.md のシリアルの出力が詰まるとき](docs/logging.md#シリアルの出力が詰まるとき)）<br>
+    `make log` がスリープを止めるのは macOS で `caffeinate` があるときだけで、蓋を閉じたときは止めない（[docs/logging.md の始める前に](docs/logging.md#始める前に)）
 
 ## ドキュメント
 
