@@ -220,6 +220,7 @@ func (m *Monitor) Update(in Input) Status {
 //
 // 経過した保温時間はそのままで、上限だけを足す
 // 延長を含めた上限は maxHoldingTotal までで、超える分は切り詰める（すでに maxHoldingTotal なら false）
+// 今の定数では holdingExtension が maxHoldingTotal-maxHoldingTime を割り切るので切り詰めは起きず、定数を変えたときのために残している
 // 最後の Update が保温中でないときと、止めているときは何もせず false を返す
 func (m *Monitor) ExtendHolding() bool {
 	if m.phase != Holding || m.reason != None || !m.canExtend() {

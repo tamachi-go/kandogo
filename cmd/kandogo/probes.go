@@ -50,22 +50,28 @@ func newProbes(pin machine.Pin) *probes {
 // Poll 時刻 now に呼ばれ、測り終えたら water と sake を更新して true を返す
 //
 // 変換を待つ間はブロックしない
+// 読めなかった理由はここでは出さず、loop がゲートを出してから Report で出す
 func (p *probes) Poll(now time.Time) bool {
 	results, ok := p.poller.Poll(now)
 	if !ok {
 		return false
 	}
-	p.water = report("water", results[waterIndex])
-	p.sake = report("sake", results[sakeIndex])
+	p.water = results[waterIndex]
+	p.sake = results[sakeIndex]
 	return true
 }
 
-// report 読めなかったときは理由をシリアルに出し、r をそのまま返す
-func report(name string, r thermometer.Result) thermometer.Result {
+// Report 最後に測った結果のうち、読めなかったものの理由をシリアルに出す
+func (p *probes) Report() {
+	report("water", p.water)
+	report("sake", p.sake)
+}
+
+// report r が読めなかったときは理由をシリアルに出す
+func report(name string, r thermometer.Result) {
 	if r.Err != nil {
 		println(name, "probe:", r.Err.Error())
 	}
-	return r
 }
 
 // Sake 最後に測った酒温の結果を返す

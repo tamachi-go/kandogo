@@ -13,6 +13,9 @@ import (
 // 開いたままケーブルを抜いても同じになる（今の基板のように 24V 側から 5V を給電し、USB を抜いても動き続けるとき）
 // そうなるとゲートは最後の状態のまま残り、board.WatchdogTimeout（3 秒）でチップごとリセットされる
 // cmd/kandogo のほかの println（probes.go・sound.go など）も同じ
+//
+// loop.Runner.Step はゲートを出してからシリアルに書くので、止めると決めたループで詰まったときはゲートを OFF にしてある
+// 加熱中・保温中でゲートを ON にしたループで詰まれば、上のとおりウォッチドッグのリセットまで最大 3 秒 ON のまま残る
 type serialLog struct{}
 
 // Event msg を 1 行で出す

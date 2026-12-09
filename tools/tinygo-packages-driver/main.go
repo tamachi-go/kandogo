@@ -396,6 +396,7 @@ func (c *checker) writeFile(data []byte, suffix string) (string, error) {
 		return "", fmt.Errorf("write cache file: %w", err)
 	}
 	if err := os.Rename(tmp.Name(), path); err != nil {
+		_ = os.Remove(tmp.Name())
 		return "", fmt.Errorf("rename cache file: %w", err)
 	}
 	return path, nil

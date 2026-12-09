@@ -42,14 +42,17 @@ func TestPoller(t *testing.T) {
 		wantWritten []byte
 	}{
 		{
-			name:     "reads after conversion time",
+			name:     "reads after conversion wait",
 			interval: time.Second,
 			powerBit: 1,
 			reads:    slices.Concat(valid, valid),
 			polls: []poll{
 				{after: 0},
-				{after: ConversionTime - time.Millisecond},
-				{after: ConversionTime, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
+				// ConversionTime ちょうどや、start の待ちの下限（約 4ms）を足しただけでは、変換を終えていないことがある
+				{after: ConversionTime},
+				{after: ConversionTime + 5*time.Millisecond},
+				{after: conversionWait - time.Millisecond},
+				{after: conversionWait, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
 			},
 			wantWritten: []byte{readPowerSupply, convertT, readScratchpad, readScratchpad},
 		},
@@ -60,7 +63,7 @@ func TestPoller(t *testing.T) {
 			reads:    slices.Concat(valid, valid),
 			polls: []poll{
 				{after: 0},
-				{after: ConversionTime, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
+				{after: conversionWait, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
 				{after: time.Second - time.Millisecond},
 				{after: time.Second},
 			},
@@ -74,11 +77,24 @@ func TestPoller(t *testing.T) {
 			polls: []poll{
 				{after: 0},
 				{after: time.Millisecond},
-				{after: ConversionTime, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
-				// 変換を始めてから ConversionTime 経っているので、すぐ次の変換を始める
-				{after: ConversionTime + time.Millisecond},
+				{after: conversionWait, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
+				// 変換を始めさせてから ConversionTime 経っているので、すぐ次の変換を始める
+				{after: conversionWait + time.Millisecond},
 			},
 			wantWritten: []byte{readPowerSupply, convertT, readScratchpad, readScratchpad, readPowerSupply, convertT},
+		},
+		{
+			// interval が ConversionTime より短くても、失敗したときは ConversionTime ごとに始め直す（1-Wire の通信でメインループを毎回止めない）
+			name:     "interval shorter than conversion time retries a failed start after conversion time",
+			interval: time.Millisecond,
+			powerBit: 0,
+			polls: []poll{
+				{after: 0, wantOK: true, want: []Result{{Err: ErrParasitePower}, {Err: ErrParasitePower}}},
+				{after: time.Millisecond},
+				{after: ConversionTime - time.Millisecond},
+				{after: ConversionTime, wantOK: true, want: []Result{{Err: ErrParasitePower}, {Err: ErrParasitePower}}},
+			},
+			wantWritten: []byte{readPowerSupply, readPowerSupply},
 		},
 		{
 			name:     "missing sensor",
@@ -88,7 +104,7 @@ func TestPoller(t *testing.T) {
 			polls: []poll{
 				{after: 0},
 				{
-					after:  ConversionTime,
+					after:  conversionWait,
 					wantOK: true,
 					want:   []Result{{Temp: want}, {Err: scratchpad.ErrNoResponse}},
 				},
@@ -104,7 +120,7 @@ func TestPoller(t *testing.T) {
 			polls: []poll{
 				{after: 0},
 				{
-					after:  ConversionTime,
+					after:  conversionWait,
 					wantOK: true,
 					want:   []Result{{Err: errNoPresence}, {Temp: want}},
 				},
@@ -126,7 +142,7 @@ func TestPoller(t *testing.T) {
 				},
 				{after: ConversionTime},
 				{after: time.Second},
-				{after: time.Second + ConversionTime, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
+				{after: time.Second + conversionWait, wantOK: true, want: []Result{{Temp: want}, {Temp: want}}},
 			},
 			wantWritten: []byte{
 				readPowerSupply,
