@@ -58,6 +58,9 @@ make help           # コマンド一覧
 | `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                               |
 | `clean`     | ビルド成果物を消す                                                                                           |
 
+- `APP=blink` などの変数は `make flash PORT=<シリアルポート>` のようにコマンドラインで渡したときだけ効く<br>
+  同じ名前の環境変数（Web の開発環境の `PORT=3000` など）は拾わない
+
 ## ビルドと書き込み
 
 | APP           | 内容                                                                                                       |
@@ -78,7 +81,8 @@ make help           # コマンド一覧
 - 2回目以降は TinyGo のプログラムが動いていれば `make flash` だけでよい（USB シリアルを 1200 baud で開いて BOOTSEL に切り替える）
   - 失敗したら B+R（[README](../README.md#最短の手順)）をしてから再実行する
 - 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi の USB の VID `2E8A` のボードが複数つながっているなど）は中止する
-  - `make flash PORT=<シリアルポート>` で指定できる
+  - `make flash PORT=<シリアルポート>` で指定できる（`scripts/flash.sh` を直接呼ぶときは `BOARD_PORT=<シリアルポート>`）
+  - 空の `PORT=` は指定の誤りとして中止する
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
   - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
   - このルールは plugdev グループに USB を開かせるので、SSH などデスクトップのログインでないときは `sudo usermod -aG plugdev $USER` も要る
@@ -107,7 +111,7 @@ make help           # コマンド一覧
 - `make setup` で lefthook の pre-commit フックが入る
   - コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt`（整形した結果もコミットに含める）と `make lint`、ワークフローと lint の結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`tools` の下の `go.mod`・`Makefile`・`mise.toml`）が変わっていれば `make lint`、Markdown が変わっていれば `make doccheck`、毎回 `make spell` が走る
 - CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`）と `make spell`・`make doccheck`（`.github/workflows/cspell.yml`）を流す
-  - `ci.yml` は毎回起動し、PR の変更が `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（判定は `changes` ジョブ、main への push では常に走らせる）
+  - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
 - lint の方針は [conventions.md](conventions.md#lint)

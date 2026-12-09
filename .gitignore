@@ -38,3 +38,10 @@ go.work.sum
 
 # make log の記録
 /logs/
+
+# OS
+.DS_Store
+
+# Claude Code の個人の設定と worktree（共有する .claude/skills/ は管理する）
+.claude/settings.local.json
+.claude/worktrees/
