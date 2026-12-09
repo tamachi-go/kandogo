@@ -33,10 +33,15 @@
 ## コメントとドキュメント
 
 - 見ればわかることの言い直しがないか（[conventions.md](conventions.md#コメント)）
-- 手元にしかないログやファイルへの参照がないか: `git grep -n -E -e 'logs/[0-9A-Za-z]' -e '[0-9A-Za-z_-]+\.(log|csv)([^0-9A-Za-z(]|$)' -e '/tmp/' -e '/Users/' -e '/home/' -- ':!docs/review-checklist.md'`<br>
-  当たったログやデータのファイル名が、リポジトリにあるもの（`docs/data/` の下）か、`make log` が付ける名前の形の例かを見て、それ以外は条件と数値に書き換える<br>
-  拡張子のない名前で書いたものはこれでは拾えないので、根拠として書いた実測の箇所は目でも見る<br>
-  作業用の一時ファイルは `/tmp/` や `/private/tmp/` の下にあるので、その名前で探す（`/scratchpad/` で探すと `internal/scratchpad` のパスにも当たる）
+- 手元にしかないログやファイルへの参照がないか: `git grep -n -I -i -E --untracked -e 'logs/[^<[:space:]]' -e '[^[:space:]/(<>]+\.(log|csv|tsv|txt|json)([^0-9a-z(.]|$)' -e '/tmp/' -e '/Users/' -e '/home/' -e '~/' -e '\$HOME' -- ':/' ':(top,exclude)docs/review-checklist.md'`<br>
+  `:/` と `top` で、サブディレクトリで流してもリポジトリ全体を見る（`--untracked` でまだ追跡していないファイルも見る）<br>
+  作業用の一時ファイルは `/tmp/` や `/private/tmp/` の下にあるので、その名前で探す（`/scratchpad/` で探すと `internal/scratchpad` のパスにも当たる）<br>
+  名前の形ではなく使われ方で見て、実測の根拠として手元のログやファイルの名前・パスを挙げているものは、条件と数値に書き換える<br>
+  許してよいのは次の当たりだけ
+  - 書式の説明の例（[logging.md](logging.md) の `make log` の出力例、`scripts/log.sh` の名前の付け方、`logs/` というディレクトリ名）
+  - `docs/data/` の公開データ
+  - リポジトリにあるか、ツールが作る・読む設定のファイル名（`package.json`・`package-lock.json`・`renovate.json`・`project-words.txt`・`.vscode/settings.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
+  - Go の識別子（`loop.Log` など）と、テストの入力に書いた架空のパス
 - `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか<br>
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
 - 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか

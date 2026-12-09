@@ -44,21 +44,25 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   ```text
   2026-12-06T13:05:12.101 # connected /dev/cu.usbmodem1101
   2026-12-06T13:05:12.345 kandogo start
-  2026-12-06T13:05:13.351 level=info msg=state t=83.4 state=heating target=50.0 water=58.6 sake=41.3 water_target=56.5 duty=1000 on=1
-  2026-12-06T13:12:28.193 water probe: scratchpad AB 03 4B 46 7F FF 06 10 FE: scratchpad CRC mismatch
-  2026-12-06T13:12:28.199 level=info msg=state t=518.3 state=heating target=50.0 water=err sake=49.8 duty=0 on=0
-  2026-12-06T13:12:29.195 water probe: scratchpad AA 03 4B 46 7F FF 06 10 FF: scratchpad CRC mismatch
-  2026-12-06T13:12:29.201 level=info msg=state t=519.3 state=heating target=50.0 water=err sake=49.8 duty=0 on=0
-  2026-12-06T13:12:30.198 water probe: scratchpad AA 03 4B 46 7F FF 06 90 FE: scratchpad CRC mismatch
+  2026-12-06T13:05:13.351 level=info msg=state t=83.4 state=heating target=50.0 water=45.2 sake=41.3 water_target=57.1 duty=1000 on=1
+  2026-12-06T13:12:28.193 water probe: scratchpad 09 03 4B 46 7F FF 08 10 9E: scratchpad CRC mismatch
+  2026-12-06T13:12:28.199 level=info msg=state t=518.3 state=heating target=50.0 water=err sake=45.0 duty=0 on=0
+  2026-12-06T13:12:29.195 water probe: scratchpad 08 03 4B 46 7F FF 08 10 9F: scratchpad CRC mismatch
+  2026-12-06T13:12:29.201 level=info msg=state t=519.3 state=heating target=50.0 water=err sake=45.0 duty=0 on=0
+  2026-12-06T13:12:30.198 water probe: scratchpad 08 03 4B 46 7F FF 08 90 9E: scratchpad CRC mismatch
   2026-12-06T13:12:30.204 stopped: water sensor fault
-  2026-12-06T13:12:30.205 level=warn msg=state t=520.3 state=stopped target=50.0 water=err sake=49.8 duty=0 on=0 stop="water sensor fault"
+  2026-12-06T13:12:30.205 level=warn msg=state t=520.3 state=stopped target=50.0 water=err sake=45.0 duty=0 on=0 stop="water sensor fault"
   2026-12-06T13:20:41.002 # disconnected
   2026-12-06T13:20:43.517 # reconnected /dev/cu.usbmodem1101
-  2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=61.2 sake=49.8 duty=0 on=0
+  2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=47.4 sake=46.6 duty=0 on=0
   ```
 
-  例の途中は、水温のプローブの読み取りが CRC の不一致で 3 回続けて使えず、止めたところ<br>
-  使えない回は `water=err` でヒーターを OFF にし、1 回では止めない（3 回続くか、使える読み取りが5秒来なければ止める、[control.md](control.md#安全)）
+  例の途中は、水温のプローブの読み取りが CRC の不一致で 3 回続けて読めず、止めたところ<br>
+  読めない回は `water=err` になり、使えない回（読めない回と、前回使えた値から5℃より跳んだ回）はヒーターを OFF にする<br>
+  跳んだ値は `err` にならず、読んだ数値のまま出る<br>
+  1 回では止めず、使えない読み取りが3回続くか、使える読み取りが5秒来なければ止める（[control.md](control.md#安全)）<br>
+  例の後半の `# disconnected` から `# reconnected` は、つなぎ直したときの行の形を示すための例<br>
+  24V を入れたままの再起動でこのように戻るかは、下のとおり確かめていない
 
 - ボードが再起動する（ウォッチドッグ・リセットなど）と USB ごとつなぎ直しになるので、ポートがまた現れるまで待って同じファイルに追記し続ける<br>
   USB が抜けても待ち続け、終わるのは Ctrl+C だけ<br>
@@ -126,9 +130,16 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   安全装置が止めている行だけなら `grep ' level=warn msg=state '`<br>
   そこから 1 つのキーを抜き出すには `grep -o ' water=[^ ]*'` のようにする
 - ウォッチドッグのリセットで再起動して止まっているときは、`state=stopped` でも `level=info` で `stop` も出ない（safety が止めたのではなく、起動時に停止の画面にしているため）<br>
-  `grep ' level=warn msg=state '` では拾えないので、`grep ' state=stopped '` で探し、直前の `# disconnected`・`# reconnected` の行で再起動を見分ける<br>
-  USB を挿してから 24V を入れていたときは、再起動のあとポートが戻るかを確かめていない（[ログの形式](#ログの形式)）ので、記録が `# disconnected` で終わっていれば、再起動したかはログからはわからない<br>
+  `grep ' level=warn msg=state '` では拾えないので、`grep ' state=stopped '` で探す<br>
+  再起動は、`t` が 0 近くに戻ったことで見分ける（ウォッチドッグのリセットなら、戻った最初の行が `level=info` の `state=stopped`）<br>
+  `# disconnected`・`# reconnected` の行だけでは見分けない<br>
+  記録する側（perl）の異常終了でも `# recorder exited <終了コード>`・`# disconnected`・`# reconnected` が続けて出るが、ボードは再起動しておらず `t` は続く<br>
+  `# disconnected` から長く空いて `# reconnected` のあと、`t` が 0 近くの `state=selecting` で始まるとき（人が USB と電源をつなぎ直したとき）は、その前にウォッチドッグのリセットがあったかはわからない<br>
   起動直後に出る `restarted by watchdog: …` の行は、開き直すまでに出るのでたいてい記録に残らない
+- 記録が `# disconnected` で終わったかは `tail -n 1 logs/<ファイル>.log` か `grep ' # ' logs/<ファイル>.log` で確かめる（`#` の行は `grep ' msg=state '` には出ない）<br>
+  USB を挿してから 24V を入れていたときは、再起動のあとポートが戻るかを確かめていない（[ログの形式](#ログの形式)）ので、`# disconnected` で終わっていれば、再起動したかはログからはわからない<br>
+  ほかに、`PORT` を指定していてポートの名前が変わったとき・`PORT` を指定せずに Raspberry Pi のポートが複数になったとき・ほかのプログラムがポートを開いたときも、`# disconnected` のまま待ち続ける<br>
+  そのわけは `make log` の画面にだけ出て記録には残らず、`PORT` を指定したポートが見つからないときは画面にも出ない
 - 時刻が付いた CSV にするには、キーごとに値を拾って並べる<br>
   出ていないキーは空の列になる<br>
   `"` で囲んだ値は外側の `"` と、エスケープの `\` を外す（`\n` などの制御文字は元に戻さない）
