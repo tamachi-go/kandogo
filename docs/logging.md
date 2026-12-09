@@ -43,7 +43,6 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 
   ```text
   2026-12-06T13:05:12.101 # connected /dev/cu.usbmodem1101
-  2026-12-06T13:05:12.345 kandogo start
   2026-12-06T13:05:13.351 level=info msg=state t=83.4 state=heating target=50.0 water=45.2 sake=41.3 water_target=57.1 duty=1000 on=1
   2026-12-06T13:12:28.193 water probe: scratchpad 09 03 4B 46 7F FF 08 10 9E: scratchpad CRC mismatch
   2026-12-06T13:12:28.199 level=info msg=state t=518.3 state=heating target=50.0 water=err sake=45.0 duty=0 on=0
@@ -54,7 +53,7 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   2026-12-06T13:12:30.205 level=warn msg=state t=520.3 state=stopped target=50.0 water=err sake=45.0 duty=0 on=0 stop="water sensor fault"
   2026-12-06T13:20:41.002 # disconnected
   2026-12-06T13:20:43.517 # reconnected /dev/cu.usbmodem1101
-  2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=47.4 sake=46.6 duty=0 on=0
+  2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
   ```
 
   例の途中は、水温のプローブの読み取りが CRC の不一致で 3 回続けて読めず、止めたところ<br>
@@ -131,10 +130,11 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   そこから 1 つのキーを抜き出すには `grep -o ' water=[^ ]*'` のようにする
 - ウォッチドッグのリセットで再起動して止まっているときは、`state=stopped` でも `level=info` で `stop` も出ない（safety が止めたのではなく、起動時に停止の画面にしているため）<br>
   `grep ' level=warn msg=state '` では拾えないので、`grep ' state=stopped '` で探す<br>
-  再起動は、`t` が 0 近くに戻ったことで見分ける（ウォッチドッグのリセットなら、戻った最初の行が `level=info` の `state=stopped`）<br>
+  再起動は、前の状態の行より `t` が小さくなった（減った）ことで見分ける（つなぎ直すまで長く待つと、そのあいだにボードの `t` は進むので、0 近くとは限らない）<br>
+  ウォッチドッグのリセットなら、戻ったあとの最初の崩れていない状態の行は、ボタンを押す前なら `level=info` の `state=stopped`（開き直した直後の 1〜数行は当てにしない、[ログの形式](#ログの形式)）<br>
   `# disconnected`・`# reconnected` の行だけでは見分けない<br>
   記録する側（perl）の異常終了でも `# recorder exited <終了コード>`・`# disconnected`・`# reconnected` が続けて出るが、ボードは再起動しておらず `t` は続く<br>
-  `# disconnected` から長く空いて `# reconnected` のあと、`t` が 0 近くの `state=selecting` で始まるとき（人が USB と電源をつなぎ直したとき）は、その前にウォッチドッグのリセットがあったかはわからない<br>
+  `# disconnected` から長く空いて `# reconnected` のあと、`t` が減って `state=selecting` で始まるとき（人が USB と電源をつなぎ直したとき）は、その前にウォッチドッグのリセットがあったかはわからない<br>
   起動直後に出る `restarted by watchdog: …` の行は、開き直すまでに出るのでたいてい記録に残らない
 - 記録が `# disconnected` で終わったかは `tail -n 1 logs/<ファイル>.log` か `grep ' # ' logs/<ファイル>.log` で確かめる（`#` の行は `grep ' msg=state '` には出ない）<br>
   USB を挿してから 24V を入れていたときは、再起動のあとポートが戻るかを確かめていない（[ログの形式](#ログの形式)）ので、`# disconnected` で終わっていれば、再起動したかはログからはわからない<br>

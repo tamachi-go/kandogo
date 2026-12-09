@@ -68,7 +68,8 @@ OLED（SSD1306互換、I2Cアドレス0x3C）の端子の並びは VCC/GND/SCL/S
 1. 2本のプローブを D1 につないだ状態で `make flash APP=thermo` し、`make monitor` で出力を見る
 2. 見つかったプローブごとに `found sensor <ROM コード>` が出て、以後は約1秒ごとに `<ROM コード> <温度> C` が出る<br>
    2本そろわないときは `sensors found: 1 expected: 2` のように出るので、配線とプルアップを確かめる<br>
-   温度の代わりに `power: parasite-powered DS18B20 ...` が約1秒ごとに出るときは、VDD を GND にした 2 線（寄生電源）のプローブが混ざっているか、データ線が Low に張り付いているので、VDD を 3.3V にした 3 線でつなぎ直す
+   温度の代わりに `power: parasite-powered DS18B20 ...` が約1秒ごとに出るときは、VDD を GND にした 2 線（寄生電源）のプローブが混ざっているので、VDD を 3.3V にした 3 線でつなぎ直す<br>
+   プローブが見つかったあとにデータ線が Low に張り付いたときも同じ行が出る（最初から張り付いているときは `search: ...` と `sensors found: 0 expected: 2` が出る）
 3. 片方のプローブだけを手で握るかお湯に入れ、温度が上がったほうの ROM コードがそのプローブのもの
 4. `cmd/kandogo/probes.go` の `waterProbeROM`（水マスの湯に入れるほう）と `sakeProbeROM`（酒タンポの酒に入れるほう）を、出た 16 進数（16 文字）に書き換える<br>
    大文字・小文字はどちらでもよいが、`:` や空白などの区切りと `0x` は入れない<br>
