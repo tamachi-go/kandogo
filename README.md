@@ -72,8 +72,10 @@ make flash APP=blink   # ビルドして XIAO RP2040 に書き込む（まずは
 make flash APP=thermo  # プローブの ROM コードを読み、cmd/kandogo/probes.go に合わせる（docs/hardware.md）
 make flash APP=kandogo # 本体のファームウェアを書き込む
 make log               # 本体のシリアルの出力を PC の時刻つきで logs/ に記録する
+make monitor           # シリアルの出力を記録せずに見る
 ```
 
+- 書き込みは AC アダプターを抜いて、USB だけでつなぐ（[docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
 - 初回（工場出荷時のファームウェア）は BOOTSEL モードにしてから `make flash` する
   - B ボタンを押したまま R ボタンを押して離し、B を離す
 - `make flash APP=kandogo` の前に、`cmd/kandogo/probes.go` のプローブの ROM コードを自分のプローブに合わせる（手順は [docs/hardware.md](docs/hardware.md#プローブの-rom-コード)）
@@ -81,9 +83,11 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 - `APP` に指定できるプログラムと書き込みの注意は [docs/development.md](docs/development.md#ビルドと書き込み)
   - `heatercheck` は本体（ヒーターつき）には書き込まない
 - ログの形式と解析は [docs/logging.md](docs/logging.md)
-  - 加熱しながら `make log` を取ると、24V を入れたまま USB で PC とつなぐことになり、PC 側の電圧が DC-DC の 5V（ダイオードを通って約 4.7V）より低いときは、それが PC の USB ポートへ出る（[docs/hardware.md](docs/hardware.md#電源)）<br>
-    作者はこのままつないで記録している<br>
-    USB を挿してから電源スイッチを入れる（動いている基板に挿すと認識しなかった、[docs/logging.md](docs/logging.md#始める前に)）
+  - 加熱しながら `make log` を取るときは、湯を張り、電源スイッチの OFF を確かめてから、USB を挿して電源スイッチを入れる（確かめ方は [docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
+- `make monitor` の注意
+  - `make log` の途中で開かない（`make log` がほかのプログラムを調べるのは、始めるときとつなぎ直すときだけなので、行を取り合って記録が黙って欠ける）
+  - 加熱中に見るなら、`make log` で記録して別の端末で `tail -f` する（[docs/logging.md の始める前に](docs/logging.md#始める前に)）<br>
+    `make monitor` は PC のスリープを止めないので、スリープでシリアルが詰まると `WATCHDOG RESET` で止まりうる
 
 ## ドキュメント
 
