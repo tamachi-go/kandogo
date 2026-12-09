@@ -5,7 +5,8 @@
 //   - コメントに `。` `．` を使わない（行末も途中も）、行末に「.」を付けない
 //   - 数字と ℃ の間に空白を入れない
 //
-// Markdown（README.md・CLAUDE.md・docs/・.claude/skills の SKILL.md など）は、`。` を使わず文の終わりを改行にしているかと、段落の中の改行が <br> かを見る
+// Markdown は、`。` を使わず文の終わりを改行にしているかと、段落の中の改行が <br> かを見る
+// 対象の Markdown は README.md・CONTRIBUTING.md・CLAUDE.md・docs/・.claude/skills の SKILL.md など
 //
 // 使い方: doccheck [ディレクトリ ...]（省略時はカレントディレクトリ）
 // 違反を「ファイル:行: 内容」で出し、あれば終了コード 1 で終わる

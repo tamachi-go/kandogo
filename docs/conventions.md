@@ -39,7 +39,7 @@
 
 ## 文章の書き方
 
-- docs と README（`README.md`・`CLAUDE.md`・`docs/` の Markdown）と、スキル（`.claude/skills` の `SKILL.md`）では `。` を使わず、文の終わりは改行する（1 行に 1 文）
+- docs と README（`README.md`・`CONTRIBUTING.md`・`CLAUDE.md`・`docs/` の Markdown）と、スキル（`.claude/skills` の `SKILL.md`）では `。` を使わず、文の終わりは改行する（1 行に 1 文）
   - 記号としての `。` を文章に書くときは、インラインコードで書く
   - 同じ段落の中で文ごとに改行するときは、表示でも改行されるよう行末に `<br>` を付ける（行末の空白 2 つや `\` の強制改行は使わない）
   - 段落が変わるときは空行で区切る

@@ -123,12 +123,7 @@ make help           # コマンド一覧
 
 ## PR とコミット
 
-- 作業は小さく分けて、それぞれ PR にする
-  - ブランチは `feat/...`・`fix/...`・`docs/...`・`chore/...` のように種類から始める
-- コミットのメッセージと PR のタイトルは日本語の Conventional Commits（例: `fix: 「上がらない」判定を出力ほぼ全開のときだけにする`）
-  - 種類は `feat` / `fix` / `docs` / `test` / `refactor` / `chore` / `ci`
-- PR の本文は「## 概要」「## 補足」の日本語
-- push したら CI が通るのを確かめる
+ブランチ・コミット・PR の決まりは [CONTRIBUTING.md](../CONTRIBUTING.md#ブランチコミットpr)
 
 ## 実機での確認
 
@@ -196,8 +191,8 @@ USB を抜く確認は最後にする
 
 ## AI での作業の補助
 
-リポジトリ直下の `CLAUDE.md` は Claude Code が読み込む入口で、作業のたびに要る docs（[conventions.md](conventions.md)・[development.md](development.md)・[hardware.md](hardware.md)・[control.md](control.md)）を取り込み、AI だけに要る注意を足している<br>
-決まりはすべて docs に書き、`CLAUDE.md` にだけある決まりは作らない
+リポジトリ直下の `CLAUDE.md` は Claude Code が読み込む入口で、作業のたびに要る docs（[conventions.md](conventions.md)・[development.md](development.md)・[CONTRIBUTING.md](../CONTRIBUTING.md)・[hardware.md](hardware.md)・[control.md](control.md)）を取り込み、AI だけに要る注意を足している<br>
+決まりはすべて docs と `CONTRIBUTING.md` に書き、`CLAUDE.md` にだけある決まりは作らない
 
 プロジェクトのスキル（`.claude/skills/`）:
 
