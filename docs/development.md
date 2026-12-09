@@ -83,6 +83,11 @@ make help           # コマンド一覧
 - 誤書き込みを防ぐため、書き込み先のボードを1台に決められないとき（Raspberry Pi の USB の VID `2E8A` のボードが複数つながっているなど）は中止する
   - `make flash PORT=<シリアルポート>` で指定できる（`scripts/flash.sh` を直接呼ぶときは `BOARD_PORT=<シリアルポート>`）
   - 空の `PORT=` は指定の誤りとして中止する
+- picotool がないとき（mise を有効にしていないシェルで `scripts/flash.sh` を直接呼んだなど）は、ボードに何もせずに中止する
+- picotool がボードに接続できないなどで BOOTSEL のボードを数えられないときは、picotool の出力を出して中止する<br>
+  BOOTSEL に切り替える前にわかったときは、動作中のボードには何もしない<br>
+  切り替えたあとにわかったときはボードが BOOTSEL のまま残っていることがあり、原因を直し、ほかの Raspberry Pi のボードを外してから `PORT=` を付けずに再実行すればそのまま書き込める（書き込まずに戻すには R を押す）<br>
+  `PORT=` を付けたままだと、指定したポートとは別に BOOTSEL のボードがあるとして中止する
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
   - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
   - このルールは plugdev グループに USB を開かせるので、SSH などデスクトップのログインでないときは `sudo usermod -aG plugdev $USER` も要る

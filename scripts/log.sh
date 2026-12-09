@@ -58,9 +58,28 @@ if ! command -v lsof >/dev/null 2>&1; then
 	exit 1
 fi
 
-# held_by <ポート>: ポートを開いているプロセスの PID を空白区切りで出す
+# held_by <ポート>: ポートを開いているプロセスの PID を空白区切りで holders に入れる
+# lsof は誰も開いていないときも 1 で終わるので、「誰も開いていない」は 1 で何も出さなかったときだけとし、ほかは失敗とする
+# -t では標準出力に PID だけを出すので、数字だけの行を PID、それ以外をエラーの文として分ける（-w で警告を黙らせる）
+# 確かめられないときは 1 を返し、エラーの最初の行を lsof_err に入れる
+# 見えるのは自分のユーザーのプロセスだけ（ほかのユーザーのプロセスが開いていても、誰も開いていないと同じに見える）
 held_by() {
-	lsof -t "$1" 2>/dev/null | paste -sd ' ' - || true
+	lsof_status=0
+	lsof_raw=$(lsof -w -t "$1" 2>&1) || lsof_status=$?
+	# CR が混ざると PID の行に見えず、理由の文言も端末で上書きされるので落とす
+	# 空かどうかは落とす前の出力で見る（CR だけの出力を「何も出さなかった」としないため）
+	# LC_ALL=C は、ロケールに合わない不正なバイトで tr・grep が残りを捨てたり binary 扱いしたりしないため
+	lsof_out=$(printf '%s\n' "$lsof_raw" | LC_ALL=C tr -d '\r')
+	holders=$(printf '%s\n' "$lsof_out" | LC_ALL=C grep -E '^[0-9]+$' | paste -sd ' ' -)
+	lsof_err=$(printf '%s\n' "$lsof_out" | LC_ALL=C grep -avE '^([0-9]+)?$' | head -n 1)
+	case $lsof_status in
+	0) [ -n "$holders" ] ;;
+	1) [ -z "$lsof_raw" ] ;;
+	*) false ;;
+	esac || {
+		lsof_err=${lsof_err:-"終了コード ${lsof_status}"}
+		return 1
+	}
 }
 
 # start_recording <印の行> <画面に出す知らせ>: port を開いて設定し、記録する perl をバックグラウンドで動かす（PID は child）
@@ -109,8 +128,17 @@ record() {
 	fi
 }
 
+port_missing() {
+	reason=missing
+	if [ -n "${BOARD_PORT-}" ]; then
+		message="指定されたポート（PORT / BOARD_PORT）の $port が見つかりません。"
+	else
+		message="ボードのシリアルポートが見つかりません。"
+	fi
+}
+
 # find_port [verbose]: 開いてよいポートを port に入れる
-# 使えないときは 1 を返し、理由を reason（missing / ambiguous / held）と message に入れる
+# 使えないときは 1 を返し、理由を reason（missing / ambiguous / held / lsof）と message に入れる
 # verbose なら port.sh のエラー（複数あるときの候補のポートなど）をそのまま出す
 # つなぎ直しを待つあいだは毎回出ないよう黙らせる
 find_port() {
@@ -125,15 +153,19 @@ find_port() {
 		return 1
 	fi
 	if [ -z "$port" ] || [ ! -e "$port" ]; then
-		reason=missing
-		if [ -n "${BOARD_PORT-}" ]; then
-			message="指定されたポート（PORT / BOARD_PORT）の $port が見つかりません。"
-		else
-			message="ボードのシリアルポートが見つかりません。"
-		fi
+		port_missing
 		return 1
 	fi
-	holders=$(held_by "$port")
+	if ! held_by "$port"; then
+		# 確かめる間にポートが消えた（ボードの再起動など）ときは、見つからないのと同じに扱う
+		if [ ! -e "$port" ]; then
+			port_missing
+			return 1
+		fi
+		reason=lsof
+		message="lsof で $port をほかのプログラムが開いていないか確かめられません（${lsof_err}）。"
+		return 1
+	fi
 	if [ -n "$holders" ]; then
 		reason=held
 		message="$port はほかのプログラムが開いています（PID: ${holders}）。"
@@ -144,6 +176,10 @@ find_port() {
 if ! find_port verbose; then
 	# 決められないときは port.sh が理由（候補のポートなど）を出しているので重ねない
 	[ "$reason" = ambiguous ] && exit 1
+	if [ "$reason" = lsof ]; then
+		echo "${message}lsof が動くことを確かめてから再実行してください。" >&2
+		exit 1
+	fi
 	echo "${message}つなぐ・閉じるなどしてから再実行するか、PORT=<ポート>（scripts を直接呼ぶときは BOARD_PORT=<ポート>）で指定してください。" >&2
 	exit 1
 fi
@@ -152,8 +188,12 @@ mkdir -p "$root/logs"
 file=logs/$(date +%Y-%m-%dT%H-%M-%S)${name:+-$name}.log
 # 同じ秒に2回始めても前の記録を上書きしない
 set -C
-if ! { : >"$root/$file"; } 2>/dev/null; then
-	echo "$file がすでにあります。少し待ってから再実行してください。" >&2
+if ! create_err=$({ : >"$root/$file"; } 2>&1); then
+	if [ -e "$root/$file" ]; then
+		echo "$file がすでにあります。少し待ってから再実行してください。" >&2
+	else
+		echo "$file を作れません（logs/ に書き込めないなど）: $create_err" >&2
+	fi
 	exit 1
 fi
 set +C
