@@ -65,14 +65,16 @@ fi
 # 見えるのは自分のユーザーのプロセスだけ（ほかのユーザーのプロセスが開いていても、誰も開いていないと同じに見える）
 held_by() {
 	lsof_status=0
-	lsof_out=$(lsof -w -t "$1" 2>&1) || lsof_status=$?
+	lsof_raw=$(lsof -w -t "$1" 2>&1) || lsof_status=$?
 	# CR が混ざると PID の行に見えず、理由の文言も端末で上書きされるので落とす
-	lsof_out=$(printf '%s\n' "$lsof_out" | tr -d '\r')
-	holders=$(printf '%s\n' "$lsof_out" | grep -E '^[0-9]+$' | paste -sd ' ' -)
-	lsof_err=$(printf '%s\n' "$lsof_out" | grep -vE '^([0-9]+)?$' | head -n 1)
+	# 空かどうかは落とす前の出力で見る（CR だけの出力を「何も出さなかった」としないため）
+	# LC_ALL=C は、ロケールに合わない不正なバイトで tr・grep が残りを捨てたり binary 扱いしたりしないため
+	lsof_out=$(printf '%s\n' "$lsof_raw" | LC_ALL=C tr -d '\r')
+	holders=$(printf '%s\n' "$lsof_out" | LC_ALL=C grep -E '^[0-9]+$' | paste -sd ' ' -)
+	lsof_err=$(printf '%s\n' "$lsof_out" | LC_ALL=C grep -avE '^([0-9]+)?$' | head -n 1)
 	case $lsof_status in
 	0) [ -n "$holders" ] ;;
-	1) [ -z "$lsof_out" ] ;;
+	1) [ -z "$lsof_raw" ] ;;
 	*) false ;;
 	esac || {
 		lsof_err=${lsof_err:-"終了コード ${lsof_status}"}
