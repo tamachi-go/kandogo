@@ -8,6 +8,14 @@ import (
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
+// conversionWait 変換を始めさせた時刻 startedAt から、読むまで待つ時間
+//
+// startedAt は start（CheckPower と ConvertAll）より前の時刻で、変換が始まるのは start が Convert T を送り終えたあと
+// そこまでに 1-Wire のリセット 2 回・4 バイトの書き込み・1 ビットの読み取りがあり、time.Sleep に頼む待ちの合計で約 4ms かかる
+// 約 4ms は待ちの下限で、TinyGo の Sleep とピンの設定は 1 回ごとに延びるので、実際はこれより長い
+// 20ms はその延びを見込んだ余裕で、変換を終える前に読まないようにする
+const conversionWait = ConversionTime + 20*time.Millisecond
+
 // Result 1 つのセンサーから読んだ温度と、読めなかったときの理由
 type Result struct {
 	Temp temperature.MilliCelsius
@@ -17,7 +25,7 @@ type Result struct {
 
 // Poller 変換を待つ間にブロックせず、温度を一定間隔で測り続ける
 //
-// 全センサーに変換を始めさせ、ConversionTime 経ってから順に読む
+// 全センサーに変換を始めさせ、conversionWait 経ってから順に読む
 // メインループから毎回 Poll を呼ぶ前提で、ブロックするのは 1-Wire で読み書きしている間だけ
 type Poller struct {
 	bus     Bus
@@ -78,9 +86,9 @@ func (p *Poller) start() error {
 	return nil
 }
 
-// finish 変換を始めてから ConversionTime 経っていたら全センサーを読む
+// finish 変換を始めさせてから conversionWait 経っていたら全センサーを読む
 func (p *Poller) finish(now time.Time) ([]Result, bool) {
-	if now.Sub(p.startedAt) < ConversionTime {
+	if now.Sub(p.startedAt) < conversionWait {
 		return nil, false
 	}
 	p.converting = false

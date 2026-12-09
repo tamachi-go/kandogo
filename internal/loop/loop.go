@@ -48,6 +48,8 @@ type Probes interface {
 	Water() thermometer.Result
 	// Sake 最後に測った酒温の結果を返す
 	Sake() thermometer.Result
+	// Report 最後に測り終えた結果のうち、読めなかったものの理由を出す（Poll が true を返したループで、ゲートを出してから呼ぶ）
+	Report()
 }
 
 // Display 画面
@@ -143,8 +145,13 @@ func (r *Runner[B, P, D]) NotifyRestart() {
 //  1. 操作（ClearFault）→ monitor.Reset を monitor.Update より前に呼ぶ
 //     後に呼ぶと、このループの判定（止める理由）を Reset で消してしまい、異常のまま加熱を許す判定をヒーターに渡し得る
 //  2. monitor.Update → React（Stop で状態を Stopped にする）→ 状態を読み直してから driver.Update
-//     React より前に読んだ状態を使うと、止めたループで加熱中のままヒーターを決めることになる
+//     driver は止める理由があれば状態によらず OFF にするので、ここは driver の判定との二重の守り
+//     React より前に読んだ状態を使うと、driver の判定が崩れたときに止めたループで加熱中のままヒーターを決めることになる
 //  3. driver には同じループの status を渡す（前のループの判定だと、止めた直後の 1 周だけゲートが ON に残り得る）
+//  4. Gate.Set を、Log・Probes.Report・notify（Sounds・Light）・Display より前に呼ぶ
+//     cmd/kandogo では Log・Probes.Report と音を捨てたときの println がシリアルに、Display が I2C に書き、送信が空くまで戻らないものがある
+//     先に呼ぶと、止めると決めたループでゲートが前の状態（ON のこともある）のままウォッチドッグのリセットまで残り得る
+//     Light（PWM のレジスタに書くだけで待たない）も notify でまとめて後ろに置く
 func (r *Runner[B, P, D]) Step(now time.Time) {
 	r.panel.RotateBy(r.dev.Encoder.Take())
 
@@ -155,15 +162,12 @@ func (r *Runner[B, P, D]) Step(now time.Time) {
 	}
 	action |= r.panel.Tick(now)
 	// 確かめたら、このループの判定から最初からやり直す（順番 1: Update より前に呼ぶ）
-	if action.Has(ui.ClearFault) {
+	cleared := action.Has(ui.ClearFault)
+	if cleared {
 		r.monitor.Reset()
-		r.dev.Log.Event(eventFaultCleared)
 	}
 	// 延長できるかは前のループの判定（保温中か・止めていないか）で決まる
 	extended := action.Has(ui.ExtendHolding) && r.monitor.ExtendHolding()
-	if extended {
-		r.dev.Log.Event(eventHoldingExtended)
-	}
 
 	measured := r.dev.Probes.Poll(now)
 	status := r.monitor.Update(safety.Input{
@@ -175,7 +179,8 @@ func (r *Runner[B, P, D]) Step(now time.Time) {
 		Sake:     r.dev.Probes.Sake(),
 	})
 	// 順番 2: 止める理由があればここで Stopped にする
-	action |= r.react(status, measured, now)
+	reacted, stopped := r.panel.React(status, measured, r.dev.Button.Active(), now)
+	action |= reacted
 
 	// ヒーターは Action のエッジではなく、このループの状態と判定から毎回決める（止めたループですぐ OFF になる）
 	// 順番 2・3: React のあとの状態を読み直し、同じループの status を渡す
@@ -189,6 +194,9 @@ func (r *Runner[B, P, D]) Step(now time.Time) {
 	})
 	r.dev.Gate.Set(out.On)
 	r.duty = out.Duty
+
+	// 順番 4: ここから先は、シリアルや I2C に書いて待つことがある
+	r.log(cleared, extended, measured, stopped, status.Reason)
 	if measured {
 		r.record(now, out, status)
 		r.estimate(now, status)
@@ -201,13 +209,20 @@ func (r *Runner[B, P, D]) Step(now time.Time) {
 	}
 }
 
-// react safety の判定 st を操作画面に伝え（ui.Machine.React）、止めたら記録して、必要な出力を返す
-func (r *Runner[B, P, D]) react(st safety.Status, measured bool, now time.Time) ui.Action {
-	action, stopped := r.panel.React(st, measured, r.dev.Button.Active(), now)
-	if stopped {
-		r.dev.Log.Stopped(st.Reason)
+// log このループで起きたことを、起きた順に記録する（止めた理由 reason は stopped のときだけ出す）
+func (r *Runner[B, P, D]) log(cleared, extended, measured, stopped bool, reason safety.Reason) {
+	if cleared {
+		r.dev.Log.Event(eventFaultCleared)
 	}
-	return action
+	if extended {
+		r.dev.Log.Event(eventHoldingExtended)
+	}
+	if measured {
+		r.dev.Probes.Report()
+	}
+	if stopped {
+		r.dev.Log.Stopped(reason)
+	}
 }
 
 // estimate 測り終えた回の酒温・水温 status を、加熱中なら残り時間の見積もりに渡す（読めなかった温度は渡さない）

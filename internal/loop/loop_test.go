@@ -89,6 +89,8 @@ func (r *rig) Sake() thermometer.Result {
 	return r.sake
 }
 
+func (r *rig) Report() { r.logf("probes.Report") }
+
 func (r *rig) Due(time.Time) bool {
 	r.logf("display.Due")
 	return r.due
@@ -341,6 +343,111 @@ func TestStepGate(t *testing.T) {
 	}
 }
 
+// TestStepGateBeforeOutputs どのループでも、ゲートを出してから log・probes.Report・sounds・light・display.Show を呼ぶ
+//
+// cmd/kandogo では log・probes.Report と音を捨てたときの println がシリアルに、display.Show が I2C に書き、送信が空くまで戻らないものがある
+// 先に呼ぶと、止めると決めたループでゲートが前の状態のまま残り得る
+// light（PWM で待たない）も sounds と同じ notify でまとめて後ろに置くので、ここで見る
+func TestStepGateBeforeOutputs(t *testing.T) {
+	t.Parallel()
+
+	stopped := stoppedTicks()
+	after := lastAt(stopped)
+	// 画面も組み立て直す回にする
+	stoppedShown := slices.Clone(stopped)
+	stoppedShown[len(stoppedShown)-1].due = true
+	reach := reachTicks()
+	limitAt := lastAt(reach) + holdingLimit
+	holding := func(at time.Duration, b button) tick {
+		return tick{at: at, button: b, measured: true, water: coldWater, sake: warmSake}
+	}
+	waterFails := func(at time.Duration) tick {
+		return tick{at: at, measured: true, waterErr: true, sake: coldSake}
+	}
+	tests := []struct {
+		name  string
+		ticks []tick
+		// want 最後の 1 周でゲートの後に呼ぶ出力
+		want []string
+	}{
+		{
+			name:  "stopped while heating",
+			ticks: stoppedShown,
+			want: []string{
+				"probes.Report", "log.Stopped(not rising)", "log.Record(stopped on=false stop=not rising)",
+				"sounds.Alarm", "light.Off", "display.Show(STOPPED)",
+			},
+		},
+		{
+			// 読めなかった理由と、それで止めた記録が同じループに出る
+			name:  "stopped by the water probe",
+			ticks: append(startTicks(), waterFails(2*time.Second), waterFails(3*time.Second), waterFails(4*time.Second)),
+			want: []string{
+				"probes.Report", "log.Stopped(water sensor fault)", "log.Record(stopped on=false stop=water sensor fault)",
+				"sounds.Alarm", "light.Off",
+			},
+		},
+		{
+			name:  "holding timeout",
+			ticks: append(slices.Clone(reach), holding(limitAt-ui.LongPress/2, untouched), holding(limitAt, untouched)),
+			want: []string{
+				"probes.Report", "log.Stopped(holding timeout)", "log.Record(stopped on=false stop=holding timeout)",
+				"sounds.Alarm", "light.Off",
+			},
+		},
+		{
+			name:  "holding extended",
+			ticks: append(slices.Clone(reach), holding(limitAt-ui.LongPress/2, press), holding(limitAt, release)),
+			want: []string{
+				"log.Event(holding extended)", "probes.Report", "log.Record(holding on=true stop=none)", "sounds.Click",
+			},
+		},
+		{
+			name: "fault cleared",
+			ticks: append(slices.Clone(stopped),
+				tick{at: after + time.Second, button: press, measured: true, water: coldWater, sake: coldSake}),
+			want: []string{
+				"log.Event(fault cleared)", "probes.Report", "log.Record(selecting on=false stop=none)", "sounds.Click",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			traces := run(t, tt.ticks)
+			for i, calls := range traces {
+				gate := slices.IndexFunc(calls, isGate)
+				if gate < 0 {
+					t.Fatalf("loop %d: gate.Set was not called: %v", i, calls)
+				}
+				if first := slices.IndexFunc(calls, isOutput); first >= 0 && first < gate {
+					t.Errorf("loop %d: %q before gate.Set: %v", i, calls[first], calls)
+				}
+			}
+			last := traces[len(traces)-1]
+			got := slices.DeleteFunc(slices.Clone(last), func(c string) bool { return !isOutput(c) })
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("outputs in the last loop = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func isGate(c string) bool {
+	return strings.HasPrefix(c, "gate.Set(")
+}
+
+// isOutput ゲートより後に呼ぶ出力（Step の doc の順番 4 に挙げたもの）
+func isOutput(c string) bool {
+	for _, prefix := range []string{"log.", "probes.Report", "sounds.", "light.", "display.Show("} {
+		if strings.HasPrefix(c, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // TestStepClearFault 確かめたループでは Reset を Update より前に呼び、止めた理由が残らない
 func TestStepClearFault(t *testing.T) {
 	t.Parallel()
@@ -358,8 +465,8 @@ func TestStepClearFault(t *testing.T) {
 			name:  "stopped",
 			ticks: stopped,
 			want: []string{
-				"log.Stopped(not rising)",
 				"gate.Set(false)",
+				"log.Stopped(not rising)",
 				"log.Record(stopped on=false stop=not rising)",
 				"sounds.Alarm",
 				"light.Off",
@@ -370,8 +477,8 @@ func TestStepClearFault(t *testing.T) {
 			name:  "clear fault",
 			ticks: append(slices.Clone(stopped), clearing),
 			want: []string{
-				"log.Event(fault cleared)",
 				"gate.Set(false)",
+				"log.Event(fault cleared)",
 				"log.Record(selecting on=false stop=none)",
 				"sounds.Click",
 			},
@@ -430,8 +537,8 @@ func TestStepExtendHolding(t *testing.T) {
 			name:  "times out without extending",
 			ticks: append(slices.Clone(reach), holding(pressAt, untouched), holding(limitAt, untouched)),
 			want: []string{
-				"log.Stopped(holding timeout)",
 				"gate.Set(false)",
+				"log.Stopped(holding timeout)",
 				"log.Record(stopped on=false stop=holding timeout)",
 				"sounds.Alarm",
 				"light.Off",
@@ -443,8 +550,8 @@ func TestStepExtendHolding(t *testing.T) {
 			name:  "extended in the loop that reaches the limit",
 			ticks: append(slices.Clone(reach), holding(pressAt, press), holding(limitAt, release)),
 			want: []string{
-				"log.Event(holding extended)",
 				"gate.Set(true)",
+				"log.Event(holding extended)",
 				"log.Record(holding on=true stop=none)",
 				"sounds.Click",
 			},
@@ -571,6 +678,7 @@ func TestStepOrder(t *testing.T) {
 				"probes.Poll", "probes.Water", "probes.Sake",
 				"button.Active",
 				"gate.Set(true)",
+				"probes.Report",
 				"probes.Water", "probes.Sake", "log.Record(heating on=true stop=none)",
 				"sounds.Click",
 				"display.Due", "display.Show(HEATING   00:00)",
@@ -583,8 +691,9 @@ func TestStepOrder(t *testing.T) {
 			want: []string{
 				"encoder.Take", "button.Update",
 				"probes.Poll", "probes.Water", "probes.Sake",
-				"button.Active", "log.Stopped(not rising)",
+				"button.Active",
 				"gate.Set(false)",
+				"probes.Report", "log.Stopped(not rising)",
 				"probes.Water", "probes.Sake", "log.Record(stopped on=false stop=not rising)",
 				"sounds.Alarm", "light.Off",
 				"display.Due", "display.Show(STOPPED)",
@@ -594,10 +703,11 @@ func TestStepOrder(t *testing.T) {
 			name:  "clear fault",
 			ticks: append(stoppedTicks(), tick{at: stallAt + time.Second, button: press}),
 			want: []string{
-				"encoder.Take", "button.Update", "log.Event(fault cleared)",
+				"encoder.Take", "button.Update",
 				"probes.Poll", "probes.Water", "probes.Sake",
 				"button.Active",
 				"gate.Set(false)",
+				"log.Event(fault cleared)",
 				"sounds.Click",
 				"display.Due",
 			},
