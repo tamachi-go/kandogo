@@ -5,7 +5,7 @@
   "postUpdateOptions": ["gomodTidy"],
   "packageRules": [
     {
-      "description": "本体の go.mod の artifact 更新は go get -t <goGetDirs> を go.mod のディレクトリで流し、既定の ./... だと cmd/* と internal/board が import する machine・device/rp (TinyGo にしかない) で必ず落ちるので、machine に依存しないパッケージだけを渡す (go.sum は続く go mod tidy が揃える)、/... で終えるのは消えても警告で済ませ、ディレクトリのない tools/* の go.mod でも落ちないようにするため",
+      "description": "本体の go.mod の artifact 更新は go get -t <goGetDirs> を go.mod のディレクトリで流し、既定の ./... だと cmd/* と internal/board が import する machine・device/rp (TinyGo にしかない) で必ず落ちるので、machine に依存しないパッケージだけを渡す (go.sum は続く go mod tidy が揃える)、/... で終えるのはパッケージが消えても警告で済ませるため",
       "matchManagers": ["gomod"],
       "matchFileNames": ["go.mod"],
       "goGetDirs": ["./internal/crc8/..."]
@@ -23,7 +23,7 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Go 本体: 3 つの go.mod (本体と tools/tinygo-packages-driver・tools/doccheck) の go ディレクティブと mise.toml の go を 1 PR にまとめる、公式 (go.dev) の配布を mise.lock のチェックサムで確かめるので待ち期間を置かない、グループの PR はどの go.mod の artifact 更新にも先頭の更新の設定を使うので、本体の go.mod と同じ goGetDirs をここでも渡す",
+      "description": "Go 本体: 3 つの go.mod (本体と tools/tinygo-packages-driver・tools/doccheck) の go ディレクティブと mise.toml の go を 1 PR にまとめる、待ち期間を置かないのは、go.mod と mise.toml でリリース日時の取得元が違って待ち期間を置くと片方だけ先に上がることがあるのと、公式 (go.dev) の配布を mise.lock のチェックサムで確かめるため (チェックサムでわかるのは改ざんがないことだけで、待ち期間の代わりにはならないのを受け入れる)、グループの PR はどの go.mod の artifact 更新にも先頭の更新の設定を使うので本体の go.mod と同じ goGetDirs をここでも渡し、/... で終えるのはディレクトリのない tools/* の go.mod でも警告で済ませるため",
       "matchDepNames": ["go"],
       "groupName": "go",
       "minimumReleaseAge": null,
