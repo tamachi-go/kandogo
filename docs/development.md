@@ -131,6 +131,55 @@ make help           # コマンド一覧
 - コミット済みのプログラムの書き込み（`make flash`）とログの記録（`make log`）は、人がボードをつないで頼んだときに AI が行ってよい
 - 加熱を伴うテストは、人がその場にいるときだけ行う
 
+### TinyGo と drivers を上げたとき
+
+TinyGo か `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont` を上げたら、本体（`kandogo`）を書き込んで次の順に確かめる<br>
+どれかが違ったら、電源スイッチを切ってそこで止め、元のファームウェアに戻す<br>
+USB を抜く確認は最後にする
+
+1. 書き込む前
+   - 書き込みと戻すときは USB だけでつなぐ<br>
+     24V で動いている基板は Mac では認識しなかったので、USB を挿す前に電源スイッチを切るか AC アダプターを抜く<br>
+     24V で動いている基板にもう挿していたら、[logging.md](logging.md#始める前に) のつなぎ直し方に従う
+   - 戻せるよう、上げる前のコミットで `make build APP=kandogo` して、`build/kandogo.uf2` を `build/` の外に版の入った名前（`kandogo-tinygo<版>.uf2` など）で写しておく<br>
+     上げる PR をマージしたあとの main はもう新しい版なので、`git switch --detach <上げたコミット>^` で戻し、`mise.toml` の `tinygo` と `go.mod` の drivers・tinyfont が元の版なのを確かめてから `make build` する<br>
+     上げたコミットは、TinyGo なら `git log -1 --format=%h -G '^tinygo = ' -- mise.toml`、drivers・tinyfont なら `git log -1 --format=%h -G 'tinygo\.org/x/(drivers|tinyfont) ' -- go.mod` で探す<br>
+     出たコミットの `git show <コミット> -- mise.toml go.mod` で、確かめる依存が元の版から新しい版に変わっているのを確かめ、違えば `-1` を外してさらに前を探す<br>
+     ツールの版はそのチェックアウトの `mise.toml` から mise が選ぶ<br>
+     `build/` の中は次の `make build` で上書きされ、`make clean` で消える<br>
+     写したら `git switch -` で戻る
+   - 上げたブランチで、`mise exec -- tinygo version`（drivers・tinyfont なら `go.mod`）が新しい版なのを確かめてから、`make flash APP=kandogo` で書き込む<br>
+     `APP` を付けないと `blink` が書き込まれる
+   - 戻すときは、写しておいた uf2 を `env -u BOARD_PORT mise exec -- ./scripts/flash.sh <uf2 のパス>` で書き込む<br>
+     ポートを指定するときは `env BOARD_PORT=<シリアルポート> mise exec -- ./scripts/flash.sh <uf2 のパス>`
+   - 1200 baud で BOOTSEL に切り替わらないときは、B を押したまま R を押して離し、B を離してから書き込む
+2. USB だけでつなぐ（AC アダプターはつながず、24V を入れない）
+   - 起動したときも R ボタンを押したときも、`WATCHDOG RESET` を出さずに選択の画面になる
+   - 3 秒（ウォッチドッグの時間）より長く置いても再起動しない
+   - 2 つの温度・画面・エンコーダー・ブザーが動く
+   - どれかが違ったら 24V は入れない
+3. USB を挿してから、AC アダプターをつないで電源スイッチを入れる
+   - 24V で動いている基板に USB を挿すと Mac では認識しなかった（[logging.md](logging.md#始める前に)）
+   - 電源スイッチを入れる前に、酒タンポに水を 1 合入れて水マスの底に置き、線（底から約8cm）まで水を張り、2 つのプローブをそれぞれに入れる
+   - 30℃ のような低い目標を選ぶと早く終わる<br>
+     2 回目からの加熱は、目標を 35℃・40℃ と上げるか水を冷ましてから始める（そのままだとすぐに届いて、加熱中の確認ができない）
+   - 加熱を始める前に `make log` を始め、加熱から保温まで途切れずに記録する
+   - 決定ボタンの長押しで加熱が止まり、ログに `on=0` が出る
+   - 選び直して加熱を始めてから、`make log` を Ctrl+C で止めても再起動せず、加熱を続ける
+4. 最後に、`make log` を始め直してから、加熱している間に USB を抜く
+   - 10 秒以内に `WATCHDOG RESET` が出て、加熱が止まる<br>
+     出なければ、すぐに電源スイッチを切り、確認は失敗とする
+   - そのあと電源スイッチを切る
+   - つなぎ直すときは、USB を抜き、電源スイッチを切り、USB を挿してから電源スイッチを入れる
+5. 使わない確かめ方
+   - ポートを開いたまま読まない（`make monitor` を Ctrl+Z で止めるなど）: macOS では CDC のドライバーが受け取り続け、少なくとも数分は止まらなかったので、送信が詰まったときの確認にならない<br>
+     Linux では確かめていない
+   - 24V を入れたまま USB を抜き挿しする: Mac では、つなぎ直しの手順を踏むまで認識しなかった
+
+まだ確かめていないこと:
+
+- 24V より先に USB を挿して、挿したままウォッチドッグで再起動したとき（PC のスリープなど）に、ポートが戻り、`make log` が `# reconnected` を記録するか
+
 ## 開発の段階
 
 1. TinyGo環境構築、XIAOのLED点滅
