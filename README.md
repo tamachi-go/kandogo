@@ -81,7 +81,8 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
   - `heatercheck` は本体（ヒーターつき）には書き込まない
 - ログの形式と解析は [docs/logging.md](docs/logging.md)
   - 加熱しながら `make log` を取ると、24V を入れたまま USB で PC とつなぐことになり、PC 側の電圧が DC-DC の 5V（ダイオードを通って約 4.7V）より低いときは、それが PC の USB ポートへ出る（[docs/hardware.md](docs/hardware.md#電源)）<br>
-    作者はこのままつないで記録している
+    作者はこのままつないで記録している<br>
+    USB を挿してから電源スイッチを入れる（動いている基板に挿すと認識しなかった、[docs/logging.md](docs/logging.md#始める前に)）
 
 ## ドキュメント
 
