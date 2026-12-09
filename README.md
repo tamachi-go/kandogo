@@ -75,7 +75,7 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 make monitor           # シリアルの出力を記録せずに見る
 ```
 
-- 書き込みは USB だけでつなぐ（24V を入れない、[docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
+- 書き込みは AC アダプターを抜いて、USB だけでつなぐ（[docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
 - 初回（工場出荷時のファームウェア）は BOOTSEL モードにしてから `make flash` する
   - B ボタンを押したまま R ボタンを押して離し、B を離す
 - `make flash APP=kandogo` の前に、`cmd/kandogo/probes.go` のプローブの ROM コードを自分のプローブに合わせる（手順は [docs/hardware.md](docs/hardware.md#プローブの-rom-コード)）
@@ -83,7 +83,11 @@ make monitor           # シリアルの出力を記録せずに見る
 - `APP` に指定できるプログラムと書き込みの注意は [docs/development.md](docs/development.md#ビルドと書き込み)
   - `heatercheck` は本体（ヒーターつき）には書き込まない
 - ログの形式と解析は [docs/logging.md](docs/logging.md)
-  - 加熱しながら `make log` を取るときは、USB を挿してから電源スイッチを入れる（[docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
+  - 加熱しながら `make log` を取るときは、USB を挿してから AC アダプターをつなぎ、電源スイッチを入れる（[docs/hardware.md の USB と 24V](docs/hardware.md#usb-と-24v)）
+- `make monitor` は見るだけで記録しない
+  - `make log` の途中で開かない（`make log` がほかのプログラムを調べるのは、始めるときとつなぎ直すときだけなので、行を取り合って記録が黙って欠ける）
+  - 加熱中に見るなら、`make log` で記録して別の端末で `tail -f` する（[docs/logging.md の始める前に](docs/logging.md#始める前に)）<br>
+    `make monitor` は PC のスリープを止めないので、スリープでシリアルが詰まると `WATCHDOG RESET` で止まりうる
 
 ## ドキュメント
 

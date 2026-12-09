@@ -138,9 +138,8 @@ TinyGo か `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont` を上げたら、�
 USB を抜く確認は最後にする
 
 1. 書き込む前
-   - 書き込みと戻すときは USB だけでつなぐ（[hardware.md の USB と 24V](hardware.md#usb-と-24v)）<br>
-     USB を挿す前に電源スイッチを切るか AC アダプターを抜く<br>
-     24V で動いている基板にもう挿していたら、[logging.md](logging.md#始める前に) のつなぎ直し方に従う
+   - 書き込みと戻すときは、AC アダプターを抜いて、USB だけでつなぐ（[hardware.md の USB と 24V](hardware.md#usb-と-24v)）<br>
+     24V が入った基板にもう挿していたら、USB と AC アダプターを抜いてから、USB だけでつなぎ直す
    - 戻せるよう、上げる前のコミットで `make build APP=kandogo` して、`build/kandogo.uf2` を `build/` の外に版の入った名前（`kandogo-tinygo<版>.uf2` など）で写しておく<br>
      上げる PR をマージしたあとの main はもう新しい版なので、`git switch --detach <上げたコミット>^` で戻し、`mise.toml` の `tinygo` と `go.mod` の drivers・tinyfont が元の版なのを確かめてから `make build` する<br>
      上げたコミットは、TinyGo なら `git log -1 --format=%h -G '^tinygo = ' -- mise.toml`、drivers・tinyfont なら `git log -1 --format=%h -G 'tinygo\.org/x/(drivers|tinyfont) ' -- go.mod` で探す<br>
@@ -153,7 +152,7 @@ USB を抜く確認は最後にする
    - 戻すときは、写しておいた uf2 を `env -u BOARD_PORT mise exec -- ./scripts/flash.sh <uf2 のパス>` で書き込む<br>
      ポートを指定するときは `env BOARD_PORT=<シリアルポート> mise exec -- ./scripts/flash.sh <uf2 のパス>`
    - 1200 baud で BOOTSEL に切り替わらないときは、B を押したまま R を押して離し、B を離してから書き込む
-2. USB だけでつなぐ（AC アダプターはつながず、24V を入れない）
+2. USB だけでつなぐ（AC アダプターは抜いたまま、24V を入れない）
    - 起動したときも R ボタンを押したときも、`WATCHDOG RESET` を出さずに選択の画面になる
    - 3 秒（ウォッチドッグの時間）より長く置いても再起動しない
    - 2 つの温度・画面・エンコーダー・ブザーが動く

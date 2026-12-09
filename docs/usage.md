@@ -47,8 +47,8 @@
 MOSFET が ON のまま壊れていると、電源を入れた時点でヒーターに電流が流れ、湯がなければ空焚きになるため（[README の注意](../README.md#注意)、[control.md の安全](control.md#安全) の限界）
 
 > [!WARNING]
-> PC とつないでログを取るなら、USB を先に挿してから電源スイッチを入れる<br>
-> 24V で動いている基板に USB を挿すと Mac では認識しなかった（[hardware.md の USB と 24V](hardware.md#usb-と-24v)）
+> PC とつないでログを取るなら、USB を挿してから AC アダプターをつなぎ、電源スイッチを入れる<br>
+> 24V で動いたまま USB を挿し直すと Mac では認識しなかった（[hardware.md の USB と 24V](hardware.md#usb-と-24v)）
 
 1. AC アダプターを挿し、背面の電源スイッチ（ロッカースイッチ）を入れる<br>
    ON-ON 型のスイッチを ON/OFF に使っているので、キャップの印からは OFF の側がわからない（[hardware.md の電源](hardware.md#電源)）
