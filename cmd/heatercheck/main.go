@@ -16,7 +16,7 @@
 package main
 
 import (
-	"machine"
+	"machine/watchdog"
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/board"
@@ -89,7 +89,7 @@ func main() {
 func run(ctrl *timeprop.Controller, g board.Gate, hold time.Duration, on bool) bool {
 	start := time.Now()
 	for elapsed := time.Duration(0); elapsed < hold; elapsed = time.Since(start) {
-		machine.Watchdog.Update()
+		watchdog.Update()
 		next := ctrl.On(time.Now())
 		g.Set(next)
 		if next != on {
@@ -127,7 +127,7 @@ func halt(g board.Gate, what string, err error) {
 func stop(g board.Gate) {
 	g.Off()
 	for {
-		machine.Watchdog.Update()
+		watchdog.Update()
 		println("heatercheck: stopped after", int64(runLimit/time.Second), "s, D0 stays low (reset to run again)")
 		time.Sleep(haltReportInterval)
 	}
@@ -142,7 +142,7 @@ func stopAfterWatchdog(g board.Gate) {
 	g.Off()
 	startWatchdog(g)
 	for {
-		machine.Watchdog.Update()
+		watchdog.Update()
 		println("heatercheck: restarted by watchdog (serial stalled), D0 stays low (reset to run again)")
 		time.Sleep(haltReportInterval)
 	}

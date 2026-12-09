@@ -11,7 +11,7 @@
 package main
 
 import (
-	"machine"
+	"machine/watchdog"
 	"time"
 
 	"github.com/tamachi-go/kandogo/internal/board"
@@ -42,7 +42,7 @@ func main() {
 		halt("watchdog", err)
 	}
 	for {
-		machine.Watchdog.Update()
+		watchdog.Update()
 		a.Step(time.Now())
 		time.Sleep(loopInterval)
 	}

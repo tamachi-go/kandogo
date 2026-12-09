@@ -46,7 +46,7 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 | 依存              | 見るところ                                                                                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止、増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）、直し方はコードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する |
-| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Watchdog`・`Serial`）と `xiao-rp2040` のターゲット、対応する Go の版                                                                                                         |
+| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go の版                                                                                                 |
 | drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き                                                                                                             |
 | Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ                                                                                                                                                          |
 | mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                          |
