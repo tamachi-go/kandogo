@@ -43,15 +43,32 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
 
   ```text
   2026-12-06T13:05:12.101 # connected /dev/cu.usbmodem1101
-  2026-12-06T13:05:12.345 kandogo start
-  2026-12-06T13:05:13.351 level=info msg=state t=83.4 state=heating target=50.0 water=58.6 sake=41.3 water_target=56.5 duty=1000 on=1
-  2026-12-06T13:12:30.198 water probe: crc mismatch
+  2026-12-06T13:05:13.351 level=info msg=state t=83.4 state=heating target=50.0 water=45.2 sake=41.3 water_target=57.1 duty=1000 on=1
+  2026-12-06T13:12:28.193 water probe: scratchpad 09 03 4B 46 7F FF 08 10 9E: scratchpad CRC mismatch
+  2026-12-06T13:12:28.199 level=info msg=state t=518.3 state=heating target=50.0 water=err sake=45.0 duty=0 on=0
+  2026-12-06T13:12:29.195 water probe: scratchpad 08 03 4B 46 7F FF 08 10 9F: scratchpad CRC mismatch
+  2026-12-06T13:12:29.201 level=info msg=state t=519.3 state=heating target=50.0 water=err sake=45.0 duty=0 on=0
+  2026-12-06T13:12:30.198 water probe: scratchpad 08 03 4B 46 7F FF 08 90 9E: scratchpad CRC mismatch
   2026-12-06T13:12:30.204 stopped: water sensor fault
-  2026-12-06T13:12:30.205 level=warn msg=state t=520.3 state=stopped target=50.0 water=err sake=49.8 duty=0 on=0 stop="water sensor fault"
+  2026-12-06T13:12:30.205 level=warn msg=state t=520.3 state=stopped target=50.0 water=err sake=45.0 duty=0 on=0 stop="water sensor fault"
   2026-12-06T13:20:41.002 # disconnected
   2026-12-06T13:20:43.517 # reconnected /dev/cu.usbmodem1101
-  2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=61.2 sake=49.8 duty=0 on=0
+  2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
+  2026-12-06T13:20:45.118 level=info msg=state t=2.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
+  2026-12-06T13:20:46.121 level=info msg=state t=3.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
+  2026-12-06T13:20:47.119 level=info msg=state t=4.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
+  2026-12-06T13:20:48.122 level=info msg=state t=5.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
+  2026-12-06T13:20:49.120 level=info msg=state t=6.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
+  2026-12-06T13:20:50.118 level=info msg=state t=7.5 state=selecting target=50.0 water=45.9 sake=44.7 duty=0 on=0
   ```
+
+  例は途中の行（止めたあとも毎秒出る `state=stopped` の行など）を省いている<br>
+  例の途中は、水温のプローブの読み取りが CRC の不一致で 3 回続けて読めず、止めたところ<br>
+  読めない回は `water=err` になり、使えない回（読めない回と、前回使えた値から5℃より跳んだ回）はヒーターを OFF にする<br>
+  跳んだ値は `err` にならず、読んだ数値のまま出る<br>
+  1 回では止めず、使えない読み取りが3回続くか、使える読み取りが5秒来なければ止める（[control.md](control.md#安全)）<br>
+  例の後半の `# disconnected` から `# reconnected` は、つなぎ直したときの行の形を示すための例<br>
+  24V を入れたままの再起動でこのように戻るかは、下のとおり確かめていない
 
 - ボードが再起動する（ウォッチドッグ・リセットなど）と USB ごとつなぎ直しになるので、ポートがまた現れるまで待って同じファイルに追記し続ける<br>
   USB が抜けても待ち続け、終わるのは Ctrl+C だけ<br>
@@ -60,8 +77,10 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
     記録する側（perl）が途中で異常終了したときは `# recorder exited <終了コード>` を残して開き直す（記録したファイルは消さない）<br>
     ディスクがいっぱいなどで記録に書けないときは、つなぎ直しても書けないので止める
   - ポートの名前が変わってもよいよう、開き直すときは探し直す（`PORT` を指定したときはそのポートを待つ）<br>
-    Raspberry Pi のポート（USB の VID が `2E8A` のシリアルポート、TinyGo のプログラムが動いている XIAO RP2040 もこれに当たる）が複数ある・ほかのプログラムが開いているときは、一度知らせてから待ち続ける
+    Raspberry Pi のポート（USB の VID が `2E8A` のシリアルポート、TinyGo のプログラムが動いている XIAO RP2040 もこれに当たる）が複数ある・ほかのプログラムが開いている・`lsof` で確かめられないときは、一度知らせてから待ち続ける
   - 再起動の直後、開き直すまで（約1秒）の出力は取れない
+  - USB を挿してから 24V を入れ（加熱しながら記録するときのつなぎ方）、挿したままウォッチドッグで再起動したとき（PC のスリープなど）に、ポートが戻って `# reconnected` が記録されるかは確かめていない（[development.md](development.md#tinygo-と-drivers-を上げたとき) の「まだ確かめていないこと」）<br>
+    戻らなければ、記録は `# disconnected` で終わる
 - ボードの `t` は再起動で 0 に戻るので、前後関係は PC の時刻で見る
 - ポートを開いたまま、USB を抜く・PC がスリープするなどでホストが受け取らなくなると、ボードの送信バッファ（512 バイト）が埋まって止まり、3 秒でリセットされる<br>
   ポートを開いたまま USB を抜いたときは、抜いてから 10 秒以内にリセットされる<br>
@@ -69,7 +88,7 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   記録中に抜かないことは [始める前に](#始める前に)<br>
   アプリがポートを開いたまま読まないだけなら、macOS では CDC のドライバーが受け取り続け、少なくとも数分は止まらなかった<br>
   Linux では確かめていないが、tty のバッファが埋まるとドライバーが受け取りを止めるので、読まないままだと止まって 3 秒でリセットされうる
-- 開き直したときはいつも、直後の 1〜数行は当てにせず捨てる<br>
+- 開き直したときはいつも、直後の行は当てにせず捨てる（状態の行は開き直したあとから 6 行除く、[解析の例](#解析の例)）<br>
   閉じたときに書きかけだった行は残り（改行を含む）が捨てられて途切れ、開き直したあとの最初の行とつながることがある（`… sake=41.3 water_target=56.5 duty=10level=info msg=state …` のように、`grep ' msg=state '` にも当たり、logfmt として正しく読めない）<br>
   閉じたときにボードの送信バッファに残っていた分は次に開いた直後に出ることがあり、付く PC の時刻は合わない<br>
   Ctrl+C のあとに `make log` をし直したときも、記録する側（perl）の異常終了で `make log` が開き直したときも起こりうる
@@ -117,8 +136,27 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   安全装置が止めている行だけなら `grep ' level=warn msg=state '`<br>
   そこから 1 つのキーを抜き出すには `grep -o ' water=[^ ]*'` のようにする
 - ウォッチドッグのリセットで再起動して止まっているときは、`state=stopped` でも `level=info` で `stop` も出ない（safety が止めたのではなく、起動時に停止の画面にしているため）<br>
-  `grep ' level=warn msg=state '` では拾えないので、`grep ' state=stopped '` で探し、直前の `# disconnected`・`# reconnected` の行で再起動を見分ける<br>
+  `grep ' level=warn msg=state '` では拾えないので、`grep ' state=stopped '` で探す<br>
+  再起動は、`# disconnected` の前後の状態の行で、`t` の進みが PC の時刻の進みより数秒以上小さい（減った場合を含む）ことで見分ける<br>
+  状態の行（`grep ' msg=state '` に当たる行）を、開き直したあとから 6 行数えて除き、7 行目からの状態の行で比べる（イベントの行と `#` の行は数えない）<br>
+  除く 6 行は、送信バッファに残っていた古い行に遅い PC の時刻が付いたものかもしれない<br>
+  状態の行が 7 行出る前にまた切れたときや記録が終わったときは、この決まりでは判断できないので、`level=info` の `state=stopped` の行や `t` の値を目で見る<br>
+  古い行の数は送信バッファ（512 バイト）と行の長さで決まり、いちばん短い状態の行（約85バイト）でも 6 行までしか入らない<br>
+  古い行は 1 行だけ遅れて付くこともあるので、PC の時刻が固まっているかでは見分けない<br>
+  `t` は 0.1 秒に切り捨てて出し、PC の時刻はミリ秒で付くので、同じ起動の中でも `t` の進みは 1 秒未満だけ小さく見えることがある<br>
+  再起動したときは、前の起動からの経過時間（前の行の `t`）ほど小さくなる<br>
+  起動から数秒のうちに R ボタンや電源で再起動したときは、差が数秒に満たず見分けられないことがある<br>
+  ウォッチドッグのリセットは止まってから 3 秒かかるので、3 秒以上の差が出る<br>
+  つなぎ直すまで長く待つと、そのあいだにボードの `t` は進むので、再起動しても `t` が減るとは限らない（例: PC のスリープでリセットされ、30 分後につなぎ直すと `t` は約1800）<br>
+  ウォッチドッグのリセットなら、戻ったあとの状態の行は、ボタンを押す前なら `level=info` の `state=stopped`（開き直した直後の古い行と崩れた行は当てにしない、[ログの形式](#ログの形式)）<br>
+  `# disconnected`・`# reconnected` の行だけでは見分けない<br>
+  記録する側（perl）の異常終了でも `# recorder exited <終了コード>`・`# disconnected`・`# reconnected` が続けて出るが、ボードは再起動しておらず `t` は続く<br>
+  `# disconnected` から長く空いて `# reconnected` のあと、`t` が減って `state=selecting` で始まるとき（人が USB と電源をつなぎ直したとき）は、その前にウォッチドッグのリセットがあったかはわからない<br>
   起動直後に出る `restarted by watchdog: …` の行は、開き直すまでに出るのでたいてい記録に残らない
+- 記録が `# disconnected` で終わったかは `tail -n 1 logs/<ファイル>.log` か `grep ' # ' logs/<ファイル>.log` で確かめる（`#` の行は `grep ' msg=state '` には出ない）<br>
+  USB を挿してから 24V を入れていたときは、再起動のあとポートが戻るかを確かめていない（[ログの形式](#ログの形式)）ので、`# disconnected` で終わっていれば、再起動したかはログからはわからない<br>
+  ほかに、`PORT` を指定していてポートの名前が変わったとき・`PORT` を指定せずに Raspberry Pi のポートが複数になったとき・ほかのプログラムがポートを開いたとき・つなぎ直しを待つあいだに `lsof` が失敗したときも、`# disconnected` のまま待ち続ける<br>
+  そのわけは `make log` の画面にだけ出て記録には残らず、`PORT` を指定したポートが見つからないときは画面にも出ない
 - 時刻が付いた CSV にするには、キーごとに値を拾って並べる<br>
   出ていないキーは空の列になる<br>
   `"` で囲んだ値は外側の `"` と、エスケープの `\` を外す（`\n` などの制御文字は元に戻さない）

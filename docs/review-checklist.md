@@ -13,7 +13,7 @@
 
 - ヒーターのゲート（D0）が ON のまま残る経路がないか: パニック・エラーの戻り・起動直後・プローブの抜け・時刻の巻き戻り・ウォッチドッグのリセット
 - [control.md](control.md) の安全の説明と、`internal/safety` などの実際の動き（しきい値・判定の順序・限界）が一致しているか
-- シリアル（`println`）の出力が詰まったとき（USB を抜く・PC のスリープなど、ホストが受け取らなくなったとき）に、メインループが止まってゲートが残らないか、ウォッチドッグのリセットまでの間に何が起きるか
+- シリアル（`println`）の出力が詰まったとき（ポートを開いたまま、USB を抜く・PC のスリープなどでホストが受け取らなくなったとき）に、メインループが止まってゲートが残らないか、ウォッチドッグのリセットまでの間に何が起きるか
 - 試験用プログラム（`cmd/heatercheck` など）に動かす時間の上限があり、本体に書き込んでもヒーターを回し続けないか
   - ウォッチドッグを動かしているか（動かさないものは、止まったときにゲートがどうなるか）
   - 上限が、ブロックする呼び出し（シリアルの出力・`time.Sleep` など）があっても守られるか
@@ -33,8 +33,18 @@
 ## コメントとドキュメント
 
 - 見ればわかることの言い直しがないか（[conventions.md](conventions.md#コメント)）
-- 手元にしかないログやファイルへの参照がないか: `git grep -n -e "heat-test" -e "heat-logs" -e "/tmp/" -e "/Users/" -e "/home/" -- ':!docs/review-checklist.md'`<br>
-  作業用の一時ファイルは `/tmp/` や `/private/tmp/` の下にあるので、その名前で探す（`/scratchpad/` で探すと `internal/scratchpad` のパスにも当たる）
+- 手元にしかないログやファイルへの参照がないか: `git grep -n -I -i -E --untracked -e 'logs/[^<[:space:]]' -e '[^[:space:]/(<>]+\.(log|csv|tsv|txt|json|jsonl|ndjson)(\.[a-z0-9]+)*([^0-9a-z(.]|\.([^0-9a-z]|$)|$)' -e '/tmp/' -e '/var/folders/' -e '/Volumes/' -e '/Users/' -e '/home/' -e '~/' -e '\$HOME' -- ':/' ':(top,exclude)docs/review-checklist.md'`<br>
+  `:/` と `top` で、サブディレクトリで流してもリポジトリ全体を見る（`--untracked` でまだ追跡していないファイルも見る）<br>
+  作業用の一時ファイルは `/tmp/` や `/private/tmp/` の下にあるので、その名前で探す（`/scratchpad/` で探すと `internal/scratchpad` のパスにも当たる）<br>
+  拡張子の後ろに `.識別子(` が続く呼び出しの形（`r.log.Printf(` など）は外すが、`.gz` などの重ねた拡張子と文末の `.` は拾う<br>
+  識別子に `_` があると（`r.log.Print_x(` など）当たる（`heat.log_old` のような名前を拾うため、拾いすぎる側にしている）<br>
+  名前の形ではなく使われ方で見て、実測の根拠として手元のログやファイルの名前・パスを挙げているものは、条件と数値に書き換える<br>
+  拡張子も `/` もない名前で書いたものはこれでは拾えないので、根拠として書いた実測の箇所は目でも見る<br>
+  許してよいのは次の当たりだけで、どれも使われ方が名前や書式の説明であるものに限る（手元の `logs/` の記録で確かめた、のように実測の根拠として挙げたものは許さない）
+  - 書式の説明の例（[logging.md](logging.md) の `make log` の出力例、`scripts/log.sh` の名前の付け方、`logs/` というディレクトリ名）
+  - `docs/data/` の公開データ
+  - リポジトリにあるか、ツールが作る・読む設定のファイル名（`package.json`・`package-lock.json`・`renovate.json`・`project-words.txt`・`.vscode/settings.json`、`tamachi-go/.github` にある Renovate の共通プリセットの `renovate-config.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
+  - Go の識別子（`loop.Log` など）と、テストの入力に書いた架空のパス
 - `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか<br>
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
 - 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか

@@ -150,7 +150,7 @@ func (r *Runner[B, P, D]) NotifyRestart() {
 //  3. driver には同じループの status を渡す（前のループの判定だと、止めた直後の 1 周だけゲートが ON に残り得る）
 //  4. Gate.Set を、Log・Probes.Report・notify（Sounds・Light）・Display より前に呼ぶ
 //     cmd/kandogo では Log・Probes.Report と音を捨てたときの println がシリアルに、Display が I2C に書き、送信が空くまで戻らないものがある
-//     先に呼ぶと、止めると決めたループでゲートが前の状態（ON のこともある）のままウォッチドッグのリセットまで残り得る
+//     Log などを Gate.Set より先に呼ぶと、そこで詰まったときに、止めると決めたループでゲートが前の状態（ON のこともある）のままウォッチドッグのリセットまで残り得る
 //     Light（PWM のレジスタに書くだけで待たない）も notify でまとめて後ろに置く
 func (r *Runner[B, P, D]) Step(now time.Time) {
 	r.panel.RotateBy(r.dev.Encoder.Take())
