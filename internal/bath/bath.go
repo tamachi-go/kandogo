@@ -99,7 +99,8 @@ const (
 	proportionalPermillePerDegree = 400
 	// integralPermillePerDegreeMinute 水温が目標に 1℃ 足りない状態が 1 分続いたときに積分分に足す出力率（‰ / (℃・分)）
 	//
-	// 保温中は湯と酒の損失を補う出力（3〜4 割）が要り、比例だけでは水温が目標より 1℃ 前後下に残るのを積分で埋める
+	// 保温中は湯と酒の損失を補う出力が要り（熱モデルで日向燗 30℃ の約 1.5 割〜飛びきり燗 55℃ の約 5.5 割、実測で飛びきり燗の保温の平均が約 5〜6 割）、
+	// 比例だけでは水温が目標より約 0.4〜1.4℃ 下に残るのを積分で埋める
 	// 積分時間は約 5 分（proportionalPermillePerDegree / この値）で、湯の温まり方（数分）より遅くして振動を避ける
 	integralPermillePerDegreeMinute = 80
 	// millisPerMinute 1 分のミリ秒（積分の和の時間の単位）

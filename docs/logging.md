@@ -45,13 +45,20 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   2026-12-06T13:05:12.101 # connected /dev/cu.usbmodem1101
   2026-12-06T13:05:12.345 kandogo start
   2026-12-06T13:05:13.351 level=info msg=state t=83.4 state=heating target=50.0 water=58.6 sake=41.3 water_target=56.5 duty=1000 on=1
-  2026-12-06T13:12:30.198 water probe: crc mismatch
+  2026-12-06T13:12:28.193 water probe: scratchpad AB 03 4B 46 7F FF 06 10 FE: scratchpad CRC mismatch
+  2026-12-06T13:12:28.199 level=info msg=state t=518.3 state=heating target=50.0 water=err sake=49.8 duty=0 on=0
+  2026-12-06T13:12:29.195 water probe: scratchpad AA 03 4B 46 7F FF 06 10 FF: scratchpad CRC mismatch
+  2026-12-06T13:12:29.201 level=info msg=state t=519.3 state=heating target=50.0 water=err sake=49.8 duty=0 on=0
+  2026-12-06T13:12:30.198 water probe: scratchpad AA 03 4B 46 7F FF 06 90 FE: scratchpad CRC mismatch
   2026-12-06T13:12:30.204 stopped: water sensor fault
   2026-12-06T13:12:30.205 level=warn msg=state t=520.3 state=stopped target=50.0 water=err sake=49.8 duty=0 on=0 stop="water sensor fault"
   2026-12-06T13:20:41.002 # disconnected
   2026-12-06T13:20:43.517 # reconnected /dev/cu.usbmodem1101
   2026-12-06T13:20:44.120 level=info msg=state t=1.5 state=selecting target=50.0 water=61.2 sake=49.8 duty=0 on=0
   ```
+
+  例の途中は、水温のプローブの読み取りが CRC の不一致で 3 回続けて使えず、止めたところ<br>
+  使えない回は `water=err` でヒーターを OFF にし、1 回では止めない（3 回続くか、使える読み取りが5秒来なければ止める、[control.md](control.md#安全)）
 
 - ボードが再起動する（ウォッチドッグ・リセットなど）と USB ごとつなぎ直しになるので、ポートがまた現れるまで待って同じファイルに追記し続ける<br>
   USB が抜けても待ち続け、終わるのは Ctrl+C だけ<br>
@@ -62,6 +69,8 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   - ポートの名前が変わってもよいよう、開き直すときは探し直す（`PORT` を指定したときはそのポートを待つ）<br>
     Raspberry Pi のポート（USB の VID が `2E8A` のシリアルポート、TinyGo のプログラムが動いている XIAO RP2040 もこれに当たる）が複数ある・ほかのプログラムが開いているときは、一度知らせてから待ち続ける
   - 再起動の直後、開き直すまで（約1秒）の出力は取れない
+  - USB を挿してから 24V を入れ（加熱しながら記録するときのつなぎ方）、挿したままウォッチドッグで再起動したとき（PC のスリープなど）に、ポートが戻って `# reconnected` が記録されるかは確かめていない（[development.md](development.md#tinygo-と-drivers-を上げたとき) の「まだ確かめていないこと」）<br>
+    戻らなければ、記録は `# disconnected` で終わる
 - ボードの `t` は再起動で 0 に戻るので、前後関係は PC の時刻で見る
 - ポートを開いたまま、USB を抜く・PC がスリープするなどでホストが受け取らなくなると、ボードの送信バッファ（512 バイト）が埋まって止まり、3 秒でリセットされる<br>
   ポートを開いたまま USB を抜いたときは、抜いてから 10 秒以内にリセットされる<br>
@@ -118,6 +127,7 @@ make log PORT=/dev/cu.usbmodem1101   # ポートを指定する
   そこから 1 つのキーを抜き出すには `grep -o ' water=[^ ]*'` のようにする
 - ウォッチドッグのリセットで再起動して止まっているときは、`state=stopped` でも `level=info` で `stop` も出ない（safety が止めたのではなく、起動時に停止の画面にしているため）<br>
   `grep ' level=warn msg=state '` では拾えないので、`grep ' state=stopped '` で探し、直前の `# disconnected`・`# reconnected` の行で再起動を見分ける<br>
+  USB を挿してから 24V を入れていたときは、再起動のあとポートが戻るかを確かめていない（[ログの形式](#ログの形式)）ので、記録が `# disconnected` で終わっていれば、再起動したかはログからはわからない<br>
   起動直後に出る `restarted by watchdog: …` の行は、開き直すまでに出るのでたいてい記録に残らない
 - 時刻が付いた CSV にするには、キーごとに値を拾って並べる<br>
   出ていないキーは空の列になる<br>
