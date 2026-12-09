@@ -91,7 +91,7 @@ make log               # 本体のシリアルの出力を PC の時刻つきで
 | [docs/hardware.md](docs/hardware.md)                     | 部品・配線図・ピン割り当て・電源                                                 |
 | [docs/control.md](docs/control.md)                       | 燗のプリセット・制御方針・状態の移り変わり・画面の文言と対処・安全の仕組みと限界 |
 | [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック                           |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・ブランチとコミットと PR    |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・PR・実機に関わる変更       |
 | [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                                 |
 | [docs/logging.md](docs/logging.md)                       | `make log` の使い方・ログの形式・解析の例                                        |
 | [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                                       |

@@ -51,5 +51,7 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 ## 実機に関わる変更
 
 - 動かすときの注意は [README](README.md#注意)、実機での確認と TinyGo や drivers を上げたときの手順は [docs/development.md](docs/development.md#実機での確認)
-- [docs/control.md](docs/control.md#安全) の「安全」に値を書いた定数を変えるときは、docs/control.md・定数の doc コメント・`internal/safety/values_test.go` を合わせて直す
-  - `values_test.go` は docs/control.md に書いた値を数字で固定している
+- 制御と安全の定数を変えるときは、[docs/control.md](docs/control.md) に書いた値・定数の doc コメント・値を数字で固定したテストを合わせて直す
+  - `internal/safety/values_test.go` は、docs/control.md の「安全」に書いた値を固定している
+  - `internal/bath/values_test.go` と `internal/thermometer/values_test.go` は、定数の doc コメントに書いた理由と結びついた値を固定している
+  - 固定したテストのない定数（`internal/bath` の `sakeCutoff`・`internal/board` の `WatchdogTimeout` など）も、docs/control.md と食い違わないように直す
