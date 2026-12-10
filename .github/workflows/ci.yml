@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # with: の version は Dependabot が上げないので Renovate が上げる（renovate.json）
+      # with: の version は Dependabot が上げないので Renovate が上げる（tamachi-go/.github の renovate-config.json）
       # mise.lock があると mise-action は --locked で入れる
       - uses: jdx/mise-action@v5.4.0
         with:

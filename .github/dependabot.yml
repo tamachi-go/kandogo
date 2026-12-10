@@ -1,5 +1,5 @@
 # Dependabot は actions のバージョンを上げる PR で .github/workflows/actions.lock (gh actions-lock) も同時に再生成できるので任せる
-# それ以外の依存は Renovate (renovate.json) が担当する (分担の一覧は docs/development.md)
+# それ以外の依存は Renovate (renovate.json と tamachi-go/.github の renovate-config.json) が担当する (分担の一覧は docs/development.md)
 version: 2
 updates:
   - package-ecosystem: github-actions

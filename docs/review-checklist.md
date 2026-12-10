@@ -72,7 +72,7 @@
 ## CI・ツール
 
 - lint の例外（`.golangci.yml` の除外・`nolint`・`# shellcheck disable=`）が広すぎないか、理由が書いてあるか
-- `renovate.json`・`.github/dependabot.yml` の分担と、コメントや [development.md](development.md#ツールと版の上げ方) の説明が食い違っていないか
+- `renovate.json`・共通設定 `tamachi-go/.github` の `renovate-config.json`・`.github/dependabot.yml` の分担と、コメントや [development.md](development.md#ツールと版の上げ方) の説明が食い違っていないか
 - Makefile のターゲット・lefthook のフック・CI のジョブに、足したファイルやツールの漏れがないか
   - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
