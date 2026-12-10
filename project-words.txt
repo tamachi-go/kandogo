@@ -96,3 +96,4 @@ ELPA
 VBUS
 gopkg
 elif
+strconv

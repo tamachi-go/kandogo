@@ -65,9 +65,9 @@
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
 - 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
-- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎週・手動で流しているので、main の最新の結果が通っていて、その日付が1週間以内か（`gh run list --workflow govulncheck.yml --branch main --limit 5`）、手元では `make vulncheck`
+- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎週・手動で流しているので、main の最新の結果が通っていて（cancelled は `timeout-minutes` の打ち切りも含めて通っていない扱い）、その日付が 8 日以内か（`gh run list --workflow govulncheck.yml --branch main --limit 5`）、手元では `make vulncheck`
   - `--branch main` を付けないと PR の実行が混ざり、main の毎週の失敗が埋もれる
-  - 日付が古ければ schedule が止まっている（公開リポジトリで 60 日活動がないと GitHub が無効にし、通知はない）ので、Actions の画面の govulncheck のワークフローから有効に戻す<br>
+  - 日付が古ければ schedule が止まっている（公開リポジトリで 60 日活動がないと GitHub が無効にし、通知には頼れない）ので、Actions の画面の govulncheck のワークフローから有効に戻す<br>
     schedule の失敗の通知は cron を最後に変えた人にしか届かない
   - 必須チェックではないので、落ちていても PR はマージできてしまう
   - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck`・`tools/tinygo-packages-driver` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）<br>
@@ -75,7 +75,9 @@
   - 見ていないもの:
     - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ）と、`go.mod` の `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`（と間接依存の `github.com/google/shlex`）<br>
       これらの更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
-    - ファームウェアに入る標準ライブラリは TinyGo のもので、ホストの Go の勧告とは別
+    - TinyGo 側（ファームウェア）からの標準ライブラリの呼び出し経路<br>
+      TinyGo のビルド用の goroot（`tinygo info -json -target xiao-rp2040` の `goroot`）は、`fmt`・`strconv`・`time`・`errors` などをホストの Go（`mise.toml` の版）の `src` へのリンクで使い、TinyGo が差し替えるのは `runtime`・`machine`・`device`・`reflect` と、`crypto`・`internal`・`os`・`sync` などの一部だけなので、ファームウェアも Go の標準ライブラリの勧告の影響を受ける<br>
+      Go の標準ライブラリの勧告は TinyGo 側の使い方を手で照らし、TinyGo が差し替えた部分は TinyGo のリリースノートで見る
   - govulncheck は呼び出し経路にある脆弱性だけで落ち、import や require しているだけでは落ちないので、通っていても依存に勧告がないとは限らない
 
 ## CI・ツール

@@ -126,8 +126,8 @@ make help           # コマンド一覧
 - `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎週月曜・手動（workflow_dispatch）で流す
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更と `tools/_cspell` だけなら、`paths-ignore` で起動しない
-  - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知なく止まる（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
-    main の最新の実行の日付（`gh run list --workflow govulncheck.yml --branch main --limit 5`）が1週間より古ければ、Actions の画面の govulncheck のワークフローから有効に戻す
+  - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
+    main の最新の実行の日付（`gh run list --workflow govulncheck.yml --branch main --limit 5`）が 8 日より古ければ（schedule は遅れたり飛ばされたりすることがあるので、1週間に余裕を持たせる）、Actions の画面の govulncheck のワークフローから有効に戻す
   - 見ていないもの（TinyGo 側と drivers・tinyfont、呼んでいない箇所）は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)
 - lint の方針は [conventions.md](conventions.md#lint)
 
