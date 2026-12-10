@@ -26,12 +26,19 @@ is_xyz() {
 	printf '%s\n' "$1" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'
 }
 
-# mise.toml を自前で読まず、mise が PATH に置く版をそのまま聞く（go が書かれていない・読めないときは空になり、下で落ちる）
-want=$(mise current go)
-if ! is_xyz "$want"; then
-	echo "mise current go が X.Y.Z の形ではない: '$want'" >&2
+# mise.toml を自前で読まず、mise が PATH に置く版をそのまま聞く（go が書かれていないときは空になる）
+# MISE_GO_VERSION などで上書きされると mise.toml と違う値になるので、メッセージでは mise.toml ではなく mise current go の値として出す
+rc=0
+want=$(mise current go) || rc=$?
+if [ "$rc" != 0 ]; then
+	echo "mise current go が失敗したため（終了コード ${rc}）、mise の Go の版がわかりません。mise.toml の go を確かめてから再実行してください。" >&2
 	exit 1
 fi
+if ! is_xyz "$want"; then
+	echo "mise current go の Go の版が X.Y.Z の形ではありません: '${want}'。mise.toml の go を 1.27.5 のような X.Y.Z で書いてください（MISE_GO_VERSION などで上書きしていれば外してください）。" >&2
+	exit 1
+fi
+fix="mise.toml の go と、リポジトリ直下と tools/ の下の go.mod の go 行を同じ X.Y.Z にそろえてください（MISE_GO_VERSION などで mise の go を上書きしていれば外してください）"
 
 # check <ディレクトリ> <パターン>...: 呼び出し側の if や || の中で set -e が効かないので、失敗は戻り値で返す
 check() (
@@ -41,16 +48,16 @@ check() (
 	ng=0
 	mod=$(go list -m -f '{{.GoVersion}}') || return 1
 	if ! is_xyz "$mod"; then
-		echo "$PWD/go.mod の go 行が X.Y.Z の形ではない: '$mod'" >&2
+		echo "${PWD}/go.mod の go 行が X.Y.Z の形ではありません: '${mod}'。${fix}。" >&2
 		ng=1
 	elif [ "$mod" != "$want" ]; then
-		echo "$PWD/go.mod の go 行 $mod が mise.toml の go $want と違う" >&2
+		echo "${PWD}/go.mod の go 行（${mod}）が mise の go（mise current go: ${want}）と違います。${fix}。" >&2
 		ng=1
 	fi
 	json=$(go mod edit -json) || return 1
 	case $json in
 	*'"Toolchain":'*)
-		echo "$PWD/go.mod に toolchain 行がある" >&2
+		echo "${PWD}/go.mod に toolchain 行があります。toolchain 行を消し、${fix}。" >&2
 		ng=1
 		;;
 	esac
@@ -59,10 +66,11 @@ check() (
 		set -x
 		go run "$tool" -show version "$@"
 	) || status=$?
-	printf '%s\n' "$out"
+	[ -z "$out" ] || printf '%s\n' "$out"
 	got=$(printf '%s\n' "$out" | sed -n 's/^Go: //p')
-	if [ "$got" != "go$want" ]; then
-		echo "$PWD: govulncheck は '$got' として照合したが、mise.toml の go は go$want" >&2
+	# 版を出す前に落ちたとき（モジュールが取れないなど）は、そちらの失敗だけを出す
+	if [ "$got" != "go$want" ] && { [ -n "$got" ] || [ "$status" = 0 ]; }; then
+		echo "${PWD}: govulncheck が照合に使った Go の版（'${got}'）が mise の go（mise current go: go${want}）と違います。${fix}（環境変数 GOVERSION・GOTOOLCHAIN を指定していれば外してください）。" >&2
 		ng=1
 	fi
 	[ "$status" = 0 ] && [ "$ng" = 0 ]
@@ -72,7 +80,7 @@ failed=
 if ! dirs=$(./scripts/packages.sh host); then
 	failed=" ."
 elif [ -z "$dirs" ]; then
-	echo "no host packages from scripts/packages.sh" >&2
+	echo "scripts/packages.sh host がホスト向けのパッケージを1つも出しませんでした。scripts/packages.sh の振り分けと go list ./... の結果を確かめてください。" >&2
 	failed=" ."
 else
 	# shellcheck disable=SC2086 # packages.sh は空白を含まない ./ 始まりのディレクトリを1行ずつ出す
@@ -82,6 +90,6 @@ for dir in "$@"; do
 	check "$dir" ./... || failed="$failed $dir"
 done
 if [ -n "$failed" ]; then
-	echo "vulncheck failed:$failed" >&2
+	echo "govulncheck か Go の版の確認で落ちたもの:${failed}" >&2
 	exit 1
 fi

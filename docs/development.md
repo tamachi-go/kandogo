@@ -45,22 +45,22 @@ make help           # コマンド一覧
 
 ## make のターゲット
 
-| ターゲット  | 内容                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `setup`     | ツールのインストールと Git フックの設定                                                                      |
-| `build`     | `build/<APP>.uf2` をビルドする（`APP=blink`）                                                                |
-| `build-all` | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                 |
-| `flash`     | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                        |
-| `monitor`   | シリアルモニタ                                                                                               |
-| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る       |
-| `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる |
-| `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                   |
-| `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                           |
-| `vulncheck` | govulncheck で既知の脆弱性を探す（TinyGo 側と drivers・tinyfont は見ない）<br>ネットワークが要る             |
-| `fmt`       | gofmt / goimports / shfmt で整形する                                                                         |
-| `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）<br>辞書にない単語は `project-words.txt` に足す     |
-| `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                               |
-| `clean`     | ビルド成果物を消す                                                                                           |
+| ターゲット  | 内容                                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `setup`     | ツールのインストールと Git フックの設定                                                                                 |
+| `build`     | `build/<APP>.uf2` をビルドする（`APP=blink`）                                                                           |
+| `build-all` | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                            |
+| `flash`     | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                                   |
+| `monitor`   | シリアルモニタ                                                                                                          |
+| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る                  |
+| `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる            |
+| `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                              |
+| `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                                      |
+| `vulncheck` | govulncheck で既知の脆弱性を探し、Go の版のずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
+| `fmt`       | gofmt / goimports / shfmt で整形する                                                                                    |
+| `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）<br>辞書にない単語は `project-words.txt` に足す                |
+| `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                          |
+| `clean`     | ビルド成果物を消す                                                                                                      |
 
 - `APP=blink` などの変数は `make flash PORT=<シリアルポート>` のようにコマンドラインで渡したときだけ効く<br>
   同じ名前の環境変数（Web の開発環境の `PORT=3000` など）は拾わない
@@ -133,7 +133,7 @@ make help           # コマンド一覧
 - `make vulncheck` は、govulncheck が標準ライブラリの照合に使った Go の版（`-show version` の `Go:`）が `mise.toml` の `go`（ファームウェアとホストが使う版）と違うと落ちる（`scripts/vulncheck.sh`）
   - 3 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別の版に切り替わって照合されるため）
   - 直し方は `mise.toml` と 3 つの `go.mod` の版をそろえる（Renovate の `go` グループが一緒に上げる）
-  - Go の修正版で直る標準ライブラリの勧告が出ると、`go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）
+  - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）
 - lint の方針は [conventions.md](conventions.md#lint)
 
 ## PR とコミット
