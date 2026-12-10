@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       # lefthook と同じ cspell（tools/_cspell の package-lock.json）で見るため make spell を使う
       # version は ci.yml と揃える
-      - uses: jdx/mise-action@v5.4.0
+      - uses: jdx/mise-action@v5.5.0
         with:
           version: 2026.11.15
       - run: make spell
