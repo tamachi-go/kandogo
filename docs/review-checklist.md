@@ -79,9 +79,9 @@
       これらの更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
     - TinyGo 側（ファームウェア）からの標準ライブラリの呼び出し経路<br>
       TinyGo のビルドは標準ライブラリの大半をホストの Go（`mise.toml` の版）からそのまま使い、一部だけを TinyGo のものに差し替えるので、ファームウェアも Go の標準ライブラリの勧告の影響を受ける<br>
-      どこが差し替わっているかは、`tinygo info -json -target xiao-rp2040` の `goroot` の `src` の下で、リンク先が TinyGo かホストの Go かで見分ける（TinyGo 0.45.0 では、`fmt`・`strconv` はホストの Go、`runtime`・`machine`・`os`・`sync` の本体は TinyGo）<br>
+      どこが差し替わっているかは、`tinygo info -json -target xiao-rp2040` の `goroot` の `src` の下で、リンク先が TinyGo かホストの Go かで見分け、ふつうのディレクトリのとき（`os`・`sync`・`crypto`・`internal` など）は中のファイルやサブディレクトリのリンク先で見分ける（TinyGo 0.45.0 では、`fmt`・`strconv` はホストの Go、`runtime`・`machine`・`os`・`sync` の本体は TinyGo）<br>
       Go の標準ライブラリの勧告は TinyGo 側の使い方を手で照らし、TinyGo が差し替えた部分は TinyGo のリリースノートで見る<br>
-      TinyGo には GitHub の security advisories も `SECURITY.md` もなく、OSV にも記録がないので、見る場所はリリースノートしかなく、勧告の番号が載るとは限らない
+      TinyGo には GitHub の security advisories も `SECURITY.md` もなく、OSV にも記録がない（2026-12 時点）ので、見る場所はリリースノートしかなく、勧告の番号が載るとは限らない
   - govulncheck は呼び出し経路にある脆弱性だけで落ち、import や require しているだけでは落ちないので、通っていても依存に勧告がないとは限らない
 
 ## CI・ツール
