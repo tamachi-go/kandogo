@@ -38,6 +38,7 @@ make help           # コマンド一覧
 - cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
 - govulncheck は `Makefile` の `GOVULNCHECK` の版を `go run` で取ってくる（中身は Go のチェックサムデータベースで確かめられる）<br>
   Renovate も Dependabot も上げないので、上げるときは手で書き換える
+  - [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)（公開から 7 日、公開日は `go list -m -json golang.org/x/vuln@<版>` の `Time`）と配布元の確認は、手で上げるときも同じく守る
 - 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`・`tools/_cspell` の npm・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
   - ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
   - 依存の更新の PR を確かめる観点は [dependency-updates.md](dependency-updates.md)
@@ -55,7 +56,7 @@ make help           # コマンド一覧
 | `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる |
 | `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                   |
 | `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                           |
-| `vulncheck` | govulncheck で既知の脆弱性を探す（TinyGo 側は見ない）<br>ネットワークが要る                                  |
+| `vulncheck` | govulncheck で既知の脆弱性を探す（TinyGo 側と drivers・tinyfont は見ない）<br>ネットワークが要る             |
 | `fmt`       | gofmt / goimports / shfmt で整形する                                                                         |
 | `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）<br>辞書にない単語は `project-words.txt` に足す     |
 | `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                               |
@@ -122,9 +123,12 @@ make help           # コマンド一覧
   - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
-- `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎週月曜に流す
+- `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎週月曜・手動（workflow_dispatch）で流す
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更と `tools/_cspell` だけなら、`paths-ignore` で起動しない
+  - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知なく止まる（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
+    main の最新の実行の日付（`gh run list --workflow govulncheck.yml --branch main --limit 5`）が1週間より古ければ、Actions の画面の govulncheck のワークフローから有効に戻す
+  - 見ていないもの（TinyGo 側と drivers・tinyfont、呼んでいない箇所）は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)
 - lint の方針は [conventions.md](conventions.md#lint)
 
 ## PR とコミット

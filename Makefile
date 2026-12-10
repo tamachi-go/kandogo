@@ -98,8 +98,10 @@ doccheck: $(DOCCHECK) ## doccheck だけを流す（コメントと docs・READM
 
 # 勧告のデータベースを取りに行くのでネットワークが要り、新しい勧告が出ただけで結果が変わるので、lint や lefthook には入れず CI の govulncheck.yml で流す
 # リポジトリ直下の ./... は TinyGo のパッケージ（machine など）を読めずに止まるので、ホスト向けのパッケージだけを渡す（TinyGo 側は見ていない）
-# ホスト向けのパッケージが空なら何も見ずに通ってしまうので落とす
+# ホスト向けのパッケージが空のときに govulncheck の使い方の誤り（no package patterns provided）で落ちると原因がわかりにくいので、packages.sh の出力が空だったと出して落とす
+# tools/ に Go のモジュールを足したら、test・lint と同じくここの for にも足す
 # 1つ落ちても残りを流し、落ちたものをまとめて出す
+# 版は Renovate も Dependabot も上げないので手で上げる（docs/development.md のツールと版の上げ方）
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 .PHONY: vulncheck
@@ -108,7 +110,7 @@ vulncheck: ## govulncheck で既知の脆弱性を探す（ネットワークが
 	if ! dirs=$$($(RUN) ./scripts/packages.sh host); then \
 		failed=" ."; \
 	elif [ -z "$$dirs" ]; then \
-		echo "no host packages" >&2; failed=" ."; \
+		echo "no host packages from scripts/packages.sh" >&2; failed=" ."; \
 	else \
 		(set -x; $(RUN) go run $(GOVULNCHECK) $$dirs) || failed=" ."; \
 	fi; \

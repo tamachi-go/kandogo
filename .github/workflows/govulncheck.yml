@@ -21,6 +21,7 @@ on:
       - "renovate.json"
       - "case/**/*.stl"
       - "tools/_cspell/**"
+  # 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にする（止まっていないかの見方は docs/development.md）
   schedule:
     - cron: "0 0 * * 1"
   workflow_dispatch:
@@ -35,11 +36,13 @@ permissions:
 jobs:
   govulncheck:
     runs-on: ubuntu-latest
+    # ci.yml の make のジョブ（同じく mise でツールを入れる）は 2 分ほど、make vulncheck は手元で 10 秒ほどなので、止まったときに既定の 360 分まで待たない
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # golang/govulncheck-action は対象を絞れず、リポジトリ直下の ./... が TinyGo のパッケージで止まるので、make vulncheck を流す
+      # golang/govulncheck-action はパターンを1つしか渡せず（リポジトリ直下の ./... は TinyGo のパッケージで止まる）、govulncheck を @latest・Go を setup-go で入れて mise.toml と版を揃えられないので、make vulncheck を流す
       # version は ci.yml と揃える
       - uses: jdx/mise-action@v5.5.0
         with:

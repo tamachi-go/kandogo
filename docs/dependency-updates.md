@@ -16,6 +16,7 @@ Renovate と Dependabot が出す依存の更新の PR を、マージする前�
 | `golang.org/x/tools`（`tools/tinygo-packages-driver`）                 | Renovate（承認制）                | `tools/tinygo-packages-driver/go.mod`・`go.sum`                      | 入らない               |
 | golangci-lint・lefthook・shellcheck・shfmt・actionlint・node・picotool | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない               |
 | cspell                                                                 | Renovate                          | `tools/_cspell/package.json`・`package-lock.json`                    | 入らない               |
+| govulncheck（`Makefile` の `GOVULNCHECK`）                             | 出さない（手で上げる）            | `Makefile`                                                           | 入らない               |
 
 Renovate の PR は `go.sum` を揃えるときに間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
 上がったものはすべて確かめる
@@ -64,6 +65,7 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 | Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
 | Dependabot の Actions                  | 7 日     | `.github/dependabot.yml` の `cooldown`（脆弱性の修正も待つので、急ぐなら手で上げる） |
+| govulncheck（手で上げる）              | 7 日     | 決めているところはなく、上げる人が守る                                               |
 
 - 確かめ方: 先の版の公開日と、PR の先頭のコミットの日時（`gh pr view <番号> --json commits --jq '.commits[-1].committedDate'`）または今日との差が待ち期間以上か<br>
   PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）<br>
@@ -76,7 +78,7 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
   確かめるのは、`mise.lock` の `[[tools.go]]` のすべての `platforms.*`（`linux-x64`・`macos-arm64`、配布のファイル名では `linux-amd64`・`darwin-arm64`）について、`url` が `https://dl.google.com/go/` で始まり、`checksum` の `sha256:` の後ろが `curl -fsS <url>.sha256`（16 進数だけを返す）と一致すること<br>
   `-f` がないと、ファイルがないときも HTML のエラーページを返して成功する<br>
   CI と実機の確認は今までどおり行う
-- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `make vulncheck`、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る<br>
+- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `make vulncheck`、ただし TinyGo 側（drivers・tinyfont）と、呼び出し経路にない箇所は見ないので、そこは勧告と import・呼び出しを手で照らす、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る<br>
   影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
 - 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない
@@ -86,6 +88,7 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GitHub のリリース（Actions・TinyGo・golangci-lint など） | `gh release view <タグ> -R <owner>/<repo> --json publishedAt`                                                                                                                                                                                                                                                                                     |
 | Go モジュール                                            | `go list -m -json <モジュール>@<版>` の `Time`                                                                                                                                                                                                                                                                                                    |
+| govulncheck                                              | `go list -m -json golang.org/x/vuln@<版>` の `Time`                                                                                                                                                                                                                                                                                               |
 | Go 本体                                                  | [リリースの履歴](https://go.dev/doc/devel/release) の `(released <日付>)` か、`curl -fsSI https://dl.google.com/go/go<版>.linux-amd64.tar.gz` の `Last-Modified`<br>待ち期間はないので、脆弱性の修正の勧告と日付を照らすときに使う<br>`golang.org/toolchain` の `Time` は公開より早いことがある（1.27.x では同じ日から 8 日早いまで）ので使わない |
 | npm                                                      | `npm view <パッケージ> time --json` の `"<版>"`                                                                                                                                                                                                                                                                                                   |
 
