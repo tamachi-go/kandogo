@@ -30,7 +30,10 @@ is_xyz() {
 # MISE_GO_VERSION などで上書きされると mise.toml と違う値になるので、メッセージでは mise.toml ではなく mise current go の値として出す
 rc=0
 want=$(mise current go) || rc=$?
-if [ "$rc" != 0 ]; then
+if [ "$rc" = 127 ]; then
+	echo "mise が見つかりません。README の「必要なもの」の手順で mise を入れ、make setup を流してから make vulncheck で再実行してください。" >&2
+	exit 1
+elif [ "$rc" != 0 ]; then
 	echo "mise current go が失敗したため（終了コード ${rc}）、mise の Go の版がわかりません。mise.toml の go を確かめてから再実行してください。" >&2
 	exit 1
 fi
@@ -38,7 +41,8 @@ if ! is_xyz "$want"; then
 	echo "mise current go の Go の版が X.Y.Z の形ではありません: '${want}'。mise.toml の go を 1.27.5 のような X.Y.Z で書いてください（MISE_GO_VERSION などで上書きしていれば外してください）。" >&2
 	exit 1
 fi
-fix="mise.toml の go と、リポジトリ直下と tools/ の下の go.mod の go 行を同じ X.Y.Z にそろえてください（MISE_GO_VERSION などで mise の go を上書きしていれば外してください）"
+files="mise.toml の go と、リポジトリ直下と tools/ の下の go.mod の go 行を同じ X.Y.Z にそろえてください"
+fix="${files}（MISE_GO_VERSION などで mise の go を上書きしていれば外してください）"
 
 # check <ディレクトリ> <パターン>...: 呼び出し側の if や || の中で set -e が効かないので、失敗は戻り値で返す
 check() (
@@ -70,7 +74,7 @@ check() (
 	got=$(printf '%s\n' "$out" | sed -n 's/^Go: //p')
 	# 版を出す前に落ちたとき（モジュールが取れないなど）は、そちらの失敗だけを出す
 	if [ "$got" != "go$want" ] && { [ -n "$got" ] || [ "$status" = 0 ]; }; then
-		echo "${PWD}: govulncheck が照合に使った Go の版（'${got}'）が mise の go（mise current go: go${want}）と違います。${fix}（環境変数 GOVERSION・GOTOOLCHAIN を指定していれば外してください）。" >&2
+		echo "${PWD}: govulncheck が照合に使った Go の版（'${got}'）が mise の go（mise current go: go${want}）と違います。環境変数 GOVERSION・GOTOOLCHAIN・MISE_GO_VERSION で版を指定していれば外し、そのうえで、${files}。" >&2
 		ng=1
 	fi
 	[ "$status" = 0 ] && [ "$ng" = 0 ]

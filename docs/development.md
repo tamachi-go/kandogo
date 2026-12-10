@@ -133,6 +133,7 @@ make help           # コマンド一覧
 - `make vulncheck` は、govulncheck が標準ライブラリの照合に使った Go の版（`-show version` の `Go:`）が `mise.toml` の `go`（ファームウェアとホストが使う版）と違うと落ちる（`scripts/vulncheck.sh`）
   - 3 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別の版に切り替わって照合されるため）
   - 直し方は `mise.toml` と 3 つの `go.mod` の版をそろえる（Renovate の `go` グループが一緒に上げる）
+  - 環境変数（`GOVERSION`・`GOTOOLCHAIN`・`MISE_GO_VERSION`）で版を上書きしていても落ちるので、そのときは外す
   - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）
 - lint の方針は [conventions.md](conventions.md#lint)
 
