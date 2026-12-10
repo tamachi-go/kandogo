@@ -82,6 +82,8 @@
       どこが差し替わっているかは、`tinygo info -json -target xiao-rp2040` の `goroot` の `src` の下で、リンク先が TinyGo かホストの Go かで見分け、ふつうのディレクトリのとき（`os`・`sync`・`crypto`・`internal` など）は中のファイルやサブディレクトリのリンク先で見分ける（TinyGo 0.45.0 では、`fmt`・`strconv` はホストの Go、`runtime`・`machine`・`os`・`sync` の本体は TinyGo）<br>
       Go の標準ライブラリの勧告は TinyGo 側の使い方を手で照らし、TinyGo が差し替えた部分は TinyGo のリリースノートで見る<br>
       TinyGo には GitHub の security advisories も `SECURITY.md` もなく、OSV にも記録がない（2026-12 時点）ので、見る場所はリリースノートしかなく、勧告の番号が載るとは限らない
+  - govulncheck が照合した Go の版が `mise.toml` の `go` と違う、`go.mod` の `go` 行がずれている・`toolchain` 行がある、のどれかでも落ちる<br>
+    直すときは `mise.toml` と 3 つの `go.mod` の版をそろえる（[development.md](development.md#lint-とフック)）
   - govulncheck は呼び出し経路にある脆弱性だけで落ち、import や require しているだけでは落ちないので、通っていても依存に勧告がないとは限らない
 
 ## CI・ツール
@@ -90,7 +92,7 @@
 - `renovate.json`・共通設定 `tamachi-go/.github` の `renovate-config.json`・`.github/dependabot.yml` の分担と、コメントや [development.md](development.md#ツールと版の上げ方) の説明が食い違っていないか
 - Makefile のターゲット・lefthook のフック・CI のジョブに、足したファイルやツールの漏れがないか
   - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
-- `tools/` に Go のモジュールを足したら、`make test`・`make lint` と同じく `make vulncheck` の対象（Makefile の `vulncheck` の `for`）にも足したか
+- `tools/` に Go のモジュールを足したら、`make test`・`make lint` と同じく `make vulncheck` の対象（Makefile の `vulncheck` で `scripts/vulncheck.sh` に渡すディレクトリ）にも足したか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
   - `govulncheck.yml` の `paths-ignore` も同じ見方で見る（`changes` と揃え、`tools/_cspell` を足している）

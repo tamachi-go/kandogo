@@ -97,3 +97,5 @@ VBUS
 gopkg
 elif
 strconv
+GOVERSION
+GOTOOLCHAIN
