@@ -36,27 +36,31 @@ make help           # コマンド一覧
 - `mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）
   - 手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
 - cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
+- govulncheck は `Makefile` の `GOVULNCHECK` の版を `go run` で取ってくる（中身は Go のチェックサムデータベースで確かめられる）<br>
+  Renovate も Dependabot も上げないので、上げるときは手で書き換える
+  - [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)（公開から 7 日、公開日は `go list -m -json golang.org/x/vuln@<版>` の `Time`）と配布元の確認は、手で上げるときも同じく守る
 - 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`・`tools/_cspell` の npm・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
   - ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
   - 依存の更新の PR を確かめる観点は [dependency-updates.md](dependency-updates.md)
 
 ## make のターゲット
 
-| ターゲット  | 内容                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `setup`     | ツールのインストールと Git フックの設定                                                                      |
-| `build`     | `build/<APP>.uf2` をビルドする（`APP=blink`）                                                                |
-| `build-all` | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                 |
-| `flash`     | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                        |
-| `monitor`   | シリアルモニタ                                                                                               |
-| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る       |
-| `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる |
-| `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                   |
-| `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                           |
-| `fmt`       | gofmt / goimports / shfmt で整形する                                                                         |
-| `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）<br>辞書にない単語は `project-words.txt` に足す     |
-| `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                               |
-| `clean`     | ビルド成果物を消す                                                                                           |
+| ターゲット  | 内容                                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `setup`     | ツールのインストールと Git フックの設定                                                                                 |
+| `build`     | `build/<APP>.uf2` をビルドする（`APP=blink`）                                                                           |
+| `build-all` | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                            |
+| `flash`     | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                                   |
+| `monitor`   | シリアルモニタ                                                                                                          |
+| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る                  |
+| `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる            |
+| `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                              |
+| `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                                      |
+| `vulncheck` | govulncheck で既知の脆弱性を探し、Go の版のずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
+| `fmt`       | gofmt / goimports / shfmt で整形する                                                                                    |
+| `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）<br>辞書にない単語は `project-words.txt` に足す                |
+| `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                          |
+| `clean`     | ビルド成果物を消す                                                                                                      |
 
 - `APP=blink` などの変数は `make flash PORT=<シリアルポート>` のようにコマンドラインで渡したときだけ効く<br>
   同じ名前の環境変数（Web の開発環境の `PORT=3000` など）は拾わない
@@ -106,7 +110,7 @@ make help           # コマンド一覧
   - 本体の音（`internal/chime`）と画面の寸法（`internal/screen`）は、確認用プログラムも同じものを使う
   - 確認用プログラムが本体と違う値を意図して使うもの（ポーリングの間隔・LED の PWM・設定の誤りで止まったときの出し方など）は、それぞれの `cmd/` に置く
 - `scripts/`: Makefile から呼ぶスクリプト
-  - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出し、`vscode.sh` は VS Code の設定を作る
+  - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出し、`vulncheck.sh` は `make vulncheck` の govulncheck を流して Go の版を確かめ、`vscode.sh` は VS Code の設定を作る
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
 - `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（句点・段落の中の改行）を確かめるツール
 - `docs/`: このドキュメント
@@ -119,6 +123,18 @@ make help           # コマンド一覧
   - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
+- `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎週月曜・手動（workflow_dispatch）で流す
+  - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
+  - PR では `ci.yml` の `changes` で関係ないとする変更と `tools/_cspell` だけなら、`paths-ignore` で起動しない
+  - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
+    `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` でなければ（止まると `disabled_inactivity`）、Actions の画面の govulncheck のワークフローから有効に戻す<br>
+    あわせて `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success かを見る
+  - 見ていないもの（TinyGo 側と drivers・tinyfont、呼んでいない箇所）は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)
+- `make vulncheck` は、govulncheck が標準ライブラリの照合に使った Go の版（`-show version` の `Go:`）が `mise.toml` の `go`（ファームウェアとホストが使う版）と違うと落ちる（`scripts/vulncheck.sh`）
+  - 3 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別の版に切り替わって照合されるため）
+  - 直し方は `mise.toml` と 3 つの `go.mod` の版をそろえる（Renovate の `go` グループが一緒に上げる）
+  - 環境変数（`GOVERSION`・`GOTOOLCHAIN`・`MISE_GO_VERSION`）で版を上書きしていても落ちるので、そのときは外す
+  - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）
 - lint の方針は [conventions.md](conventions.md#lint)
 
 ## PR とコミット

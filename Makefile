@@ -96,6 +96,16 @@ lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向け�
 doccheck: $(DOCCHECK) ## doccheck だけを流す（コメントと docs・README の文章の規約）
 	./$(DOCCHECK) .
 
+# 勧告のデータベースを取りに行くのでネットワークが要り、新しい勧告が出ただけで結果が変わるので、lint や lefthook には入れず CI の govulncheck.yml で流す
+# 見る範囲・Go の版の確かめ方・落ち方は scripts/vulncheck.sh を参照（TinyGo 側は見ていない）
+# tools/ に Go のモジュールを足したら、test・lint と同じくここにも足す
+# 版は Renovate も Dependabot も上げないので手で上げる（docs/development.md のツールと版の上げ方）
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+.PHONY: vulncheck
+vulncheck: ## govulncheck で既知の脆弱性を探す（mise.toml・go.mod と違う Go の版で照合したら落とす、ネットワークが要る）
+	$(RUN) ./scripts/vulncheck.sh $(GOVULNCHECK) $(DRIVER_SRC) $(DOCCHECK_SRC)
+
 .PHONY: fmt
 fmt: ## gofmt / goimports / shfmt で整形する
 	$(RUN) golangci-lint fmt ./...

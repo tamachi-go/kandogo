@@ -1,0 +1,50 @@
+name: govulncheck
+
+# 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、必須チェックの ci-ok とは別のワークフローにする
+# 必須チェックではないので、Go のビルドに関係ない変更だけの PR では paths-ignore で起動しない
+# 依存を変えなくても勧告は増えるので、main の変更がなくても毎週流す
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    # ci.yml の changes で関係ないとするものと揃え、cspell の npm（tools/_cspell）を足す
+    paths-ignore:
+      - "*.md"
+      - "docs/**/*.md"
+      - "case/**/*.md"
+      - ".claude/**/*.md"
+      - "LICENSE"
+      - ".github/dependabot.yml"
+      - "cspell.config.yaml"
+      - "project-words.txt"
+      - "renovate.json"
+      - "case/**/*.stl"
+      - "tools/_cspell/**"
+  # 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にする（止まっていないかの見方は docs/development.md）
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    # ci.yml の make のジョブ（同じく mise でツールを入れる）は 2 分ほど、make vulncheck は手元で 10 秒ほどなので、止まったときに既定の 360 分まで待たない
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # golang/govulncheck-action はパターンを1つしか渡せず（リポジトリ直下の ./... は TinyGo のパッケージで止まる）、govulncheck を @latest で入れるので、make vulncheck を流す
+      # version は ci.yml と揃える
+      - uses: jdx/mise-action@v5.5.0
+        with:
+          version: 2026.11.15
+      - run: make vulncheck

@@ -65,9 +65,26 @@
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
 - 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
-- 既知の脆弱性がないか: `mise exec -- sh -c 'go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 $(./scripts/packages.sh host)'` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `mise exec -- go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`
-  - リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる
-  - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ、`tinygo.org/x/drivers`）は govulncheck では見ていないので、drivers の更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
+- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎週・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
+  - 止まっていないか: `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` か<br>
+    公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す
+  - main の最新の結果: `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success か（cancelled は `timeout-minutes` の打ち切りも含めて通っていない扱い）<br>
+    `--branch main` を付けないと PR の実行が混ざり、main の毎週の失敗が埋もれる<br>
+    schedule の失敗の通知は cron を最後に変えた人にしか届かない
+  - 必須チェックではないので、落ちていても PR はマージできてしまう
+  - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck`・`tools/tinygo-packages-driver` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）<br>
+    ホスト向けのパッケージは外部のモジュールを import していないので、直下で見ているのはホストの Go の標準ライブラリとこのリポジトリのコードだけ
+  - 見ていないもの:
+    - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ）と、`go.mod` の `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`（と間接依存の `github.com/google/shlex`）<br>
+      これらの更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
+    - TinyGo 側（ファームウェア）からの標準ライブラリの呼び出し経路<br>
+      TinyGo のビルドは標準ライブラリの大半をホストの Go（`mise.toml` の版）からそのまま使い、一部だけを TinyGo のものに差し替えるので、ファームウェアも Go の標準ライブラリの勧告の影響を受ける<br>
+      どこが差し替わっているかは、`tinygo info -json -target xiao-rp2040` の `goroot` の `src` の下で、リンク先が TinyGo かホストの Go かで見分け、ふつうのディレクトリのとき（`os`・`sync`・`crypto`・`internal` など）は中のファイルやサブディレクトリのリンク先で見分ける（TinyGo 0.45.0 では、`fmt`・`strconv` はホストの Go、`runtime`・`machine`・`os`・`sync` の本体は TinyGo）<br>
+      Go の標準ライブラリの勧告は TinyGo 側の使い方を手で照らし、TinyGo が差し替えた部分は TinyGo のリリースノートで見る<br>
+      TinyGo には GitHub の security advisories も `SECURITY.md` もなく、OSV にも記録がない（2026-12 時点）ので、見る場所はリリースノートしかなく、勧告の番号が載るとは限らない
+  - govulncheck が照合した Go の版が `mise.toml` の `go` と違う、`go.mod` の `go` 行がずれている・`toolchain` 行がある、のどれかでも落ちる<br>
+    直すときは `mise.toml` と 3 つの `go.mod` の版をそろえる（[development.md](development.md#lint-とフック)）
+  - govulncheck は呼び出し経路にある脆弱性だけで落ち、import や require しているだけでは落ちないので、通っていても依存に勧告がないとは限らない
 
 ## CI・ツール
 
@@ -75,6 +92,8 @@
 - `renovate.json`・共通設定 `tamachi-go/.github` の `renovate-config.json`・`.github/dependabot.yml` の分担と、コメントや [development.md](development.md#ツールと版の上げ方) の説明が食い違っていないか
 - Makefile のターゲット・lefthook のフック・CI のジョブに、足したファイルやツールの漏れがないか
   - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
+- `tools/` に Go のモジュールを足したら、`make test`・`make lint` と同じく `make vulncheck` の対象（Makefile の `vulncheck` で `scripts/vulncheck.sh` に渡すディレクトリ）にも足したか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
+  - `govulncheck.yml` の `paths-ignore` も同じ見方で見る（`changes` と揃え、`tools/_cspell` を足している）
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`

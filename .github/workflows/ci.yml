@@ -31,6 +31,7 @@ jobs:
       # ドキュメント・3D プリントの STL（case/）・Go のビルドに関係しない設定だけの変更なら relevant=false
       # ワークフロー（.github/workflows/*.yml）は make lint の actionlint で検査するので関係ありとする
       # .md を飛ばすのはルート直下・docs/・case/・.claude/ だけにする（ほかの場所の .md はテストの入力のことがあるので関係ありとする）
+      # 変えたら govulncheck.yml の paths-ignore も揃える
       - if: github.event_name == 'pull_request'
         id: diff
         # git diff が失敗したら判定で飛ばさずジョブごと落とすため、パイプにせず変数に受ける
