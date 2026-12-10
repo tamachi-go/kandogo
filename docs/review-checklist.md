@@ -65,9 +65,11 @@
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
 - 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
-- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎週・手動で流しているので、main の最新の結果が通っていて（cancelled は `timeout-minutes` の打ち切りも含めて通っていない扱い）、その日付が 8 日以内か（`gh run list --workflow govulncheck.yml --branch main --limit 5`）、手元では `make vulncheck`
-  - `--branch main` を付けないと PR の実行が混ざり、main の毎週の失敗が埋もれる
-  - 日付が古ければ schedule が止まっている（公開リポジトリで 60 日活動がないと GitHub が無効にし、通知には頼れない）ので、Actions の画面の govulncheck のワークフローから有効に戻す<br>
+- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎週・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
+  - 止まっていないか: `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` か<br>
+    公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す
+  - main の最新の結果: `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success か（cancelled は `timeout-minutes` の打ち切りも含めて通っていない扱い）<br>
+    `--branch main` を付けないと PR の実行が混ざり、main の毎週の失敗が埋もれる<br>
     schedule の失敗の通知は cron を最後に変えた人にしか届かない
   - 必須チェックではないので、落ちていても PR はマージできてしまう
   - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck`・`tools/tinygo-packages-driver` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）<br>
@@ -76,8 +78,10 @@
     - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ）と、`go.mod` の `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`（と間接依存の `github.com/google/shlex`）<br>
       これらの更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
     - TinyGo 側（ファームウェア）からの標準ライブラリの呼び出し経路<br>
-      TinyGo のビルド用の goroot（`tinygo info -json -target xiao-rp2040` の `goroot`）は、`fmt`・`strconv`・`time`・`errors` などをホストの Go（`mise.toml` の版）の `src` へのリンクで使い、TinyGo が差し替えるのは `runtime`・`machine`・`device`・`reflect` と、`crypto`・`internal`・`os`・`sync` などの一部だけなので、ファームウェアも Go の標準ライブラリの勧告の影響を受ける<br>
-      Go の標準ライブラリの勧告は TinyGo 側の使い方を手で照らし、TinyGo が差し替えた部分は TinyGo のリリースノートで見る
+      TinyGo のビルドは標準ライブラリの大半をホストの Go（`mise.toml` の版）からそのまま使い、一部だけを TinyGo のものに差し替えるので、ファームウェアも Go の標準ライブラリの勧告の影響を受ける<br>
+      どこが差し替わっているかは、`tinygo info -json -target xiao-rp2040` の `goroot` の `src` の下で、リンク先が TinyGo かホストの Go かで見分ける（TinyGo 0.45.0 では、`fmt`・`strconv` はホストの Go、`runtime`・`machine`・`os`・`sync` の本体は TinyGo）<br>
+      Go の標準ライブラリの勧告は TinyGo 側の使い方を手で照らし、TinyGo が差し替えた部分は TinyGo のリリースノートで見る<br>
+      TinyGo には GitHub の security advisories も `SECURITY.md` もなく、OSV にも記録がないので、見る場所はリリースノートしかなく、勧告の番号が載るとは限らない
   - govulncheck は呼び出し経路にある脆弱性だけで落ち、import や require しているだけでは落ちないので、通っていても依存に勧告がないとは限らない
 
 ## CI・ツール

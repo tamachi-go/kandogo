@@ -127,7 +127,8 @@ make help           # コマンド一覧
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更と `tools/_cspell` だけなら、`paths-ignore` で起動しない
   - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
-    main の最新の実行の日付（`gh run list --workflow govulncheck.yml --branch main --limit 5`）が 8 日より古ければ（schedule は遅れたり飛ばされたりすることがあるので、1週間に余裕を持たせる）、Actions の画面の govulncheck のワークフローから有効に戻す
+    `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` でなければ（止まると `disabled_inactivity`）、Actions の画面の govulncheck のワークフローから有効に戻す<br>
+    あわせて `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success かを見る
   - 見ていないもの（TinyGo 側と drivers・tinyfont、呼んでいない箇所）は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)
 - lint の方針は [conventions.md](conventions.md#lint)
 

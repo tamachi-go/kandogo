@@ -78,7 +78,7 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
   確かめるのは、`mise.lock` の `[[tools.go]]` のすべての `platforms.*`（`linux-x64`・`macos-arm64`、配布のファイル名では `linux-amd64`・`darwin-arm64`）について、`url` が `https://dl.google.com/go/` で始まり、`checksum` の `sha256:` の後ろが `curl -fsS <url>.sha256`（16 進数だけを返す）と一致すること<br>
   `-f` がないと、ファイルがないときも HTML のエラーページを返して成功する<br>
   CI と実機の確認は今までどおり行う
-- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `make vulncheck`、ただし TinyGo 側（drivers・tinyfont と、そこからの標準ライブラリの使い方）と、呼び出し経路にない箇所は見ないので、そこは勧告と import・呼び出しを手で照らす、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る<br>
+- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `make vulncheck`、ただし TinyGo 側（ファームウェア）の drivers・tinyfont と、`cmd/`・`internal/board`・drivers・tinyfont からの標準ライブラリの呼び出し経路と、ホスト側でも呼び出し経路にない箇所は見ないので、そこは勧告と import・呼び出しを手で照らす、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る<br>
   影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
 - 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない

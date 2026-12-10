@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # golang/govulncheck-action はパターンを1つしか渡せず（リポジトリ直下の ./... は TinyGo のパッケージで止まる）、govulncheck を @latest で入れる（Go の版も mise.toml と別に書くことになる）ので、make vulncheck を流す
+      # golang/govulncheck-action はパターンを1つしか渡せず（リポジトリ直下の ./... は TinyGo のパッケージで止まる）、govulncheck を @latest で入れるので、make vulncheck を流す
       # version は ci.yml と揃える
       - uses: jdx/mise-action@v5.5.0
         with:
