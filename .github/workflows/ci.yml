@@ -62,7 +62,7 @@ jobs:
           persist-credentials: false
       # with: の version は Dependabot が上げないので Renovate が上げる（tamachi-go/.github の renovate-config.json）
       # mise.lock があると mise-action は --locked で入れる
-      - uses: jdx/mise-action@v5.4.0
+      - uses: jdx/mise-action@v5.5.0
         with:
           version: 2026.11.15
       # mise.toml だけ上がって mise.lock が古い PR（手元の macOS 向けのエントリ漏れも含む）を落とす
