@@ -32,6 +32,7 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 
 - `make test`・`make lint`・`make build-all`・`make spell`・`make doccheck` がすべて通るか確かめる
   - CI も同じものを流す
+  - CI はほかに `make vulncheck`（govulncheck）も流すが、必須のチェックではなく、手元で流さなくてよい
 - ルート直下・`docs/`・`case/`・`.claude/` の Markdown だけを変えたときは、`make doccheck` と `make spell` だけでよい
   - PR の CI もこのときは `make test`・`make lint`・`make build-all` を飛ばす
 - `mise.toml` を変えたら `mise lock` で `mise.lock` も直す（[docs/development.md](docs/development.md#ツールと版の上げ方)）

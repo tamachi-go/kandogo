@@ -65,8 +65,9 @@
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
 - 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
-- 既知の脆弱性がないか: `mise exec -- sh -c 'go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 $(./scripts/packages.sh host)'` と、`tools/doccheck`・`tools/tinygo-packages-driver` の中で `mise exec -- go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...`
-  - リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる
+- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎週流しているので、最新の結果が通っているか（`gh run list --workflow govulncheck.yml --limit 5`）、手元では `make vulncheck`
+  - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck`・`tools/tinygo-packages-driver` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）
+  - 必須チェックではないので、落ちていても PR はマージできてしまう
   - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ、`tinygo.org/x/drivers`）は govulncheck では見ていないので、drivers の更新は [dependency-updates.md](dependency-updates.md) の観点で別に見る
 
 ## CI・ツール
@@ -77,4 +78,5 @@
   - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
+  - `govulncheck.yml` の `paths-ignore` も同じ見方で見る（`changes` と揃え、`tools/_cspell` を足している）
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`

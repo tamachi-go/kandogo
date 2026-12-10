@@ -1,0 +1,47 @@
+name: govulncheck
+
+# 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、必須チェックの ci-ok とは別のワークフローにする
+# 必須チェックではないので、Go のビルドに関係ない変更だけの PR では paths-ignore で起動しない
+# 依存を変えなくても勧告は増えるので、main の変更がなくても毎週流す
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    # ci.yml の changes で関係ないとするものと揃え、cspell の npm（tools/_cspell）を足す
+    paths-ignore:
+      - "*.md"
+      - "docs/**/*.md"
+      - "case/**/*.md"
+      - ".claude/**/*.md"
+      - "LICENSE"
+      - ".github/dependabot.yml"
+      - "cspell.config.yaml"
+      - "project-words.txt"
+      - "renovate.json"
+      - "case/**/*.stl"
+      - "tools/_cspell/**"
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # golang/govulncheck-action は対象を絞れず、リポジトリ直下の ./... が TinyGo のパッケージで止まるので、make vulncheck を流す
+      # version は ci.yml と揃える
+      - uses: jdx/mise-action@v5.5.0
+        with:
+          version: 2026.11.15
+      - run: make vulncheck

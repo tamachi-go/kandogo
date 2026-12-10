@@ -96,6 +96,27 @@ lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向け�
 doccheck: $(DOCCHECK) ## doccheck だけを流す（コメントと docs・README の文章の規約）
 	./$(DOCCHECK) .
 
+# 勧告のデータベースを取りに行くのでネットワークが要り、新しい勧告が出ただけで結果が変わるので、lint や lefthook には入れず CI の govulncheck.yml で流す
+# リポジトリ直下の ./... は TinyGo のパッケージ（machine など）を読めずに止まるので、ホスト向けのパッケージだけを渡す（TinyGo 側は見ていない）
+# ホスト向けのパッケージが空なら何も見ずに通ってしまうので落とす
+# 1つ落ちても残りを流し、落ちたものをまとめて出す
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+.PHONY: vulncheck
+vulncheck: ## govulncheck で既知の脆弱性を探す（ネットワークが要る）
+	@failed=; \
+	if ! dirs=$$($(RUN) ./scripts/packages.sh host); then \
+		failed=" ."; \
+	elif [ -z "$$dirs" ]; then \
+		echo "no host packages" >&2; failed=" ."; \
+	else \
+		(set -x; $(RUN) go run $(GOVULNCHECK) $$dirs) || failed=" ."; \
+	fi; \
+	for dir in $(DRIVER_SRC) $(DOCCHECK_SRC); do \
+		(set -x; cd "$$dir" && $(RUN) go run $(GOVULNCHECK) ./...) || failed="$$failed $$dir"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "vulncheck failed:$$failed" >&2; exit 1; fi
+
 .PHONY: fmt
 fmt: ## gofmt / goimports / shfmt で整形する
 	$(RUN) golangci-lint fmt ./...
