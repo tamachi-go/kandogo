@@ -123,7 +123,7 @@ make help           # コマンド一覧
   - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
-- `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎週月曜・手動（workflow_dispatch）で流す
+- `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎日 00:17 UTC（09:17 JST）・手動（workflow_dispatch）で流す
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更と `tools/_cspell` だけなら、`paths-ignore` で起動しない
   - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>

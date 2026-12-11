@@ -2,7 +2,7 @@ name: govulncheck
 
 # 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、必須チェックの ci-ok とは別のワークフローにする
 # 必須チェックではないので、Go のビルドに関係ない変更だけの PR では paths-ignore で起動しない
-# 依存を変えなくても勧告は増えるので、main の変更がなくても毎週流す
+# 依存を変えなくても勧告は増えるので、main の変更がなくても毎日流す
 on:
   push:
     branches:
@@ -22,8 +22,9 @@ on:
       - "case/**/*.stl"
       - "tools/_cspell/**"
   # 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にする（止まっていないかの見方は docs/development.md）
+  # 00 分ちょうどは GitHub の schedule が混んで遅れたり飛ばされたりしやすいので、分をずらす（00:17 UTC = 09:17 JST）
   schedule:
-    - cron: "0 0 * * 1"
+    - cron: "17 0 * * *"
   workflow_dispatch:
 
 concurrency:
