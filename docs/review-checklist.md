@@ -76,7 +76,7 @@
 - 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎日・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
   - 止まっていないか: `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` か<br>
     公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す
-  - main の最新の結果: `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success か（cancelled は `timeout-minutes` の打ち切りも含めて通っていない扱い）<br>
+  - main の最新の結果: `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success か（cancelled も failure も通っていない扱いで、`timeout-minutes` の打ち切りはどちらかになる）<br>
     `--branch main` を付けないと PR の実行が混ざり、main の毎日の失敗が埋もれる<br>
     schedule は数時間遅れることがあるので、先頭がまだ前日の実行のことがある（イベントが schedule の行の日時で見る）<br>
     schedule の失敗の通知は cron を最後に変えた人にしか届かない
@@ -103,6 +103,7 @@
   - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
 - `tools/` に Go のモジュールを足したら、`make test`・`make lint` と同じく `make vulncheck` の対象（Makefile の `vulncheck` で `scripts/vulncheck.sh` に渡すディレクトリ）にも足したか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
+- ワークフローにジョブを足したら `timeout-minutes` を付けたか（付けないと止まったときに既定の 360 分まで待つ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
   - `govulncheck.yml` の `paths-ignore` も同じ見方で見る（`changes` と揃える、`mise.toml` の `SPELL_SHA` の行だけの変更は見分けられないので入れない）
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`
