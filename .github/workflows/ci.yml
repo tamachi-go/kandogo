@@ -67,7 +67,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    # main ではキャッシュが効いて 2 分ほど、効かないときは mise で TinyGo などを入れ直すぶん延びる
+    # キャッシュが効かず mise でツールを入れ直しても 2 分ほどなので、止まったときに既定の 360 分まで必須チェックの ci-ok を待たせない
     timeout-minutes: 20
     strategy:
       fail-fast: false

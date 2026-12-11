@@ -95,6 +95,7 @@
   - lefthook の `glob` が、結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`Makefile`・`mise.toml`）も含んでいるか
 - `tools/` に Go のモジュールを足したら、`make test`・`make lint` と同じく `make vulncheck` の対象（Makefile の `vulncheck` で `scripts/vulncheck.sh` に渡すディレクトリ）にも足したか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
+- ワークフローにジョブを足したら `timeout-minutes` を付けたか（付けないと止まったときに既定の 360 分まで待つ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
   - `govulncheck.yml` の `paths-ignore` も同じ見方で見る（`changes` と揃える、`mise.toml` の `SPELL_SHA` の行だけの変更は見分けられないので入れない）
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`

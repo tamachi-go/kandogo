@@ -38,7 +38,8 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
 - `govulncheck.yml` は `paths-ignore` でファイルの中を見分けられないので走り、新しく見つかった脆弱性など cspell と関係のない失敗で自動のマージが止まることがある<br>
   そのときは PR を手で見て、原因を直すか手でマージする
 - 辞書の変更で指摘が増えると cSpell のチェックで落ちて自動ではマージされないので、PR のブランチで直すか `project-words.txt` に足す
-- cSpell のチェックの `gh api` の compare（`SPELL_SHA` が `tamachi-go/.github` の main にあるかの確かめ）が一時的に失敗して落ちても、Renovate は流し直さないので、Actions から手で Re-run する
+- 一時的な失敗で落ちても、Renovate は流し直さないので、PR は開いたまま止まる<br>
+  cSpell のチェックの `gh api` の compare（`SPELL_SHA` が `tamachi-go/.github` の main にあるかの確かめ）・`git fetch` や `npm ci` などの取得の失敗・`timeout-minutes` の打ち切りなら、Actions から手で Re-run する
 
 ## 既存が壊れないか・動作が変わらないか
 
