@@ -65,14 +65,14 @@
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
 - 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、fork からの PR のワークフローの承認（`.approval_policy`）が `all_external_contributors` か<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
-- 外部の fork からの PR は、承認して CI を流す前とマージの前に、CI の結果を変えられるファイルの差分を読む<br>
-  承認の前は、PR を手元で checkout して make などを流さず、GitHub の差分で読む（Makefile・mise の env と hooks・lefthook・`.claude/settings.json` のフックが手元の権限で動くため）<br>
-  `pull_request` のワークフローは PR の版のファイルで流れるので、次のようなファイルを変えていれば、中身が通らなくても `ci-ok` と `cspell` を緑にできる
-  - ワークフローとスクリプト: `.github/workflows/`（`ci.yml`・`cspell.yml`・`govulncheck.yml`）・`Makefile`・`tools/`・`scripts/`
-  - mise の設定: `mise.toml`・`.mise.toml`・`mise.local.toml`・`.config/mise.toml`・`mise.<env>.toml`・`.tool-versions` など（新しく足したファイルも）
-  - `mise.lock`: URL と checksum を差し替えると、別のバイナリを入れられる
-  - cspell の設定と辞書: `cspell.config.yaml` の全体（`ignorePaths`・`import` も）・`project-words.txt`・ファイルの中の `cspell:` の指示
-  - lint とモジュールの設定: `.golangci.yml`・`.editorconfig`（shfmt が読む）・ルートの `go.mod`・`go.work` など
+- 外部の fork からの PR は、承認して CI を流す前とマージの前に、足した・変えた・消したファイルをすべて読む<br>
+  `pull_request` のワークフローは PR の版のファイルで流れるので、中身が通らなくても `ci-ok` と `cspell` を緑にできる<br>
+  とくにツールの設定になるファイルは、場所を問わず CI の結果を変えられる
+  - ツールの設定になるファイル: ドットファイル、`.github/` の下すべて、どの階層の `go.mod`・`go.work`、cspell・mise・lint の設定、`vendor/` など
+  - 例: `Makefile`・`tools/`・`scripts/`、`mise.toml` 以外の mise の設定（`.mise.toml`・`.tool-versions` など）、`mise.lock` の URL と checksum（別のバイナリを入れられる）、サブディレクトリの cspell の設定、ファイルの中の `cspell:` の指示、入れ子の `go.mod`（そのパッケージが test と lint から外れる）
+- 外部の PR を手元で動かす前は、承認の後も、`Makefile`・mise の設定・`lefthook.yml`・`.claude/`・`CLAUDE.md` の差分を GitHub で読む<br>
+  `gh pr checkout` して make などを流すと、これらが手元の権限で動くか AI に読まれる<br>
+  承認の前は、手元で checkout して流さない
 - 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎日・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
   - 止まっていないか: `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` か<br>
     公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す

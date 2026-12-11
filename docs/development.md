@@ -71,14 +71,16 @@ make help           # コマンド一覧
 - `make spell` の中身は `mise.toml` の `spell` のタスクで、初回と `SPELL_SHA` が変わったときはネットワークが要る
 - `SPELL_FILES` を指定しなければ、追跡しているファイル全体を見る<br>
   `SPELL_FILES` は名前の単純なファイルを少し指定するためのもの
-  - 空白・`$`・`;`・バッククォートを含む名前は、make のレシピに埋め込まれて別のファイルになったりコマンドとして流れたりする
+  - シェルの特殊文字（空白・`$`・`;`・`` ` ``・`\`・引用符・`&`・`|`・`<`・`>`・`(` など）を含む名前は、make のレシピに埋め込まれて別のファイルになったりコマンドとして流れたりする<br>
+    `>` を含む名前は、ファイルを上書きし得る
   - `#` で始まる名前はシェルのコメントになり、そこから後ろの指定が消える（ほかに指定がなければ、全体を見る）
   - glob は cspell ではなく make のシェルが展開するので、`**` は 1 階層しか見ない（`docs/**/*.md` は `docs/*/*.md` と同じになり、`docs/*.md` を含まない）
   - 何にも当たらない指定や打ち間違えたファイル名は、0 ファイルのまま成功に見える
-- まとめて指定するときは make を通さず `git ls-files -z -- ':(glob)docs/*.md' | xargs -0 -r mise run spell --` のように流す
-  - `:(glob)` を付けないと、git のパスの指定の `*` は `/` もまたぐ
+- まとめて指定するときは make を通さず `git ls-files -z --full-name -- ':(top,glob)docs/*.md' | xargs -0 -r mise run spell --` のように流す
+  - `top` と `--full-name` で、サブディレクトリから流しても直下からのパスを渡す
+  - `glob` を付けないと、git のパスの指定の `*` は `/` もまたぐ
   - `-r` を付けないと、1 つも当たらないときに GNU の xargs は引数なしで流して全体を見る（macOS の xargs は何も流さない）<br>
-    付けても、1 つも当たらなければ何も流さずに成功で終わる
+    付けても、1 つも当たらなければ何も流さずに成功で終わるので、`[spell] $ bash tools/spell.sh …` の行が出たかで流れたかを見る
   - `git ls-files` なので、`git add` する前の新しいファイルは見ない
 
 ## ビルドと書き込み
@@ -159,7 +161,7 @@ make help           # コマンド一覧
     Renovate の PR は共通設定（tamachi-go/.github の `renovate-config.json` の `schedule`）で月曜 0〜12 時台（JST）にしか出ないので、それまで最大 7 日、毎日落ちる（cron を最後に変えた人には失敗の通知も毎日届く）<br>
     Renovate の PR がほかに 5 つ開いていると、`prConcurrentLimit`（5）で次の回に持ち越され、さらに遅れ得る<br>
     `go` の PR は自動ではマージしないので、出たら [dependency-updates.md](dependency-updates.md) の観点で見て手でマージする<br>
-    govulncheck が落ちている間に CI が流れた `SPELL_SHA` の PR も、govulncheck で落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）<br>
+    勧告のように PR の版でも同じく落ちる原因のときは、govulncheck が落ちている間に CI が流れた `SPELL_SHA` の PR も落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）<br>
     急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる<br>
     patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、TinyGo の対応を確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go）<br>
     TinyGo が新しい minor に対応していなければ承認できず、対応版が出るまで govulncheck は落ちたまま待つ<br>
