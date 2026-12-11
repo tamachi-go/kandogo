@@ -40,7 +40,7 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
   新しい勧告など、PR の版でも同じく落ちる原因で main の govulncheck が落ちている間（[Go の修正版を待つ間](development.md#lint-とフック) など）に CI が流れた `SPELL_SHA` の PR は、自動ではマージされない<br>
   一時的な障害で main だけが落ちたときは、PR の版では通るので止まらない<br>
   main に直しが入れば、Renovate が rebase して CI が流れ直し、自動でマージされ得る<br>
-  そのときは PR を手で見て、原因を直すか手でマージする
+  止まったときは PR を手で見て、原因を直すか手でマージする
 - 辞書の変更で指摘が増えると cSpell のチェックで落ちて自動ではマージされないので、PR のブランチで直すか `project-words.txt` に足す
 - cSpell のチェックの `gh api` の compare（`SPELL_SHA` が `tamachi-go/.github` の main にあるかの確かめ）が一時的に失敗して落ちても、Renovate は流し直さないので、Actions から手で Re-run する
 
