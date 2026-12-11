@@ -103,7 +103,6 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
 | Go モジュール                                            | `go list -m -json <モジュール>@<版>` の `Time`                                                                                                                                                                                                                                                                                                    |
 | govulncheck                                              | `go list -m -json golang.org/x/vuln@<版>` の `Time`                                                                                                                                                                                                                                                                                               |
 | Go 本体                                                  | [リリースの履歴](https://go.dev/doc/devel/release) の `(released <日付>)` か、`curl -fsSI https://dl.google.com/go/go<版>.linux-amd64.tar.gz` の `Last-Modified`<br>待ち期間はないので、脆弱性の修正の勧告と日付を照らすときに使う<br>`golang.org/toolchain` の `Time` は公開より早いことがある（1.27.x では同じ日から 8 日早いまで）ので使わない |
-| npm                                                      | `npm view <パッケージ> time --json` の `"<版>"`                                                                                                                                                                                                                                                                                                   |
 
 ## ビルドの整合性
 

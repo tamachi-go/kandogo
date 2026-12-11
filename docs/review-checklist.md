@@ -44,7 +44,7 @@
   許してよいのは次の当たりだけで、どれも使われ方が名前や書式の説明であるものに限る（手元の `logs/` の記録で確かめた、のように実測の根拠として挙げたものは許さない）
   - 書式の説明の例（[logging.md](logging.md) の `make log` の出力例、`scripts/log.sh` の名前の付け方、`logs/` というディレクトリ名）
   - `docs/data/` の公開データ
-  - リポジトリにあるか、ツールが作る・読む設定のファイル名（`package.json`・`package-lock.json`・`renovate.json`・`project-words.txt`・`.vscode/settings.json`、`tamachi-go/.github` にある Renovate の共通プリセットの `renovate-config.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
+  - リポジトリにあるか、ツールが作る・読む設定のファイル名（`renovate.json`・`project-words.txt`・`.vscode/settings.json`、`tamachi-go/.github` にある Renovate の共通プリセットの `renovate-config.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
   - Go の識別子（`loop.Log` など）と、テストの入力に書いた架空のパス
 - `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか（conventions.md の例外の `tools/spell.sh` を除く）<br>
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
