@@ -123,7 +123,7 @@ make help           # コマンド一覧
 - CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`）と `make spell`・`make doccheck`（`.github/workflows/cspell.yml`）を流す
   - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL、`mise.toml` の `SPELL_SHA` の行などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
-  - どのジョブも `timeout-minutes` を付けていて、打ち切られたジョブは cancelled になり、必須チェックの `ci-ok` や `cspell` が通らずマージできない<br>
+  - どのジョブも `timeout-minutes` を付けていて、打ち切られたジョブは cancelled か failure になり、必須チェックの `ci-ok` や `cspell` が通らずマージできない<br>
     そのときは、ログで止まった所と原因を見てから Re-run する
   - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
 - `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎日 00:17 UTC（09:17 JST）・手動（workflow_dispatch）で流す
