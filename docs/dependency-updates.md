@@ -15,7 +15,7 @@ Renovate と Dependabot が出す依存の更新の PR を、マージする前�
 | `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`                        | Renovate                          | `go.mod`・`go.sum`                                                   | 入る                   |
 | `golang.org/x/tools`（`tools/tinygo-packages-driver`）                 | Renovate（承認制）                | `tools/tinygo-packages-driver/go.mod`・`go.sum`                      | 入らない               |
 | golangci-lint・lefthook・shellcheck・shfmt・actionlint・node・picotool | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない               |
-| cspell                                                                 | Renovate                          | `tools/_cspell/package.json`・`package-lock.json`                    | 入らない               |
+| cspell（`mise.toml` の `SPELL_SHA`）                                   | Renovate（自動でマージ）          | `mise.toml`                                                          | 入らない               |
 | govulncheck（`Makefile` の `GOVULNCHECK`）                             | 出さない（手で上げる）            | `Makefile`                                                           | 入らない               |
 
 Renovate の PR は `go.sum` を揃えるときに間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
@@ -28,12 +28,24 @@ Renovate は `go.mod` の版を書き換えたあと、その `go.mod` のディ
 消えたときは `go get` が警告を出すだけで `go mod tidy` は流れるが、残っているパッケージに替える<br>
 major の更新では Renovate が `go mod tidy` を流さないので `go.sum` が必ず欠ける、揃え方は [Go の major で go.sum を揃える](#go-の-major-で-gosum-を揃える)
 
+## SPELL_SHA
+
+`mise.toml` の `[tasks.spell]` の `SPELL_SHA` は、cspell と調べ方（`tamachi-go/.github` の `tools/_cspell`）を取ってくるコミット<br>
+Renovate（共通設定 `tamachi-go/.github` の `renovate-config.json`）が `tamachi-go/.github` の main に合わせて、待ち期間を置かず、曜日を選ばずに PR を出し、チェックがすべて通れば自動でマージする<br>
+cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で見ているので、ここでは人が見る対象ではない
+
+- `ci.yml` の make のジョブは、`mise.toml` の `SPELL_SHA` の行だけの変更では飛ばす（`changes` の判定）
+- `govulncheck.yml` は `paths-ignore` でファイルの中を見分けられないので走り、新しく見つかった脆弱性など cspell と関係のない失敗で自動のマージが止まることがある<br>
+  そのときは PR を手で見て、原因を直すか手でマージする
+- 辞書の変更で指摘が増えると cSpell のチェックで落ちて自動ではマージされないので、PR のブランチで直すか `project-words.txt` に足す
+- cSpell のチェックの `gh api` の compare（`SPELL_SHA` が `tamachi-go/.github` の main にあるかの確かめ）が一時的に失敗して落ちても、Renovate は流し直さないので、Actions から手で Re-run する
+
 ## 既存が壊れないか・動作が変わらないか
 
 - 何が何から何に上がったか: PR のタイトル・本文・差分から、依存ごとに元と先の版と更新の種類（major・minor・patch）を書き出す
 - リリースノートと CHANGELOG: 元の版の次から先の版まで、飛ばした版も含めて読み、破壊的変更・非推奨・既定値の変更を拾う
 - このリポジトリで使っているところに当たるか（下の表）
-- 依存の追加: `go.mod`・`go.sum`・`package-lock.json` の差分に新しく入ったモジュールやパッケージがないか<br>
+- 依存の追加: `go.mod`・`go.sum` の差分に新しく入ったモジュールやパッケージがないか<br>
   あれば、出どころ（リポジトリ・オーナー）と、なぜ入ったか（上げた依存が新しく必要とした、など）を見る
 - ライセンスの変更: 上がった依存のライセンスが変わっていないか<br>
   tinyfont と `proggy` のフォントは README の「使用しているフォント」の節にもライセンスを書いているので、変わったらそこも直す
@@ -52,7 +64,7 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 | Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ                                                                                                                                                          |
 | mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                          |
 | Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                             |
-| cspell・node      | 辞書の変更で増える指摘（`make spell`）                                                                                                                                                                               |
+| node              | cspell が求める node の版（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                  |
 
 ## 待ち期間（サプライチェーン攻撃への備え）
 
@@ -60,10 +72,11 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 
 | 更新                                   | 待ち期間 | 決めているところ                                                                     |
 | -------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
-| Renovate の更新（下の 3 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
+| Renovate の更新（下の 4 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
 | Renovate の Go モジュールの major      | 14 日    | `renovate.json`                                                                      |
 | Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
+| Renovate の `SPELL_SHA`                | 待たない | 共通設定（[SPELL_SHA](#spell_sha)）                                                  |
 | Dependabot の Actions                  | 7 日     | `.github/dependabot.yml` の `cooldown`（脆弱性の修正も待つので、急ぐなら手で上げる） |
 | govulncheck（手で上げる）              | 7 日     | 決めているところはなく、上げる人が守る                                               |
 
@@ -111,7 +124,6 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 | `go.sum`（本体と `tools/tinygo-packages-driver`） | それぞれのディレクトリで `go mod tidy -diff` が空で、`go mod verify` が通る                                          |
 | `mise.lock`                                       | `mise lock --check`（CI でも流す）、`mise.toml` を変えた PR に `mise.lock` の変更がなければ `mise lock` を流して足す |
 | `.github/workflows/actions.lock`                  | `gh actions-lock --no-fix`、コミットがタグを指しているか（`gh api repos/<owner>/<repo>/commits/<タグ> --jq .sha`）   |
-| `tools/_cspell/package-lock.json`                 | `package.json` と同じ版になっていて、`make spell`（`npm ci`）が通る                                                  |
 
 ### Go の major で go.sum を揃える
 
