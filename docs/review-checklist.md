@@ -65,11 +65,12 @@
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
 - 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
-- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎週・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
+- 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎日・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
   - 止まっていないか: `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` か<br>
     公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す
   - main の最新の結果: `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success か（cancelled は `timeout-minutes` の打ち切りも含めて通っていない扱い）<br>
-    `--branch main` を付けないと PR の実行が混ざり、main の毎週の失敗が埋もれる<br>
+    `--branch main` を付けないと PR の実行が混ざり、main の毎日の失敗が埋もれる<br>
+    schedule は数時間遅れることがあるので、先頭がまだ前日の実行のことがある（イベントが schedule の行の日時で見る）<br>
     schedule の失敗の通知は cron を最後に変えた人にしか届かない
   - 必須チェックではないので、落ちていても PR はマージできてしまう
   - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck`・`tools/tinygo-packages-driver` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）<br>
