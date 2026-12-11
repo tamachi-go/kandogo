@@ -138,7 +138,8 @@ make help           # コマンド一覧
   - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）<br>
     Renovate の PR は共通設定（tamachi-go/.github の `renovate-config.json` の `schedule`）で月曜 0〜12 時台（JST）にしか出ないので、それまで最大 7 日、毎日落ちる（cron を最後に変えた人には失敗の通知も毎日届く）<br>
     急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる<br>
-    patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、そこで承認する<br>
+    patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、TinyGo の対応を確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go）<br>
+    TinyGo が新しい minor に対応していなければ承認できず、対応版が出るまで govulncheck は落ちたまま待つ<br>
     新しい版が一覧に出るのも、チェックや承認のあと PR が出るのも、Renovate が次に動いたとき（数時間かかることがある）
 - lint の方針は [conventions.md](conventions.md#lint)
 
