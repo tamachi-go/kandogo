@@ -109,21 +109,22 @@ make monitor           # シリアルの出力を記録せずに見る
 | [docs/usage.md](docs/usage.md)             | 使い方の手順と手順ごとの注意・止まったときの原因ごとの対処・MOSFET が ON のまま壊れたときの見分け方とすること |
 | [docs/hardware.md](docs/hardware.md)       | 部品の取り付けと使い方・配線図・プローブの ROM コード・電源・USB と 24V のつなぎ方・ピン割り当て              |
 | [docs/parts.md](docs/parts.md)             | 部品の型番・購入先・定格、工具と材料                                                                          |
-| [docs/assembly.md](docs/assembly.md)       | 組み立ての順・通電前の確認・ダミー負荷でのヒーター出力の確認                                                  |
+| [docs/assembly.md](docs/assembly.md)       | 組み立ての順・通電前の確認・ダミー負荷でのヒーター出力の確認・ヒーターをつないで初めて加熱する                |
 | [docs/control.md](docs/control.md)         | 燗のプリセット・制御方針・状態の移り変わり・安全の仕組みと限界                                                |
 | [docs/logging.md](docs/logging.md)         | `make log` の使い方・シリアルの出力が詰まるとき・ログの形式・解析の例                                         |
-| [docs/data/README.md](docs/data/README.md) | 実測データ（冷えた状態から 55℃ までの加熱）と列の意味                                                         |
-| [case/README.md](case/README.md)           | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て                                                    |
+| [docs/data/README.md](docs/data/README.md) | 実測データ（冷えた状態から 55℃ までの加熱）と列の意味・古い形式のログを CSV にする方法                        |
+| [case/README.md](case/README.md)           | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て・合わせた部品と寸法                                |
+| [docs/development.md](docs/development.md) | ビルドと書き込み（`APP` の一覧、Linux の udev と dialout）・実機での確認                                      |
 
 ### 開発に加わる人向け
 
-| ファイル                                                 | 内容                                                                       |
-| -------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [docs/development.md](docs/development.md)               | 開発環境・ツールの版・make のターゲット・lint とフック                     |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・PR・実機に関わる変更 |
-| [docs/conventions.md](docs/conventions.md)               | コーディング規約                                                           |
-| [docs/review-checklist.md](docs/review-checklist.md)     | 点検の項目                                                                 |
-| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方                                                 |
+| ファイル                                                 | 内容                                                                                                                                         |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/development.md](docs/development.md)               | 開発環境・VS Code・ツールと版の上げ方・make のターゲット・ビルドと書き込み・リポジトリの構成・lint とフック・実機での確認・AI での作業の補助 |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・ブランチとコミットと PR・実機に関わる変更                                              |
+| [docs/conventions.md](docs/conventions.md)               | コーディング規約（Go のスタイル・コメント・文章の書き方・グローバル変数とマジックナンバー・テスト・lint）                                    |
+| [docs/review-checklist.md](docs/review-checklist.md)     | 全体の点検の項目（最初に流すもの・安全・コード・テスト・コメントとドキュメント・セキュリティとサプライチェーン・CI とツール）                |
+| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方（依存の地図・`SPELL_SHA`・既存が壊れないか・待ち期間・ビルドの整合性・結論の出し方）                              |
 
 ## 使用しているフォント
 
