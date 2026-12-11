@@ -124,6 +124,7 @@ make help           # コマンド一覧
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
 - `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎日 00:17 UTC（09:17 JST）・手動（workflow_dispatch）で流す
+  - schedule は GitHub の混み具合で数時間遅れることがある（expense の同じワークフローでは 00:00 UTC の指定で 3〜6 時間遅れていた）ので、朝に見ると `gh run list` の先頭がまだ前日の実行のことがある
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更と `tools/_cspell` だけなら、`paths-ignore` で起動しない
   - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
@@ -134,7 +135,9 @@ make help           # コマンド一覧
   - 3 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別の版に切り替わって照合されるため）
   - 直し方は `mise.toml` と 3 つの `go.mod` の版をそろえる（Renovate の `go` グループが一緒に上げる）
   - 環境変数（`GOVERSION`・`GOTOOLCHAIN`・`MISE_GO_VERSION`）で版を上書きしていても落ちるので、そのときは外す
-  - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）
+  - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）<br>
+    Renovate の PR は共通設定（tamachi-go/.github の `renovate-config.json` の `schedule`）で月曜 0〜12 時（JST）にしか出ないので、それまで最大 7 日、毎日落ちる（cron を最後に変えた人には失敗の通知も毎日届く）<br>
+    急ぐなら Dependency Dashboard の issue の Awaiting Schedule で `go` の更新にチェックを入れて PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる
 - lint の方針は [conventions.md](conventions.md#lint)
 
 ## PR とコミット

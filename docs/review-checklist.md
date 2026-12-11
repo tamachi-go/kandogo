@@ -70,6 +70,7 @@
     公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す
   - main の最新の結果: `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success か（cancelled は `timeout-minutes` の打ち切りも含めて通っていない扱い）<br>
     `--branch main` を付けないと PR の実行が混ざり、main の毎日の失敗が埋もれる<br>
+    schedule は数時間遅れることがあるので、先頭がまだ前日の実行のことがある（イベントが schedule の行の日時で見る）<br>
     schedule の失敗の通知は cron を最後に変えた人にしか届かない
   - 必須チェックではないので、落ちていても PR はマージできてしまう
   - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck`・`tools/tinygo-packages-driver` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）<br>
