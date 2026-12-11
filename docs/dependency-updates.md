@@ -40,8 +40,8 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
 - 辞書の変更で指摘が増えると cSpell のチェックで落ちて自動ではマージされないので、PR のブランチで直すか `project-words.txt` に足す
 - cSpell のチェックが落ちても、Renovate は流し直さないので、PR は開いたまま止まる<br>
   流し直すかは、ログの `spell:` で始まる行などで落ちた理由を見て決める
-  - 「main と比べられませんでした」（`gh api` の compare の失敗）・「取れませんでした」（`git fetch` の失敗）・`npm ci` などの取得の失敗は、一時的な失敗なので Actions から手で Re-run する<br>
-    compare が流し直しても落ちるなら、`tamachi-go/.github` にないコミットのこともあるので、下と同じく PR の `SPELL_SHA` を見る
+  - 「main と比べられませんでした」（`gh api` の compare の失敗）・「取れませんでした」（`git fetch` などの失敗）・`npm ci` などの取得の失敗は、一時的な失敗なので Actions から手で Re-run する<br>
+    「比べられませんでした」か「取れませんでした」が流し直しても出るなら、`tamachi-go/.github` にないコミットや `tools/_cspell/run.sh` のないコミットのこともあるので、下と同じく PR の `SPELL_SHA` を見る
   - 「main にないコミットです (compare: diverged)」などは一時的な失敗ではないので、Re-run せず、PR の `SPELL_SHA` が `tamachi-go/.github` の main のコミットかを見る
   - `timeout-minutes` の打ち切りは、[development.md](development.md#lint-とフック) と同じくログで止まった所を見て、取得の待ちで止まったときだけ Re-run する<br>
     新しい版の cspell が止まるようになったときに Re-run がたまたま通ると、Renovate が自動でマージしてしまう
