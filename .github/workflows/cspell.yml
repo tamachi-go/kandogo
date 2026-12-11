@@ -12,6 +12,8 @@ permissions:
 jobs:
   cspell:
     runs-on: ubuntu-latest
+    # main では 1 分ほど、tools/spell.sh の git fetch や npm ci が止まったときに既定の 360 分まで必須チェックを待たせない
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
