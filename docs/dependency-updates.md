@@ -35,8 +35,12 @@ Renovate（共通設定 `tamachi-go/.github` の `renovate-config.json`）が `t
 cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で見ているので、ここでは人が見る対象ではない
 
 - `ci.yml` の make のジョブは、`mise.toml` の `SPELL_SHA` の行だけの変更では飛ばす（`changes` の判定）
-- `govulncheck.yml` は `paths-ignore` でファイルの中を見分けられないので走り、新しく見つかった脆弱性など cspell と関係のない失敗で自動のマージが止まることがある<br>
-  そのときは PR を手で見て、原因を直すか手でマージする
+- `govulncheck.yml` は `paths-ignore` でファイルの中を見分けられないので走る<br>
+  Renovate は GitHub の auto-merge を使わず（`platformAutomerge: false`）、ブランチのチェックがすべて通るまでマージしないので、必須チェックでない govulncheck の失敗でも自動のマージが止まる<br>
+  新しい勧告など、PR の版でも同じく落ちる原因で main の govulncheck が落ちている間（[Go の修正版を待つ間](development.md#lint-とフック) など）に CI が流れた `SPELL_SHA` の PR は、自動ではマージされない<br>
+  一時的な障害で main だけが落ちたときは、PR の版では通るので止まらない<br>
+  main に直しが入れば、Renovate が rebase して CI が流れ直し、自動でマージされ得る<br>
+  止まったときは PR を手で見て、原因を直すか手でマージする
 - 辞書の変更で指摘が増えると cSpell のチェックで落ちて自動ではマージされないので、PR のブランチで直すか `project-words.txt` に足す
 - cSpell のチェックが落ちても、Renovate は流し直さないので、PR は開いたまま止まる<br>
   流し直すかは、ログの `spell:` で始まる行などで落ちた理由を見て決める
@@ -97,7 +101,9 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
   確かめるのは、`mise.lock` の `[[tools.go]]` のすべての `platforms.*`（`linux-x64`・`macos-arm64`、配布のファイル名では `linux-amd64`・`darwin-arm64`）について、`url` が `https://dl.google.com/go/` で始まり、`checksum` の `sha256:` の後ろが `curl -fsS <url>.sha256`（16 進数だけを返す）と一致すること<br>
   `-f` がないと、ファイルがないときも HTML のエラーページを返して成功する<br>
   CI と実機の確認は今までどおり行う
-- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているか（Go は `make vulncheck`、ただし TinyGo 側（`cmd/` と `machine` に依存するパッケージ、drivers・tinyfont）とそこからの標準ライブラリの呼び出し、ホスト側でも呼び出し経路にない箇所は見ないので、そこは勧告と import・呼び出しを手で照らす、[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）を見る<br>
+- 脆弱性の修正で待たずに出た更新: 勧告（GHSA・CVE・Go の `GO-` の番号）を開き、影響する版の範囲と修正された版がこの PR の版と合うか、このリポジトリがその箇所を使っているかを見る<br>
+  使っているかは、Go なら `make vulncheck` で見る<br>
+  `make vulncheck` は、TinyGo 側（`cmd/` と `machine` に依存するパッケージ、drivers・tinyfont）とそこからの標準ライブラリの呼び出しと、ホスト側でも呼び出し経路にない箇所を見ないので、そこは勧告と import・呼び出しを手で照らす（[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）<br>
   影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
 - 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない
@@ -109,7 +115,6 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
 | Go モジュール                                            | `go list -m -json <モジュール>@<版>` の `Time`                                                                                                                                                                                                                                                                                                    |
 | govulncheck                                              | `go list -m -json golang.org/x/vuln@<版>` の `Time`                                                                                                                                                                                                                                                                                               |
 | Go 本体                                                  | [リリースの履歴](https://go.dev/doc/devel/release) の `(released <日付>)` か、`curl -fsSI https://dl.google.com/go/go<版>.linux-amd64.tar.gz` の `Last-Modified`<br>待ち期間はないので、脆弱性の修正の勧告と日付を照らすときに使う<br>`golang.org/toolchain` の `Time` は公開より早いことがある（1.27.x では同じ日から 8 日早いまで）ので使わない |
-| npm                                                      | `npm view <パッケージ> time --json` の `"<版>"`                                                                                                                                                                                                                                                                                                   |
 
 ## ビルドの整合性
 

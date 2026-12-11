@@ -37,6 +37,9 @@ make help           # コマンド一覧
   - 手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
 - cspell は `tamachi-go/.github` の `tools/_cspell` で固定したものを、`mise.toml` の `[tasks.spell]` の `SPELL_SHA`（そのコミット）で取ってくる（`tools/spell.sh`）<br>
   `SPELL_SHA` は Renovate が `tamachi-go/.github` の main に合わせて上げ、曜日を選ばずに PR を出し、CI が通れば自動でマージする（[dependency-updates.md](dependency-updates.md#spell_sha)）
+  - `tamachi-go/.github` が public であることが前提<br>
+    private にすると、CI では認証なしの `git fetch` と、このリポジトリの `GITHUB_TOKEN` での `gh api` の compare（`SPELL_SHA` が main にあるかの確かめ）が通らず、必須チェックの `cspell` がすべての PR で落ちる<br>
+    手元でも、`tamachi-go/.github` を読めない人はまだ取っていない `SPELL_SHA` を取れず、lefthook の `make spell` が落ちてコミットできなくなる
 - govulncheck は `Makefile` の `GOVULNCHECK` の版を `go run` で取ってくる（中身は Go のチェックサムデータベースで確かめられる）<br>
   Renovate も Dependabot も上げないので、上げるときは手で書き換える
   - [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)（公開から 7 日、公開日は `go list -m -json golang.org/x/vuln@<版>` の `Time`）と配布元の確認は、手で上げるときも同じく守る
@@ -59,12 +62,26 @@ make help           # コマンド一覧
 | `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                                      |
 | `vulncheck` | govulncheck で既知の脆弱性を探し、Go の版のずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
 | `fmt`       | gofmt / goimports / shfmt で整形する                                                                                    |
-| `spell`     | cspell でスペルチェックする（`SPELL_FILES` でファイルを指定、指定しなければ追跡しているファイル全体）<br>辞書にない単語は `project-words.txt` に足す<br>中身は `mise.toml` の `spell` のタスクで、初回と `SPELL_SHA` が変わったときはネットワークが要る<br>`SPELL_FILES` は名前の単純なファイルを少し指定するためのもの（空白・日本語・`$`・`#`・`;`・バッククォートなどを含む名前は、make のレシピに埋め込まれて別のファイルになったりコマンドとして流れたりする）<br>`SPELL_FILES` の glob は cspell ではなく make のシェルが展開するので、`**` は 1 階層しか見ない（`docs/**/*.md` は `docs/*/*.md` と同じになり、`docs/*.md` を含まない）<br>何にも当たらない指定や打ち間違えたファイル名は、0 ファイルのまま成功に見える<br>まとめて指定するときは make を通さず `git ls-files -z 'docs/*.md' \| xargs -0 mise run spell --` のように流す |
+| `spell`     | cspell でスペルチェックする（`SPELL_FILES` でファイルを指定）<br>辞書にない単語は `project-words.txt` に足す            |
 | `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                          |
 | `clean`     | ビルド成果物を消す                                                                                                      |
 
 - `APP=blink` などの変数は `make flash PORT=<シリアルポート>` のようにコマンドラインで渡したときだけ効く<br>
   同じ名前の環境変数（Web の開発環境の `PORT=3000` など）は拾わない
+- `make spell` の中身は `mise.toml` の `spell` のタスクで、初回と `SPELL_SHA` が変わったときはネットワークが要る
+- `SPELL_FILES` を指定しなければ、追跡しているファイル全体を見る<br>
+  `SPELL_FILES` は名前の単純なファイルを少し指定するためのもの
+  - シェルの特殊文字（空白・`$`・`;`・`` ` ``・`\`・引用符・`&`・`|`・`<`・`>`・`(` など）を含む名前は、make のレシピに埋め込まれて別のファイルになったりコマンドとして流れたりする<br>
+    `>` を含む名前は、ファイルを上書きし得る
+  - `#` で始まる名前はシェルのコメントになり、そこから後ろの指定が消える（ほかに指定がなければ、全体を見る）
+  - glob は cspell ではなく make のシェルが展開するので、`**` は 1 階層しか見ない（`docs/**/*.md` は `docs/*/*.md` と同じになり、`docs/*.md` を含まない）
+  - 何にも当たらない指定や打ち間違えたファイル名は、0 ファイルのまま成功に見える
+- まとめて指定するときは make を通さず `git ls-files -z --full-name -- ':(top,glob)docs/*.md' | xargs -0 -r mise run spell --` のように流す
+  - `top` と `--full-name` で、サブディレクトリから流しても直下からのパスを渡す
+  - `glob` を付けないと、git のパスの指定の `*` は `/` もまたぐ
+  - `-r` を付けないと、1 つも当たらないときに GNU の xargs は引数なしで流して全体を見る（macOS の xargs は何も流さない）<br>
+    付けても、1 つも当たらなければ何も流さずに成功で終わるので、`[spell] $ bash tools/spell.sh …` の行が出たかで流れたかを見る
+  - `git ls-files` なので、`git add` する前の新しいファイルは見ない
 
 ## ビルドと書き込み
 
@@ -113,6 +130,9 @@ make help           # コマンド一覧
 - `scripts/`: Makefile から呼ぶスクリプト
   - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出し、`vulncheck.sh` は `make vulncheck` の govulncheck を流して Go の版を確かめ、`vscode.sh` は VS Code の設定を作る
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
+- `tools/spell.sh`: `make spell`（`mise run spell`）から呼ばれ、`tamachi-go/.github` の `SPELL_SHA` のコミットの `tools/_cspell` を取ってきて流す<br>
+  取ってきたものは `XDG_CACHE_HOME`（なければホームの `.cache`）の下の `tamachi-go/cspell` に置き、リポジトリと worktree の間で共有する（`SPELL_CACHE_DIR` で変えられる）<br>
+  `tamachi-go/.github` の `tools/spell.sh` を変えずに写したもの
 - `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（句点・段落の中の改行）を確かめるツール
 - `docs/`: このドキュメント
 
@@ -141,6 +161,9 @@ make help           # コマンド一覧
   - 環境変数（`GOVERSION`・`GOTOOLCHAIN`・`MISE_GO_VERSION`）で版を上書きしていても落ちるので、そのときは外す
   - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）<br>
     Renovate の PR は共通設定（tamachi-go/.github の `renovate-config.json` の `schedule`）で月曜 0〜12 時台（JST）にしか出ないので、それまで最大 7 日、毎日落ちる（cron を最後に変えた人には失敗の通知も毎日届く）<br>
+    Renovate の PR がほかに 5 つ開いていると、`prConcurrentLimit`（5）で次の回に持ち越され、さらに遅れ得る<br>
+    `go` の PR は自動ではマージしないので、出たら [dependency-updates.md](dependency-updates.md) の観点で見て手でマージする<br>
+    勧告のように PR の版でも同じく落ちる原因のときは、govulncheck が落ちている間に CI が流れた `SPELL_SHA` の PR も落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）<br>
     急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる<br>
     patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、TinyGo の対応を確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go）<br>
     TinyGo が新しい minor に対応していなければ承認できず、対応版が出るまで govulncheck は落ちたまま待つ<br>
@@ -216,7 +239,7 @@ USB を抜く確認は最後にする
 5. 制御ロジックと安全機能
 6. 実機（水マス・ヒーター）で調整
 
-組み立てる順と、ヒーターをつなぐまでの確認は [assembly.md](assembly.md)
+組み立てる順と、ヒーターをつないで初めて加熱するまでの確認は [assembly.md](assembly.md)
 
 ## AI での作業の補助
 

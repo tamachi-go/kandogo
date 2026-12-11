@@ -44,7 +44,7 @@
   許してよいのは次の当たりだけで、どれも使われ方が名前や書式の説明であるものに限る（手元の `logs/` の記録で確かめた、のように実測の根拠として挙げたものは許さない）
   - 書式の説明の例（[logging.md](logging.md) の `make log` の出力例、`scripts/log.sh` の名前の付け方、`logs/` というディレクトリ名）
   - `docs/data/` の公開データ
-  - リポジトリにあるか、ツールが作る・読む設定のファイル名（`package.json`・`package-lock.json`・`renovate.json`・`project-words.txt`・`.vscode/settings.json`、`tamachi-go/.github` にある Renovate の共通プリセットの `renovate-config.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
+  - リポジトリにあるか、ツールが作る・読む設定のファイル名（`renovate.json`・`project-words.txt`・`.vscode/settings.json`、`tamachi-go/.github` にある Renovate の共通プリセットの `renovate-config.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
   - Go の識別子（`loop.Log` など）と、テストの入力に書いた架空のパス
 - `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか（conventions.md の例外の `tools/spell.sh` を除く）<br>
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
@@ -63,8 +63,16 @@
   確かめ方は [dependency-updates.md](dependency-updates.md#ビルドの整合性) の表
 - 秘密情報が混ざっていないか（履歴も）: `git log -p --all | grep -nE 'ghp_|github_pat_|BEGIN .*PRIVATE KEY|AKIA'` など<br>
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
-- 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
+- 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、fork からの PR のワークフローの承認（`.approval_policy`）が `all_external_contributors` か<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
+- 外部の fork からの PR は、承認して CI を流す前とマージの前に、足した・変えた・消したファイルをすべて読む<br>
+  `pull_request` のワークフローは PR の版のファイルで流れるので、中身が通らなくても `ci-ok` と `cspell` を緑にできる<br>
+  とくにツールの設定になるファイルは、場所を問わず CI の結果を変えられる
+  - ツールの設定になるファイル: ドットファイル、`.github/` の下すべて、どの階層の `go.mod`・`go.work`、cspell・mise・lint の設定、`vendor/` など
+  - 例: `Makefile`・`tools/`・`scripts/`、`mise.toml` 以外の mise の設定（`.mise.toml`・`.tool-versions` など）、`mise.lock` の URL と checksum（別のバイナリを入れられる）、サブディレクトリの cspell の設定、ファイルの中の `cspell:` の指示、入れ子の `go.mod`（そのパッケージが test と lint から外れる）
+- 外部の PR を手元で動かす前は、承認の後も、`Makefile`・mise の設定・`lefthook.yml`・`.claude/`・`CLAUDE.md` の差分を GitHub で読む<br>
+  `gh pr checkout` して make などを流すと、これらが手元の権限で動くか AI に読まれる<br>
+  承認の前は、手元で checkout して流さない
 - 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎日・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
   - 止まっていないか: `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` か<br>
     公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す
