@@ -47,7 +47,7 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
   - 種類は `feat` / `fix` / `docs` / `test` / `refactor` / `chore` / `ci`
 - PR の本文は「## 概要」「## 補足」の日本語
 - push したら CI が通るのを確かめる
-  - fork からの PR は、メンテナーが承認するまで CI が走らないことがある
+  - fork からの PR の CI は、メンテナーが承認するまで走らない（初めての人に限らず、外部の人の PR はすべて）
 
 ## 実機に関わる変更
 

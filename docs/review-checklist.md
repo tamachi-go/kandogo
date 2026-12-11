@@ -65,6 +65,9 @@
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
 - 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、外部の fork からの PR のワークフローに承認が要るか<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
+- 外部の fork からの PR は、承認して CI を流す前とマージの前に、CI の結果を変えられるファイルの差分を読む<br>
+  `pull_request` のワークフローは PR の版のワークフローとスクリプトで流れるので、`.github/workflows/`（`ci.yml`・`cspell.yml`・`govulncheck.yml`）・`Makefile`・`mise.toml`・`tools/`・`scripts/` を変えていれば、中身が通らなくても `ci-ok` と `cspell` を緑にできる<br>
+  `cspell.config.yaml` に足した `import`（ほかの設定やプラグインを読み込む）も、`make spell` の結果を変えるので見る
 - 既知の脆弱性がないか: CI の `.github/workflows/govulncheck.yml` が `make vulncheck` を PR・main への push・毎日・手動で流しているので、ワークフローが止まっておらず、main の最新の結果が success か、手元では `make vulncheck`
   - 止まっていないか: `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` か<br>
     公開リポジトリで 60 日活動がないと GitHub が schedule を無効にして `disabled_inactivity` になり、通知には頼れないので、Actions の画面の govulncheck のワークフローから有効に戻す
