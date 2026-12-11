@@ -114,7 +114,7 @@ make monitor           # シリアルの出力を記録せずに見る
 | [docs/logging.md](docs/logging.md)         | `make log` の使い方・シリアルの出力が詰まるとき・ログの形式・解析の例                                         |
 | [docs/data/README.md](docs/data/README.md) | 実測データ（冷えた状態から 55℃ までの加熱）と列の意味・古い形式のログを CSV にする方法                        |
 | [case/README.md](case/README.md)           | ケースと湯煎まわりの 3D プリント部品・印刷の設定・組み立て・合わせた部品と寸法                                |
-| [docs/development.md](docs/development.md) | ビルドと書き込み（`APP` の一覧、Linux の udev と dialout）・実機での確認                                      |
+| [docs/development.md](docs/development.md) | ビルドと書き込み（`APP` の一覧、Linux の udev と dialout）                                                    |
 
 ### 開発に加わる人向け
 
