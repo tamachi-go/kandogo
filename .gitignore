@@ -34,6 +34,7 @@ go.work.sum
 
 # Build outputs
 /build/
+# 前の形（tools/_cspell に cspell を入れていた）の clone に残ったものを無視する
 /tools/_cspell/node_modules/
 
 # make log の記録

@@ -10,7 +10,7 @@ lefthook = "2.2.4"
 shellcheck = "0.11.0" # actionlint も run: の検査に使う
 shfmt = "3.14.1"
 actionlint = "1.7.12"
-node = "26.13.1" # cspell（tools/_cspell）
+node = "26.13.1" # tools/spell.sh が取ってくる cspell の npm ci と cspell
 
 # picotool（make flash）は mise のレジストリにないため Raspberry Pi 公式のビルド済みバイナリを使う
 [tools."github:raspberrypi/pico-sdk-tools"]
@@ -22,3 +22,11 @@ macos-arm64 = { asset_pattern = "picotool-*-mac.zip" }
 macos-x64 = { asset_pattern = "picotool-*-mac.zip" }
 linux-x64 = { asset_pattern = "picotool-*-x86_64-lin.tar.gz" }
 linux-arm64 = { asset_pattern = "picotool-*-aarch64-lin.tar.gz" }
+
+# cspell と調べ方は tamachi-go/.github の tools/_cspell にあり、tools/spell.sh が SPELL_SHA のコミットのものを取ってきて流す（make spell がこのタスクを呼び、mise は `mise run spell -- <files>` の引数を末尾に足して渡す）
+# SPELL_SHA は Renovate（tamachi-go/.github の renovate-config.json）が .github の main に合わせて上げ、CI が通れば自動でマージする
+# bash で呼ぶのは、実行権限がなくても動くようにするため
+[tasks.spell]
+description = "cspell でスペルチェックする（引数なしで追跡しているファイル全体、引数でファイルを指定）"
+run = "bash tools/spell.sh"
+env = { SPELL_SHA = "b6fd9749c417c1937c007872242139a8c800d6f0" }

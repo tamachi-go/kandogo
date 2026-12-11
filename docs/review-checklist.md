@@ -46,7 +46,7 @@
   - `docs/data/` の公開データ
   - リポジトリにあるか、ツールが作る・読む設定のファイル名（`package.json`・`package-lock.json`・`renovate.json`・`project-words.txt`・`.vscode/settings.json`、`tamachi-go/.github` にある Renovate の共通プリセットの `renovate-config.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
   - Go の識別子（`loop.Log` など）と、テストの入力に書いた架空のパス
-- `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか<br>
+- `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか（conventions.md の例外の `tools/spell.sh` を除く）<br>
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
 - 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか
 - 書いてある数値（温度・時間・周期・ピン）がコードの定数と一致しているか
@@ -59,7 +59,7 @@
 - ワークフローの `permissions` が最小か、`actions/checkout` が `persist-credentials: false` か
 - リポジトリの既定のワークフローの権限が read か: `gh api repos/<owner>/<repo>/actions/permissions/workflow --jq .default_workflow_permissions`
 - `${{ }}` を `run:` に直接埋め込んでいないか（`env:` で渡す、`matrix` などの固定値は除く）
-- `.github/workflows/actions.lock`・`mise.lock`・`go.sum`・`tools/_cspell/package-lock.json` が更新に追いついているか<br>
+- `.github/workflows/actions.lock`・`mise.lock`・`go.sum` が更新に追いついているか<br>
   確かめ方は [dependency-updates.md](dependency-updates.md#ビルドの整合性) の表
 - 秘密情報が混ざっていないか（履歴も）: `git log -p --all | grep -nE 'ghp_|github_pat_|BEGIN .*PRIVATE KEY|AKIA'` など<br>
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
@@ -95,5 +95,5 @@
 - `tools/` に Go のモジュールを足したら、`make test`・`make lint` と同じく `make vulncheck` の対象（Makefile の `vulncheck` で `scripts/vulncheck.sh` に渡すディレクトリ）にも足したか
 - `ci.yml` にジョブを足したら `ci-ok` の `needs` にも足したか（`ci.yml` で必須チェックにするのは `ci-ok` だけ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
-  - `govulncheck.yml` の `paths-ignore` も同じ見方で見る（`changes` と揃え、`tools/_cspell` を足している）
+  - `govulncheck.yml` の `paths-ignore` も同じ見方で見る（`changes` と揃える、`mise.toml` の `SPELL_SHA` の行だけの変更は見分けられないので入れない）
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`

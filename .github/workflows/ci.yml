@@ -28,10 +28,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      # ドキュメント・3D プリントの STL（case/）・Go のビルドに関係しない設定だけの変更なら relevant=false
+      # ドキュメント・3D プリントの STL（case/）・Go のビルドに関係しない設定・cspell の入口（tools/spell.sh）だけの変更なら relevant=false
+      # mise.toml は、差分の行がどれも env = { SPELL_SHA = "<40 桁の sha>" } の形（Renovate が自動でマージする PR の形）なら関係ないとする
+      # どのテーブルの行かは見ないので、その形の行を別の場所に足したり動かしたりした PR でも飛ばす（main への push では常に走る）
       # ワークフロー（.github/workflows/*.yml）は make lint の actionlint で検査するので関係ありとする
       # .md を飛ばすのはルート直下・docs/・case/・.claude/ だけにする（ほかの場所の .md はテストの入力のことがあるので関係ありとする）
-      # 変えたら govulncheck.yml の paths-ignore も揃える
+      # 変えたら govulncheck.yml の paths-ignore も揃える（mise.toml の行の見分けは paths-ignore ではできないので揃えない）
       - if: github.event_name == 'pull_request'
         id: diff
         # git diff が失敗したら判定で飛ばさずジョブごと落とすため、パイプにせず変数に受ける
@@ -39,9 +41,19 @@ jobs:
         # core.quotePath=false は、日本語のファイル名が "..." で囲まれて末尾の .md に一致しなくなるのを防ぐ
         run: |
           files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
+          ignore='^([^/]+|docs/.+|case/.+|\.claude/.+)\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$|^case/.*\.stl$|^tools/spell\.sh$'
+          # 差分の見出しと SPELL_SHA の行のほかに 1 行でもあれば（モードの変更なども）関係ありのままにする
+          mise_diff=$(git diff --no-renames -U0 HEAD^1 HEAD -- mise.toml)
+          if [ -n "$mise_diff" ]; then
+            status=0
+            grep -qvE '^(diff --git a/mise\.toml b/mise\.toml|index [0-9a-f]+\.\.[0-9a-f]+ [0-7]+|--- a/mise\.toml|\+\+\+ b/mise\.toml|@@ .* @@.*|[-+]env = \{ SPELL_SHA = "[0-9a-f]{40}" \})$' <<<"$mise_diff" || status=$?
+            if [ "$status" = 1 ]; then
+              ignore="$ignore|^mise\.toml\$"
+            fi
+          fi
           # grep の終了コードが 2（正規表現の誤りなど）のときも飛ばさない側に倒す
           status=0
-          grep -qvE '^([^/]+|docs/.+|case/.+|\.claude/.+)\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$|^case/.*\.stl$' <<<"$files" || status=$?
+          grep -qvE "$ignore" <<<"$files" || status=$?
           relevant=true
           if [ "$status" = 1 ]; then
             relevant=false

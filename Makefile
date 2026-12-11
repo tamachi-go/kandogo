@@ -1,7 +1,7 @@
 # 環境変数は拾わず、コマンドラインで指定したときだけ上書きする（同じ名前の環境変数が別の用途で入っていることがあるため）
 TARGET      := xiao-rp2040
 APP         := blink
-SPELL_FILES := "**"
+SPELL_FILES :=
 
 # 新しいプログラムを足しても build-all から漏れないよう探す（macOS の make 3.81 は cmd/*/ でファイルにも一致するので main.go で絞る）
 APPS := $(patsubst cmd/%/main.go,%,$(wildcard cmd/*/main.go))
@@ -13,10 +13,6 @@ DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 DOCCHECK_SRC := tools/doccheck
 DOCCHECK     := $(BUILD_DIR)/tools/doccheck
-# cspell は package-lock.json で間接依存まで固定する
-# 名前を _ で始めるのは、node_modules に Go のコードを含むパッケージ（flatted）があり、go の ./... から外すため
-CSPELL_DIR   := tools/_cspell
-CSPELL_STAMP := $(CSPELL_DIR)/node_modules/.package-lock.json
 # shfmt の書き方は .editorconfig（タブでインデント）と既定（case の中の分岐は字下げしない、#!/bin/sh から POSIX と判定）で決める
 SH_FILES     := $(wildcard scripts/*.sh)
 
@@ -113,9 +109,13 @@ fmt: ## gofmt / goimports / shfmt で整形する
 	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint fmt ./...
 	$(RUN) shfmt -w $(SH_FILES)
 
+# 中身は mise.toml の spell のタスク（SPELL_SHA を Renovate が上げられるよう mise.toml の 1 か所に置き、make からもそれを使う）
+# mise run がタスクの env と mise.toml のツールを入れて流すので、$(RUN) を挟まない
+# SPELL_FILES はリポジトリ直下からのパスで、シェルの glob は展開されてから渡る（** はまたがない）
+# strip で改行を空白にするのは、git ls-files の出力をそのまま渡すと、2 行目からが別のコマンドとして流れるため
 .PHONY: spell
-spell: $(CSPELL_STAMP) ## cspell でスペルチェックする（SPELL_FILES で対象を指定）
-	$(RUN) ./$(CSPELL_DIR)/node_modules/.bin/cspell --config ./cspell.config.yaml --no-progress --no-must-find-files --dot --gitignore --exclude ".git/**" $(SPELL_FILES)
+spell: ## cspell でスペルチェックする（SPELL_FILES で対象のファイルを指定、指定しなければ追跡しているファイル全体）
+	mise run spell -- $(strip $(SPELL_FILES))
 
 # 作る中身と既にあるときの扱いは scripts/vscode.sh を参照
 .PHONY: vscode
@@ -132,6 +132,3 @@ $(DRIVER): mise.toml $(wildcard $(DRIVER_SRC)/*.go) $(DRIVER_SRC)/go.mod $(DRIVE
 
 $(DOCCHECK): mise.toml $(wildcard $(DOCCHECK_SRC)/*.go) $(DOCCHECK_SRC)/go.mod
 	cd $(DOCCHECK_SRC) && $(RUN) go build -o '$(CURDIR)/$(DOCCHECK)' .
-
-$(CSPELL_STAMP): $(CSPELL_DIR)/package.json $(CSPELL_DIR)/package-lock.json
-	cd $(CSPELL_DIR) && $(RUN) npm ci --ignore-scripts --no-audit --no-fund

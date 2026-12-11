@@ -35,11 +35,12 @@ make help           # コマンド一覧
 - `mise.toml` を変えたら `mise lock` で `mise.lock` も更新してコミットする（CI は `mise lock --check` で古い lock を落とす）
 - `mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）
   - 手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
-- cspell だけは `tools/_cspell` の `package.json` と `package-lock.json`（`npm install` で更新）
+- cspell は `tamachi-go/.github` の `tools/_cspell` で固定したものを、`mise.toml` の `[tasks.spell]` の `SPELL_SHA`（そのコミット）で取ってくる（`tools/spell.sh`）<br>
+  `SPELL_SHA` は Renovate が `tamachi-go/.github` の main に合わせて上げ、曜日を選ばずに PR を出し、CI が通れば自動でマージする（[dependency-updates.md](dependency-updates.md#spell_sha)）
 - govulncheck は `Makefile` の `GOVULNCHECK` の版を `go run` で取ってくる（中身は Go のチェックサムデータベースで確かめられる）<br>
   Renovate も Dependabot も上げないので、上げるときは手で書き換える
   - [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)（公開から 7 日、公開日は `go list -m -json golang.org/x/vuln@<版>` の `Time`）と配布元の確認は、手で上げるときも同じく守る
-- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`・`tools/_cspell` の npm・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
+- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`（`SPELL_SHA` も）・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
   - ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
   - 依存の更新の PR を確かめる観点は [dependency-updates.md](dependency-updates.md)
 
@@ -58,7 +59,7 @@ make help           # コマンド一覧
 | `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                                      |
 | `vulncheck` | govulncheck で既知の脆弱性を探し、Go の版のずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
 | `fmt`       | gofmt / goimports / shfmt で整形する                                                                                    |
-| `spell`     | cspell でスペルチェックする（`SPELL_FILES` で対象を指定）<br>辞書にない単語は `project-words.txt` に足す                |
+| `spell`     | cspell でスペルチェックする（`SPELL_FILES` でファイルを指定、指定しなければ追跡しているファイル全体）<br>辞書にない単語は `project-words.txt` に足す<br>中身は `mise.toml` の `spell` のタスクで、初回と `SPELL_SHA` が変わったときはネットワークが要る<br>`SPELL_FILES` は名前の単純なファイルを少し指定するためのもの（空白・日本語・`$`・`#`・`;`・バッククォートなどを含む名前は、make のレシピに埋め込まれて別のファイルになったりコマンドとして流れたりする）<br>`SPELL_FILES` の glob は cspell ではなく make のシェルが展開するので、`**` は 1 階層しか見ない（`docs/**/*.md` は `docs/*/*.md` と同じになり、`docs/*.md` を含まない）<br>何にも当たらない指定や打ち間違えたファイル名は、0 ファイルのまま成功に見える<br>まとめて指定するときは make を通さず `git ls-files -z 'docs/*.md' \| xargs -0 mise run spell --` のように流す |
 | `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                          |
 | `clean`     | ビルド成果物を消す                                                                                                      |
 
@@ -120,12 +121,13 @@ make help           # コマンド一覧
 - `make setup` で lefthook の pre-commit フックが入る
   - コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt`（整形した結果もコミットに含める）と `make lint`、ワークフローと lint の結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`tools` の下の `go.mod`・`Makefile`・`mise.toml`）が変わっていれば `make lint`、Markdown が変わっていれば `make doccheck`、毎回 `make spell` が走る
 - CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`）と `make spell`・`make doccheck`（`.github/workflows/cspell.yml`）を流す
-  - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
+  - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL、`mise.toml` の `SPELL_SHA` の行などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
 - `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎週月曜・手動（workflow_dispatch）で流す
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
-  - PR では `ci.yml` の `changes` で関係ないとする変更と `tools/_cspell` だけなら、`paths-ignore` で起動しない
+  - PR では `ci.yml` の `changes` で関係ないとする変更だけなら、`paths-ignore` で起動しない<br>
+    ただし `mise.toml` の `SPELL_SHA` の行だけの変更は、`paths-ignore` ではファイルの中を見分けられないので起動する
   - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
     `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` でなければ（止まると `disabled_inactivity`）、Actions の画面の govulncheck のワークフローから有効に戻す<br>
     あわせて `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success かを見る

@@ -1,8 +1,0 @@
-{
-  "name": "kandogo-cspell",
-  "private": true,
-  "description": "make spell が使う cspell を package-lock.json で間接依存まで固定する",
-  "devDependencies": {
-    "cspell": "10.6.0"
-  }
-}

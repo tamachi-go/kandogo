@@ -8,7 +8,8 @@ on:
     branches:
       - main
   pull_request:
-    # ci.yml の changes で関係ないとするものと揃え、cspell の npm（tools/_cspell）を足す
+    # ci.yml の changes で関係ないとするものと揃える
+    # ci.yml が関係ないとする mise.toml の SPELL_SHA の行だけの変更は、paths-ignore ではファイルの中を見分けられないので起動する
     paths-ignore:
       - "*.md"
       - "docs/**/*.md"
@@ -20,7 +21,7 @@ on:
       - "project-words.txt"
       - "renovate.json"
       - "case/**/*.stl"
-      - "tools/_cspell/**"
+      - "tools/spell.sh"
   # 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にする（止まっていないかの見方は docs/development.md）
   schedule:
     - cron: "0 0 * * 1"
