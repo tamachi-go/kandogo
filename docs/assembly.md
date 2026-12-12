@@ -11,7 +11,7 @@ kandogo を組む順と、ヒーターに初めて電流を流すまでに確か
 1. 部品と工具・材料をそろえる<br>
    型番と定格は [parts.md の部品](parts.md#部品)、工具と材料は [parts.md の工具と材料](parts.md#工具と材料)
 2. ケースと湯煎まわりの部品を刷る<br>
-   刷るものは [case/README.md の部品](../case/README.md#部品)、設定は [case/README.md の印刷の設定](../case/README.md#印刷の設定)<br>
+   刷るものは [case/README.md の部品](../case/README.md#部品)（水マスの外箱は任意）、設定は [case/README.md の印刷の設定](../case/README.md#印刷の設定)<br>
    作者と違う部品を使うなら、先に [case/README.md の合わせた部品と寸法](../case/README.md#合わせた部品と寸法) で寸法を確かめる
 3. ヒーターと温度ヒューズを水マスに付ける<br>
    位置・絶縁・つなぎ方と付けたあとの確認は [hardware.md の部品の取り付けと使い方](hardware.md#部品の取り付けと使い方)<br>
@@ -187,3 +187,6 @@ XH のコンタクトとアルミテープの表面の間を測るとき:
 3. XH のハウジングを背面のポストに差してヒーターをつなぎ、フタをはめる（[case/README.md の組み立て](../case/README.md#組み立て)）
 4. ここから先は [usage.md](usage.md) の手順と注意のとおりに、湯を張ってから電源を入れて加熱する<br>
    ログを取りながら加熱するときは、[logging.md の始める前に](logging.md#始める前に) も見る
+
+水マスの外箱（任意）は、通電前の確認と初めての加熱が済んでから組む（[case/README.md の水マスの外箱を組む](../case/README.md#水マスの外箱を組む)）<br>
+組むと、目で見て確かめる所がパネルで隠れるため
