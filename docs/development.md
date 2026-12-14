@@ -35,7 +35,7 @@ make help           # コマンド一覧
 - `mise.toml` を変えたら `mise lock` で `mise.lock` も更新してコミットする（CI は `mise lock --check` で古い lock を落とす）
 - `mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）
   - 手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
-  - CI の `version` の patch は自動でマージされるので、手元の mise がそれより古くなっていても人は気づかない、`mise lock` が落ちたら手元の mise を上げる
+  - CI の `version` の patch は自動でマージされるので、手元の mise がそれより古くなっていても人は気づかない、patch の差では `mise lock` が落ちて気づくとは限らないが、害は小さい、落ちたら手元の mise を上げる
 - cspell は `tamachi-go/.github` の `tools/_cspell` で固定したものを、`mise.toml` の `[tasks.spell]` の `SPELL_SHA`（そのコミット）で取ってくる（`tools/spell.sh`）<br>
   `SPELL_SHA` は Renovate が `tamachi-go/.github` の main に合わせて上げ、曜日を選ばずに PR を出し、CI が通れば自動でマージする（[dependency-updates.md](dependency-updates.md#spell_sha)）
   - `tamachi-go/.github` が public であることが前提<br>

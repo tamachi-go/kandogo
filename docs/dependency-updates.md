@@ -74,7 +74,7 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
 
 自動でマージされた更新も、あとから見直すときはこの文書の観点で見る<br>
 自動でマージされたツールは人が見ないまま手元に入る（lefthook は CI で動かず、pull したあとの最初のコミットで手元で動く）<br>
-待ち期間は GitHub のリリースの `publishedAt` で数え、配布する側が過去の日時にできないので、乗っ取りが 7 日見つからない場合だけを受け入れている<br>
+lefthook の待ち期間は GitHub のリリースの `publishedAt` で数え、配布する側が過去の日時にできないので、lefthook は乗っ取りが 7 日見つからない場合だけを受け入れている<br>
 patch で既存の動きが変わったとき（下の shfmt の名前の付け替えなど）は、マージのあとに CI や手元で気づいて直す
 
 ## 既存が壊れないか・動作が変わらないか
@@ -165,7 +165,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る<br>
     golangci-lint の patch は自動でマージされて人が気づかないことがあるが、x/tools は承認制なので、次に承認するときに見れば害は小さい
   - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか<br>
-    mise 本体の patch は自動でマージされて人が気づかないことがあるが、手元の mise が古いと `mise lock` が落ちて気づくので、害は小さい
+    mise 本体の patch は自動でマージされて人が気づかないことがあるが、手元の mise が古くても `mise lock` が落ちて気づくとは限らない（patch の差では落ちないことがある）、lock の形式が変わるのはまれなので害は小さい
 - `make build-all` が通り、ファームウェアのサイズが大きく変わっていないか: main と PR のブランチでそれぞれ `make build-all` して `build/*.uf2` の大きさを比べる<br>
   大きく変わったら、理由をリリースノートで探す
 
