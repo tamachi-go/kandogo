@@ -58,11 +58,11 @@ make help           # コマンド一覧
 | `monitor`        | シリアルモニタ                                                                                                          |
 | `log`            | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る                  |
 | `test`           | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる            |
-| `lint`           | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                              |
+| `lint`           | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt（`shfmt-fallback` も）・actionlint       |
 | `doccheck`       | doccheck だけを流す（Markdown だけを変えたときに）                                                                      |
 | `vulncheck`      | govulncheck で既知の脆弱性を探し、Go の版のずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
 | `fmt`            | gofmt / goimports / shfmt で整形する                                                                                    |
-| `shfmt-fallback` | ユーザーの `shfmt/editorconfig` で shfmt の結果が変わらないかを確かめる（[shfmt を上げたとき](#shfmt-を上げたとき)）    |
+| `shfmt-fallback` | `lint` のうち、ユーザーの shfmt の設定で結果が変わらないかの確認だけを流す（[shfmt を上げたとき](#shfmt-を上げたとき)） |
 | `spell`          | cspell でスペルチェックする（`SPELL_FILES` でファイルを指定）<br>辞書にない単語は `project-words.txt` に足す            |
 | `vscode`         | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                          |
 | `clean`          | ビルド成果物を消す                                                                                                      |
@@ -182,10 +182,13 @@ make help           # コマンド一覧
   - ディレクトリを走査するときの `ignore` の判定がどのパスに当たるか
     - いまはディレクトリの名前にもかかるので、`.editorconfig` の `[*]` に書いている
   - `language_dialect` に書いた `shebang` がまだ読めない値のままか
-    - `auto` のように panic する値を書くと、`make shfmt-fallback` は panic を出して止まる
+    - `auto` のように panic する値を書くと、`make lint`（`make shfmt-fallback`）は panic を出して止まる
     - `auto` と書くと panic するのが直っていれば `auto` に替える<br>
-      替えたら、`dialect.sh` のエラーの文言が `via -ln=auto` から `via EditorConfig` に変わって、`make shfmt-fallback` の既定との比較で落ちないかを見る
-- 確かめ方: `make shfmt-fallback` を流す（`scripts/shfmt-fallback.sh`）
+      替えたら、`dialect.sh` のエラーの文言が `via -ln=auto` から `via EditorConfig` に変わって、`make lint`（`make shfmt-fallback`）の既定との比較で落ちないかを見る
+- 確かめ方: `make lint` が `scripts/shfmt-fallback.sh` を流す（それだけを流すなら `make shfmt-fallback`）<br>
+  CI の `make lint` でも毎回流れるので、Renovate の shfmt の PR の CI でも確かめられる<br>
+  ただし、増えたプロパティや付け替わった名前は、スクリプトの `PROPS` の一覧と試験用のスクリプトに足さないと気づけないので、上げたら `main.go` を見るのは要る<br>
+  上げて `make lint` がここで落ちたら、`main.go` を見て `.editorconfig` の値と `PROPS` の値・名前を直す（既定が変わったり名前が消えたりしたときも、`.editorconfig` や試験用のスクリプトの誤りと同じメッセージになる）
   - `./scripts/shfmt-fallback.sh` を素で流すと、PATH の shfmt が mise の shim（mise 本体への symlink）なら、HOME を差し替える前に止まる<br>
     差し替えた HOME で shim を動かすと、`MISE_TRUSTED_CONFIG_PATHS` など HOME の外から `mise.toml` を信頼させているときは、mise が一時ディレクトリにツールを入れ直すため（`mise trust` の記録は HOME の下にあるので、ふつうは not trusted のエラーで終わる）<br>
     mise 本体を `mise` 以外の名前で置いているときは見分けられない
@@ -193,7 +196,6 @@ make help           # コマンド一覧
     `scripts/*.sh` には行をまたぐ `&&` や揃えの空白などがなく、プロパティが抜けても差が出ないことがあるので、`scripts/*.sh` にはかけない
   - フォールバックを置かないときの結果が `root = true` だけの `.editorconfig`（shfmt の既定）と違っても落ちる
   - 同じフォールバックで `root = true` だけの `.editorconfig` に差が出ないと、試験用のスクリプトがそのプロパティを試せていないとして落ちる
-  - 増えたプロパティや付け替わった名前は、スクリプトの `PROPS` の一覧と試験用のスクリプトにも足す
   - 手で流すときは、`mise exec -- env HOME=<一時ディレクトリ> shfmt …` の順にする（`HOME=… mise exec` だと mise が一時ディレクトリにツールを入れ直し始める）<br>
     Linux は `HOME` の代わりに `XDG_CONFIG_HOME` に絶対パスを渡す（相対パスだと shfmt は黙ってフォールバックを読まない）
 
