@@ -13,7 +13,10 @@ argument-hint: "[PR番号 ...]"
 
 - 引数の PR 番号: $ARGUMENTS
 - 引数がなければ `gh pr list --label dependencies --state open` で開いている依存更新 PR をすべて<br>
-  そのうち docs の「自動でマージする更新」で人が見ないとしている PR（チェックが流れている途中の patch など）は、確かめずに一覧で自動でマージされる見込みとだけ書く
+  そのうち docs の「自動でマージする更新」で人が見ないとしている patch の PR で、チェックがまだ流れている途中のものは、確かめずに一覧で自動でマージされる見込みとだけ書く<br>
+  チェックがすべて通っているのに開いたまま残っている patch の PR は確かめる対象にする（人が push した、前に同じ版がマージされたなどで Renovate が自動でマージしないことがある）<br>
+  見分け方: PR の本文の `**Automerge**:` の行が `Enabled.` なのに、`gh pr checks <番号>` がすべて通ってから Renovate の次の実行（数時間）を過ぎても開いている<br>
+  `Disabled by config.` の PR（ファームウェアに入る依存・minor・major・脆弱性の修正）はもとから確かめる対象
 
 ## PR ごとの手順
 

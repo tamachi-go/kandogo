@@ -2,6 +2,7 @@
 
 Renovate と Dependabot が出す依存の更新の PR を、マージする前に確かめる観点<br>
 人が手で見るときも、Claude Code のスキル `review-deps` に頼むときも、この文書を使う<br>
+patch の更新は、ファームウェアに入る依存を除き Renovate が自動でマージするので、人が見るのはそれ以外と、自動でマージされずに残ったもの（[自動でマージする更新](#自動でマージする更新)）<br>
 どの更新をどちらが出すかの分担と、ツールの版の上げ方は [development.md](development.md#ツールと版の上げ方)
 
 ## 依存の地図
@@ -32,7 +33,10 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 
 `mise.toml` の `[tasks.spell]` の `SPELL_SHA` は、cspell と調べ方（`tamachi-go/.github` の `tools/_cspell`）を取ってくるコミット<br>
 Renovate（共通設定 `tamachi-go/.github` の `renovate-config.json`）が `tamachi-go/.github` の main に合わせて、待ち期間を置かず、曜日を選ばずに PR を出し、チェックがすべて通れば自動でマージする<br>
-cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で見ているので、ここでは人が見る対象ではない
+cspell の版の待ち期間は `tamachi-go/.github` の Renovate の設定で守られ、ここでは人が見る対象ではない<br>
+cspell の patch は `tamachi-go/.github` でも 7 日待ってから人を通らずに自動でマージされ、`SPELL_SHA` の自動マージを経て手元と CI で動く<br>
+Renovate が npm に渡す `--before` が lock にある新しすぎる版で `ETARGET` になると、Renovate は `--before` を外して入れ直す（Renovate の `lib/modules/manager/npm/post-update/npm.ts`）ので、そのときは間接依存の 7 日待ちが効かない<br>
+どちらも受け入れている（`tamachi-go/.github` の `docs/cspell.md`）
 
 - `ci.yml` の make のジョブは、`mise.toml` の `SPELL_SHA` の行だけの変更では飛ばす（`changes` の判定）
 - `govulncheck.yml` は `paths-ignore` でファイルの中を見分けられないので走る<br>
@@ -98,7 +102,7 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
 | 更新                                   | 待ち期間 | 決めているところ                                                                     |
 | -------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
 | Renovate の更新（下の 5 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
-| Renovate の node                       | 10 日    | 共通設定（`index.json` の公開日が配布より早いことがあるため）                        |
+| Renovate の node                       | 10 日    | 共通設定（`index.json` の `date` が実際の配布より 2 日ほど早いことがあるため）       |
 | Renovate の Go モジュールの major      | 14 日    | `renovate.json`                                                                      |
 | Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
@@ -122,12 +126,15 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
   `make vulncheck` は、TinyGo 側（`cmd/` と `machine` に依存するパッケージ、drivers・tinyfont）とそこからの標準ライブラリの呼び出しと、ホスト側でも呼び出し経路にない箇所を見ないので、そこは勧告と import・呼び出しを手で照らす（[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）<br>
   影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
-- 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない
+- 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない<br>
+  この確かめは人が見る PR にしか働かない<br>
+  patch は人を通らずに自動でマージされるので、設定の誤りで待ち期間より早く出ても止まらない
 - 待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る（Go 本体は上の `mise.lock` の確認が済めばよい）
 
 | 依存                                                     | 公開日の調べ方                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GitHub のリリース（Actions・TinyGo・golangci-lint など） | `gh release view <タグ> -R <owner>/<repo> --json publishedAt`                                                                                                                                                                                                                                                                                     |
+| node                                                     | `gh release view v<版> -R nodejs/node --json publishedAt` か、`curl -fsSI https://nodejs.org/dist/v<版>/node-v<版>.tar.gz` の `Last-Modified`<br>Renovate が使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、実際の配布より早いことがあるので使わない                                            |
 | Go モジュール                                            | `go list -m -json <モジュール>@<版>` の `Time`                                                                                                                                                                                                                                                                                                    |
 | govulncheck                                              | `go list -m -json golang.org/x/vuln@<版>` の `Time`                                                                                                                                                                                                                                                                                               |
 | Go 本体                                                  | [リリースの履歴](https://go.dev/doc/devel/release) の `(released <日付>)` か、`curl -fsSI https://dl.google.com/go/go<版>.linux-amd64.tar.gz` の `Last-Modified`<br>待ち期間はないので、脆弱性の修正の勧告と日付を照らすときに使う<br>`golang.org/toolchain` の `Time` は公開より早いことがある（1.27.x では同じ日から 8 日早いまで）ので使わない |
