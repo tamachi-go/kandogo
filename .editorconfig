@@ -1,6 +1,26 @@
-# shfmt はオプションを渡さないとここを読む
+# shfmt はパーサー・プリンターのオプションを渡さないと、書き方をここから読む
 # 親ディレクトリの .editorconfig で結果が変わらないよう root にする
 root = true
 
+# shfmt は、ここで決めていないプロパティをユーザーの設定ディレクトリの shfmt/editorconfig から root を越えて埋める
+# 人によって結果が変わらないよう、shfmt が読むプロパティはすべて shfmt の既定と同じ値で書く
+
+# ディレクトリを渡したときの ignore の判定は scripts などのディレクトリの名前にもかかるので、ディレクトリにも当たる [*] に書く
+# ignore は EditorConfig の仕様にないプロパティで、エディタは知らないプロパティを無視するので、[*] に書いてもエディタの扱いは変わらない
+[*]
+ignore = false
+
+# 書き方のプロパティは [*] に書くとエディタがほかの種類のファイルにも当てるので [*.sh] に書く
 [*.sh]
 indent_style = tab
+indent_size = tab
+# shfmt が方言の名前として受け付けない値にして shebang からの判定を残し、フォールバックにも埋めさせない（auto と書くと shfmt 3.15.0 は panic する）
+language_dialect = shebang
+binary_next_line = false
+case_indent = false
+space_redirects = false
+keep_padding = false
+function_next_line = false
+block_next_line = false
+simplify = false
+minify = false
