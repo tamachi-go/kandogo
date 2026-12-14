@@ -127,7 +127,7 @@ make monitor           # シリアルの出力を記録せずに見る
 | [CONTRIBUTING.md](CONTRIBUTING.md)                       | 受け付けるもの・準備・決まりの要点・出す前に流すもの・ブランチとコミットと PR・実機に関わる変更                                              |
 | [docs/conventions.md](docs/conventions.md)               | コーディング規約（Go のスタイル・コメント・文章の書き方・グローバル変数とマジックナンバー・テスト・lint）                                    |
 | [docs/review-checklist.md](docs/review-checklist.md)     | 全体の点検の項目（最初に流すもの・安全・コード・テスト・コメントとドキュメント・セキュリティとサプライチェーン・CI とツール）                |
-| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方（依存の地図・`SPELL_SHA`・既存が壊れないか・待ち期間・ビルドの整合性・結論の出し方）                              |
+| [docs/dependency-updates.md](docs/dependency-updates.md) | 依存の更新の PR の確かめ方（依存の地図・`SPELL_SHA`・自動でマージする更新・既存が壊れないか・待ち期間・ビルドの整合性・結論の出し方）        |
 
 ## 使用しているフォント
 

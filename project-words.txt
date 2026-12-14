@@ -99,3 +99,5 @@ elif
 strconv
 GOVERSION
 GOTOOLCHAIN
+ETARGET
+automerged

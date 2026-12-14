@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "共通設定 (スケジュール・待ち期間・Dependabot との分担など) は tamachi-go/.github の renovate-config.json にあり、ここには Go と TinyGo 向けのこのリポジトリ固有の設定だけを書く",
+  "description": "共通設定 (スケジュール・待ち期間・patch の自動のマージ・Dependabot との分担など) は tamachi-go/.github の renovate-config.json にあり、ここには Go と TinyGo 向けのこのリポジトリ固有の設定だけを書く",
   "extends": ["github>tamachi-go/.github:renovate-config"],
   "postUpdateOptions": ["gomodTidy"],
   "packageRules": [
@@ -45,6 +45,17 @@
       "description": "tools/tinygo-packages-driver が golang.org/x/tools の gcexportdata で書く型情報を golangci-lint が読むので、x/tools は golangci-lint の go.mod にある版より新しくできない（新しいと型情報の形式が読めず make lint が落ちる）ので、golangci-lint のリリースが同じ版に上がったのを確かめてから Dependency Dashboard で承認する",
       "matchDepNames": ["golang.org/x/tools"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "ファームウェアに入る依存は、CI がビルドしか見ず実機の確認が要るので、共通設定で patch を自動でマージする規則から外す (docs/dependency-updates.md の依存の地図で「入る」のもの)、本体の go.mod の依存はすべてファームウェアに入るので名前を挙げずに外す (matchFileNames の go.mod はリポジトリ直下だけに当たり、tools/ の go.mod には当たらない)",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["go.mod"],
+      "automerge": false
+    },
+    {
+      "description": "Go 本体 (go のグループ) と TinyGo もファームウェアに入るので外し、picotool は make flash で実機に書き込むのに使うので外す (build 番号だけの更新も regex のバージョニングで patch になる)、本体の go.mod の go ディレクティブは上の規則にも当たるが、どちらも automerge: false なので変わらない",
+      "matchDepNames": ["go", "tinygo", "github:raspberrypi/pico-sdk-tools"],
+      "automerge": false
     }
   ]
 }

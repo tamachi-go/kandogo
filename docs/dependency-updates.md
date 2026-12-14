@@ -2,21 +2,23 @@
 
 Renovate と Dependabot が出す依存の更新の PR を、マージする前に確かめる観点<br>
 人が手で見るときも、Claude Code のスキル `review-deps` に頼むときも、この文書を使う<br>
+patch の更新は、ファームウェアに入る依存と書き込みに使う picotool を除き Renovate が自動でマージするので、人が見るのはそれ以外と、自動でマージされずに残ったもの（[自動でマージする更新](#自動でマージする更新)）<br>
 どの更新をどちらが出すかの分担と、ツールの版の上げ方は [development.md](development.md#ツールと版の上げ方)
 
 ## 依存の地図
 
-| 依存                                                                   | PR を出すもの                     | 変わるファイル                                                       | ファームウェアに入るか |
-| ---------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------- | ---------------------- |
-| GitHub Actions（`uses:`）                                              | Dependabot                        | `.github/workflows/*.yml`・`.github/workflows/actions.lock`          | 入らない               |
-| mise 本体（mise-action の `with: version`）                            | Renovate                          | `.github/workflows/*.yml`                                            | 入らない               |
-| Go 本体                                                                | Renovate（minor・major は承認制） | `mise.toml`・`mise.lock`・3 つの `go.mod`（本体と `tools/` の 2 つ） | 入る（標準ライブラリ） |
-| TinyGo                                                                 | Renovate                          | `mise.toml`・`mise.lock`                                             | 入る                   |
-| `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`                        | Renovate                          | `go.mod`・`go.sum`                                                   | 入る                   |
-| `golang.org/x/tools`（`tools/tinygo-packages-driver`）                 | Renovate（承認制）                | `tools/tinygo-packages-driver/go.mod`・`go.sum`                      | 入らない               |
-| golangci-lint・lefthook・shellcheck・shfmt・actionlint・node・picotool | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない               |
-| cspell（`mise.toml` の `SPELL_SHA`）                                   | Renovate（自動でマージ）          | `mise.toml`                                                          | 入らない               |
-| govulncheck（`Makefile` の `GOVULNCHECK`）                             | 出さない（手で上げる）            | `Makefile`                                                           | 入らない               |
+| 依存                                                                      | PR を出すもの                                    | 変わるファイル                                                       | ファームウェアに入るか     |
+| ------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- | -------------------------- |
+| GitHub Actions（`uses:`）                                                 | Dependabot                                       | `.github/workflows/*.yml`・`.github/workflows/actions.lock`          | 入らない                   |
+| mise 本体（mise-action の `with: version`）                               | Renovate（patch は自動でマージ）                 | `.github/workflows/*.yml`                                            | 入らない                   |
+| Go 本体                                                                   | Renovate（minor・major は承認制）                | `mise.toml`・`mise.lock`・3 つの `go.mod`（本体と `tools/` の 2 つ） | 入る（標準ライブラリ）     |
+| TinyGo                                                                    | Renovate                                         | `mise.toml`・`mise.lock`                                             | 入る                       |
+| 本体の `go.mod` の依存（`tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`） | Renovate                                         | `go.mod`・`go.sum`                                                   | 入る                       |
+| `golang.org/x/tools`（`tools/tinygo-packages-driver`）                    | Renovate（承認制、patch は承認後に自動でマージ） | `tools/tinygo-packages-driver/go.mod`・`go.sum`                      | 入らない                   |
+| golangci-lint・lefthook・shellcheck・shfmt・actionlint・node              | Renovate（patch は自動でマージ）                 | `mise.toml`・`mise.lock`                                             | 入らない                   |
+| picotool                                                                  | Renovate                                         | `mise.toml`・`mise.lock`                                             | 入らない（書き込みに使う） |
+| cspell（`mise.toml` の `SPELL_SHA`）                                      | Renovate（自動でマージ）                         | `mise.toml`                                                          | 入らない                   |
+| govulncheck（`Makefile` の `GOVULNCHECK`）                                | 出さない（手で上げる）                           | `Makefile`                                                           | 入らない                   |
 
 Renovate の PR は `go.sum` を揃えるときに間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
 上がったものはすべて確かめる
@@ -32,7 +34,10 @@ major の更新では Renovate が `go mod tidy` を流さないので `go.sum` 
 
 `mise.toml` の `[tasks.spell]` の `SPELL_SHA` は、cspell と調べ方（`tamachi-go/.github` の `tools/_cspell`）を取ってくるコミット<br>
 Renovate（共通設定 `tamachi-go/.github` の `renovate-config.json`）が `tamachi-go/.github` の main に合わせて、待ち期間を置かず、曜日を選ばずに PR を出し、チェックがすべて通れば自動でマージする<br>
-cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で見ているので、ここでは人が見る対象ではない
+cspell の版の待ち期間は `tamachi-go/.github` の Renovate の設定で守られ、ここでは人が見る対象ではない<br>
+cspell の patch は `tamachi-go/.github` でも 7 日待ってから人を通らずに自動でマージされ、`SPELL_SHA` の自動マージを経て手元と CI で動く<br>
+Renovate が npm に渡す `--before` が lock にある新しすぎる版で `ETARGET` になると、Renovate は `--before` を外して入れ直す（Renovate の `lib/modules/manager/npm/post-update/npm.ts`）ので、そのときは間接依存の 7 日待ちが効かない<br>
+どちらも受け入れている（`tamachi-go/.github` の `docs/cspell.md`）
 
 - `ci.yml` の make のジョブは、`mise.toml` の `SPELL_SHA` の行だけの変更では飛ばす（`changes` の判定）
 - `govulncheck.yml` は `paths-ignore` でファイルの中を見分けられないので走る<br>
@@ -50,6 +55,28 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
   - `timeout-minutes` の打ち切りは、[development.md](development.md#lint-とフック) と同じくログで止まった所を見て、取得の待ちで止まったときだけ Re-run する<br>
     新しい版の cspell が止まるようになったときに Re-run がたまたま通ると、Renovate が自動でマージしてしまう
 
+## 自動でマージする更新
+
+Renovate の patch の更新は、待ち期間のあとで PR が出て、ブランチのチェックがすべて通れば Renovate が自動でマージする（共通設定 `tamachi-go/.github` の `renovate-config.json`）<br>
+人が見るのは、次のどれかに当たる PR だけ
+
+- ファームウェアに入る依存と書き込みに使う依存（上の地図で「入る」「書き込みに使う」のもの: 本体の `go.mod` の依存すべて・Go 本体・TinyGo・picotool）<br>
+  CI がビルドしか見ず実機の確認が要るので、patch でも `renovate.json` で自動でマージしない<br>
+  picotool は CI が入れるだけで動かさず、`make flash` で実機に書き込むのに使う（build 番号だけの更新も patch になる）
+- minor・major（グループの PR は、入っている更新が 1 つでも patch でなければ PR ごと人が見る）
+- 脆弱性の修正（待たずに出るので、勧告を人が見る、[待ち期間](#待ち期間サプライチェーン攻撃への備え)）<br>
+  7 日たっても自動のマージには切り替わらない（今の版が影響する範囲にある間は `vulnerabilityAlerts` の規則が当たり続ける）
+- Dependabot の PR（GitHub Actions の更新）: 自動でマージしないので、すべて人が見る
+- チェックが落ちたか終わらずに開いたまま残った PR<br>
+  Renovate は GitHub の auto-merge を使わず（`platformAutomerge: false`）、必須チェックでない govulncheck も含めてすべて通るまでマージしないので、[SPELL_SHA](#spell_sha) と同じく main の govulncheck が落ちている間は止まる
+- PR の本文の `**Automerge**:` が `Disabled because a matching PR was automerged previously.` の PR（前に同じ版の PR がマージされたもの）
+- `**Automerge**:` が `Enabled.` なのに、チェックがすべて通ってから 6 時間ほど過ぎても開いている PR（人が push したなどで Renovate が自動でマージしない、Renovate はおよそ 4 時間ごとに動く）
+
+自動でマージされた更新も、あとから見直すときはこの文書の観点で見る<br>
+自動でマージされたツールは人が見ないまま手元に入る（lefthook は CI で動かず、pull したあとの最初のコミットで手元で動く）<br>
+lefthook の待ち期間は GitHub のリリースの `publishedAt` で数え、配布する側が過去の日時にできないので、lefthook は乗っ取りが 7 日見つからない場合だけを受け入れている<br>
+patch で既存の動きが変わったとき（下の shfmt の名前の付け替えなど）は、マージのあとに CI や手元で気づいて直す
+
 ## 既存が壊れないか・動作が変わらないか
 
 - 何が何から何に上がったか: PR のタイトル・本文・差分から、依存ごとに元と先の版と更新の種類（major・minor・patch）を書き出す
@@ -66,16 +93,16 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
   書き込みや加熱の扱いは [development.md](development.md#実機での確認) に従う<br>
   ファームウェアに入らない依存は実機の確認は要らない
 
-| 依存              | 見るところ                                                                                                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止、増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）、直し方はコードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する |
-| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go の版<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)         |
-| drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                     |
-| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ                                                                                                                                                          |
-| mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                          |
-| Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                             |
-| shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
-| node              | cspell が求める node の版（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                  |
+| 依存              | 見るところ                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止、増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）、直し方はコードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する                                                                                                                                                                                                                                                         |
+| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go の版<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                                 |
+| drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                                             |
+| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                                                                                                                                                                                                                                                                                  |
+| Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                                                                                                                                                                                                                                                                                     |
+| shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>名前の付け替えは minor（3.15.0）で起きた、patch は自動でマージされるので、patch で起きたらあとで気づいて直す<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
+| node              | cspell が求める node の版（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## 待ち期間（サプライチェーン攻撃への備え）
 
@@ -83,7 +110,8 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
 
 | 更新                                   | 待ち期間 | 決めているところ                                                                     |
 | -------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
-| Renovate の更新（下の 4 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
+| Renovate の更新（下の 5 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
+| Renovate の node                       | 10 日    | 共通設定（下の node の項）                                                           |
 | Renovate の Go モジュールの major      | 14 日    | `renovate.json`                                                                      |
 | Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
@@ -95,6 +123,10 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
   PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）<br>
   Renovate の PR は `renovate/stability-days` のチェックも見る
 - 公開日の調べ方は下の表
+- node は 10 日待つ<br>
+  Renovate が公開日に使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、LTS の版では実際の配布より最大 2 日ほど早い（2026 年のセキュリティリリースのうち LTS の 18 件で 0.13〜2.04 日、2023 年以降の LTS で `date` から配布物の `Last-Modified` まで最大約 2 日、GitHub のリリースの `publishedAt` まで最大約 2.9 日）<br>
+  LTS でない版では差がもっと大きいことがある（v20.6.0 で約 10 日）ので、10 日は LTS の版を前提にしている<br>
+  Renovate は今の版が LTS なら LTS の版にしか上げない（`node-version` データソースが LTS でない版を不安定な版とし、`ignoreUnstable` が既定で `true`）ので、前提の外になるのは手で `mise.toml` の node を LTS でない版にしたときだけ
 - Go 本体は待ち期間を置かずに入れてよい<br>
   公式（go.dev）が出していて、配布物が公式のものと同じかを `mise.lock` のチェックサムで確かめられるため<br>
   チェックサムでわかるのは配布元から改ざんされていないことだけで、公式の配布そのものに混ぜられたものは見つけられず、待ち期間の代わりにはならないが、Go 本体はそれを受け入れる<br>
@@ -107,12 +139,16 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
   `make vulncheck` は、TinyGo 側（`cmd/` と `machine` に依存するパッケージ、drivers・tinyfont）とそこからの標準ライブラリの呼び出しと、ホスト側でも呼び出し経路にない箇所を見ないので、そこは勧告と import・呼び出しを手で照らす（[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）<br>
   影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
-- 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない
-- 待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る（Go 本体は上の `mise.lock` の確認が済めばよい）
+- 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない<br>
+  この確かめは人が見る PR にしか働かない<br>
+  patch は人を通らずに自動でマージされるので、設定の誤りで待ち期間より早く出ても止まらない
+- 人が見る PR では、待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る（Go 本体は上の `mise.lock` の確認が済めばよい）<br>
+  自動でマージされた patch は、この確認を通らずに pull で手元に入る（[自動でマージする更新](#自動でマージする更新)）
 
 | 依存                                                     | 公開日の調べ方                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GitHub のリリース（Actions・TinyGo・golangci-lint など） | `gh release view <タグ> -R <owner>/<repo> --json publishedAt`                                                                                                                                                                                                                                                                                     |
+| node                                                     | `gh release view v<版> -R nodejs/node --json publishedAt` か、`curl -fsSI https://nodejs.org/dist/v<版>/node-v<版>.tar.gz` の `Last-Modified`<br>Renovate が使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、実際の配布より早いことがあるので使わない                                            |
 | Go モジュール                                            | `go list -m -json <モジュール>@<版>` の `Time`                                                                                                                                                                                                                                                                                                    |
 | govulncheck                                              | `go list -m -json golang.org/x/vuln@<版>` の `Time`                                                                                                                                                                                                                                                                                               |
 | Go 本体                                                  | [リリースの履歴](https://go.dev/doc/devel/release) の `(released <日付>)` か、`curl -fsSI https://dl.google.com/go/go<版>.linux-amd64.tar.gz` の `Last-Modified`<br>待ち期間はないので、脆弱性の修正の勧告と日付を照らすときに使う<br>`golang.org/toolchain` の `Time` は公開より早いことがある（1.27.x では同じ日から 8 日早いまで）ので使わない |
@@ -126,8 +162,10 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
     Go モジュールの更新が `go.mod` の `go` ディレクティブや `toolchain` 行を上げるときも、TinyGo の対応する範囲を超えないか見る
   - drivers・tinyfont と TinyGo: リリースノートにある必要な TinyGo の版を、`mise.toml` の TinyGo が満たしているか
   - `golang.org/x/tools` と golangci-lint: `tools/tinygo-packages-driver` の x/tools は golangci-lint の `go.mod` にある版より新しくできない（`gh api 'repos/golangci/golangci-lint/contents/go.mod?ref=v<版>' --jq .content | base64 -d | grep -E '^\s*golang.org/x/tools '`）<br>
-    golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る
-  - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか
+    golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る<br>
+    golangci-lint の patch は自動でマージされて人が気づかないことがあるが、x/tools は承認制なので、次に承認するときに見れば害は小さい
+  - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか<br>
+    mise 本体の patch は自動でマージされて人が気づかないことがあるが、手元の mise が古くても `mise lock` が落ちて気づくとは限らない（patch の差では落ちないことがある）、lock の形式が変わるのはまれなので害は小さい
 - `make build-all` が通り、ファームウェアのサイズが大きく変わっていないか: main と PR のブランチでそれぞれ `make build-all` して `build/*.uf2` の大きさを比べる<br>
   大きく変わったら、理由をリリースノートで探す
 
