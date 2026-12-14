@@ -47,8 +47,14 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "ファームウェアに入る依存は、CI がビルドしか見ず実機の確認が要るので、共通設定で patch を自動でマージする規則から外す (docs/dependency-updates.md の依存の地図で「入る」のもの)、Go 本体は go のグループごと外れる",
-      "matchDepNames": ["go", "tinygo", "tinygo.org/x/drivers", "tinygo.org/x/tinyfont"],
+      "description": "ファームウェアに入る依存は、CI がビルドしか見ず実機の確認が要るので、共通設定で patch を自動でマージする規則から外す (docs/dependency-updates.md の依存の地図で「入る」のもの)、本体の go.mod の依存はすべてファームウェアに入るので名前を挙げずに外す (matchFileNames の go.mod はリポジトリ直下だけに当たり、tools/ の go.mod には当たらない)",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["go.mod"],
+      "automerge": false
+    },
+    {
+      "description": "Go 本体 (go のグループ) と TinyGo もファームウェアに入るので外し、picotool は make flash で実機に書き込むのに使うので外す (build 番号だけの更新も regex のバージョニングで patch になる)、本体の go.mod の go ディレクティブは上の規則にも当たるが、どちらも automerge: false なので変わらない",
+      "matchDepNames": ["go", "tinygo", "github:raspberrypi/pico-sdk-tools"],
       "automerge": false
     }
   ]

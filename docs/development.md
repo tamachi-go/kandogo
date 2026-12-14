@@ -35,6 +35,7 @@ make help           # コマンド一覧
 - `mise.toml` を変えたら `mise lock` で `mise.lock` も更新してコミットする（CI は `mise lock --check` で古い lock を落とす）
 - `mise lock` は CI の mise-action の `version` 以上の mise で流す（古い版は `--check` がなく、2026.12.2 より前の Homebrew 版は provenance の検証で失敗する）
   - 手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
+  - CI の `version` の patch は自動でマージされるので、手元の mise がそれより古くなっていても人は気づかない、`mise lock` が落ちたら手元の mise を上げる
 - cspell は `tamachi-go/.github` の `tools/_cspell` で固定したものを、`mise.toml` の `[tasks.spell]` の `SPELL_SHA`（そのコミット）で取ってくる（`tools/spell.sh`）<br>
   `SPELL_SHA` は Renovate が `tamachi-go/.github` の main に合わせて上げ、曜日を選ばずに PR を出し、CI が通れば自動でマージする（[dependency-updates.md](dependency-updates.md#spell_sha)）
   - `tamachi-go/.github` が public であることが前提<br>
@@ -45,7 +46,7 @@ make help           # コマンド一覧
   - [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)（公開から 7 日、公開日は `go list -m -json golang.org/x/vuln@<版>` の `Time`）と配布元の確認は、手で上げるときも同じく守る
 - 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`（`SPELL_SHA` も）・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
   - ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
-  - patch の更新は、ファームウェアに入る依存を除き、チェックがすべて通れば Renovate が自動でマージする（[dependency-updates.md](dependency-updates.md#自動でマージする更新)）
+  - patch の更新は、ファームウェアに入る依存と書き込みに使う picotool を除き、チェックがすべて通れば Renovate が自動でマージする（[dependency-updates.md](dependency-updates.md#自動でマージする更新)）
   - 依存の更新の PR を確かめる観点は [dependency-updates.md](dependency-updates.md)
 
 ## make のターゲット
@@ -188,7 +189,8 @@ make help           # コマンド一覧
       替えたら、`dialect.sh` のエラーの文言が `via -ln=auto` から `via EditorConfig` に変わって、`make lint`（`make shfmt-fallback`）の既定との比較で落ちないかを見る
 - 確かめ方: `make lint` が `scripts/shfmt-fallback.sh` を流す（それだけを流すなら `make shfmt-fallback`）<br>
   CI の `make lint` でも毎回流れるので、Renovate の shfmt の PR の CI でも確かめられる<br>
-  ただし、増えたプロパティや付け替わった名前は、スクリプトの `PROPS` の一覧と試験用のスクリプトに足さないと気づけないので、上げたら `main.go` を見るのは要る<br>
+  ただし、増えたプロパティや付け替わった名前は、スクリプトの `PROPS` の一覧と試験用のスクリプトに足さないと気づけないので、人が見る minor・major では `main.go` を見るのは要る<br>
+  名前の付け替えは minor（3.15.0）で起きた、patch は自動でマージされて人が見ないので、patch で起きたら `make lint` が落ちたときなどにあとで気づいて直す<br>
   上げて `make lint` がここで落ちたら、`main.go` を見て `.editorconfig` の値と `PROPS` の値・名前を直す（既定が変わったり名前が消えたりしたときも、`.editorconfig` や試験用のスクリプトの誤りと同じメッセージになる）
   - `./scripts/shfmt-fallback.sh` を素で流すと、PATH の shfmt が mise の shim（mise 本体への symlink）なら、HOME を差し替える前に止まる<br>
     差し替えた HOME で shim を動かすと、`MISE_TRUSTED_CONFIG_PATHS` など HOME の外から `mise.toml` を信頼させているときは、mise が一時ディレクトリにツールを入れ直すため（`mise trust` の記録は HOME の下にあるので、ふつうは not trusted のエラーで終わる）<br>
