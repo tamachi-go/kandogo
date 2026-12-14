@@ -84,16 +84,16 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
   書き込みや加熱の扱いは [development.md](development.md#実機での確認) に従う<br>
   ファームウェアに入らない依存は実機の確認は要らない
 
-| 依存              | 見るところ                                                                                                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止、増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）、直し方はコードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する |
-| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go の版<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)         |
-| drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                     |
-| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ                                                                                                                                                          |
-| mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                          |
-| Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                             |
+| 依存              | 見るところ                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止、増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）、直し方はコードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する                                                                                                                                         |
+| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go の版<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                 |
+| drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                             |
+| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ                                                                                                                                                                                                                                                                                                  |
+| mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                                                                                                                                                                  |
+| Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                                                                                                                                                                     |
 | shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
-| node              | cspell が求める node の版（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                  |
+| node              | cspell が求める node の版（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                                                                                                                                                          |
 
 ## 待ち期間（サプライチェーン攻撃への備え）
 
@@ -102,7 +102,7 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
 | 更新                                   | 待ち期間 | 決めているところ                                                                     |
 | -------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
 | Renovate の更新（下の 5 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
-| Renovate の node                       | 10 日    | 共通設定（`index.json` の `date` が実際の配布より 2 日ほど早いことがあるため）       |
+| Renovate の node                       | 10 日    | 共通設定（下の node の項）                                                           |
 | Renovate の Go モジュールの major      | 14 日    | `renovate.json`                                                                      |
 | Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
@@ -114,6 +114,10 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
   PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）<br>
   Renovate の PR は `renovate/stability-days` のチェックも見る
 - 公開日の調べ方は下の表
+- node は 10 日待つ<br>
+  Renovate が公開日に使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、実際の配布より最大 2 日ほど早い（2026 年のセキュリティリリースで 0.30〜2.04 日）<br>
+  10 日は LTS の版を前提にしている（2023 年以降の LTS で `date` から配布物の `Last-Modified` まで最大約 2 日、GitHub のリリースの `publishedAt` まで最大約 2.9 日、LTS でない v20.6.0 は約 10 日）<br>
+  `mise.toml` の node には LTS に限る設定がないので、node は LTS の版に保つ（LTS でない版に上げる major は承認しない、上げてしまうとその後の patch は 10 日の前提の外になる）
 - Go 本体は待ち期間を置かずに入れてよい<br>
   公式（go.dev）が出していて、配布物が公式のものと同じかを `mise.lock` のチェックサムで確かめられるため<br>
   チェックサムでわかるのは配布元から改ざんされていないことだけで、公式の配布そのものに混ぜられたものは見つけられず、待ち期間の代わりにはならないが、Go 本体はそれを受け入れる<br>
