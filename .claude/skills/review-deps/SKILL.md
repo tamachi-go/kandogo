@@ -12,7 +12,8 @@ argument-hint: "[PR番号 ...]"
 ## 対象
 
 - 引数の PR 番号: $ARGUMENTS
-- 引数がなければ `gh pr list --label dependencies --state open` で開いている依存更新 PR をすべて
+- 引数がなければ `gh pr list --label dependencies --state open` で開いている依存更新 PR をすべて<br>
+  そのうち docs の「自動でマージする更新」で人が見ないとしている PR（チェックが流れている途中の patch など）は、確かめずに一覧で自動でマージされる見込みとだけ書く
 
 ## PR ごとの手順
 

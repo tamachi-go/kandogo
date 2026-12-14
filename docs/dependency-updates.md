@@ -6,17 +6,17 @@ Renovate と Dependabot が出す依存の更新の PR を、マージする前�
 
 ## 依存の地図
 
-| 依存                                                                   | PR を出すもの                     | 変わるファイル                                                       | ファームウェアに入るか |
-| ---------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------- | ---------------------- |
-| GitHub Actions（`uses:`）                                              | Dependabot                        | `.github/workflows/*.yml`・`.github/workflows/actions.lock`          | 入らない               |
-| mise 本体（mise-action の `with: version`）                            | Renovate                          | `.github/workflows/*.yml`                                            | 入らない               |
-| Go 本体                                                                | Renovate（minor・major は承認制） | `mise.toml`・`mise.lock`・3 つの `go.mod`（本体と `tools/` の 2 つ） | 入る（標準ライブラリ） |
-| TinyGo                                                                 | Renovate                          | `mise.toml`・`mise.lock`                                             | 入る                   |
-| `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`                        | Renovate                          | `go.mod`・`go.sum`                                                   | 入る                   |
-| `golang.org/x/tools`（`tools/tinygo-packages-driver`）                 | Renovate（承認制）                | `tools/tinygo-packages-driver/go.mod`・`go.sum`                      | 入らない               |
-| golangci-lint・lefthook・shellcheck・shfmt・actionlint・node・picotool | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない               |
-| cspell（`mise.toml` の `SPELL_SHA`）                                   | Renovate（自動でマージ）          | `mise.toml`                                                          | 入らない               |
-| govulncheck（`Makefile` の `GOVULNCHECK`）                             | 出さない（手で上げる）            | `Makefile`                                                           | 入らない               |
+| 依存                                                                   | PR を出すもの                                    | 変わるファイル                                                       | ファームウェアに入るか |
+| ---------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- | ---------------------- |
+| GitHub Actions（`uses:`）                                              | Dependabot                                       | `.github/workflows/*.yml`・`.github/workflows/actions.lock`          | 入らない               |
+| mise 本体（mise-action の `with: version`）                            | Renovate（patch は自動でマージ）                 | `.github/workflows/*.yml`                                            | 入らない               |
+| Go 本体                                                                | Renovate（minor・major は承認制）                | `mise.toml`・`mise.lock`・3 つの `go.mod`（本体と `tools/` の 2 つ） | 入る（標準ライブラリ） |
+| TinyGo                                                                 | Renovate                                         | `mise.toml`・`mise.lock`                                             | 入る                   |
+| `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`                        | Renovate                                         | `go.mod`・`go.sum`                                                   | 入る                   |
+| `golang.org/x/tools`（`tools/tinygo-packages-driver`）                 | Renovate（承認制、patch は承認後に自動でマージ） | `tools/tinygo-packages-driver/go.mod`・`go.sum`                      | 入らない               |
+| golangci-lint・lefthook・shellcheck・shfmt・actionlint・node・picotool | Renovate（patch は自動でマージ）                 | `mise.toml`・`mise.lock`                                             | 入らない               |
+| cspell（`mise.toml` の `SPELL_SHA`）                                   | Renovate（自動でマージ）                         | `mise.toml`                                                          | 入らない               |
+| govulncheck（`Makefile` の `GOVULNCHECK`）                             | 出さない（手で上げる）                           | `Makefile`                                                           | 入らない               |
 
 Renovate の PR は `go.sum` を揃えるときに間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
 上がったものはすべて確かめる
@@ -49,6 +49,20 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
   - 「main にないコミットです (compare: diverged)」などは一時的な失敗ではないので、Re-run せず、PR の `SPELL_SHA` が `tamachi-go/.github` の main のコミットかを見る
   - `timeout-minutes` の打ち切りは、[development.md](development.md#lint-とフック) と同じくログで止まった所を見て、取得の待ちで止まったときだけ Re-run する<br>
     新しい版の cspell が止まるようになったときに Re-run がたまたま通ると、Renovate が自動でマージしてしまう
+
+## 自動でマージする更新
+
+Renovate の patch の更新は、待ち期間のあとで PR が出て、ブランチのチェックがすべて通れば Renovate が自動でマージする（共通設定 `tamachi-go/.github` の `renovate-config.json`）<br>
+人が見るのは、次のどれかに当たる PR だけ
+
+- ファームウェアに入る依存（上の地図で「入る」のもの: Go 本体・TinyGo・`drivers`・`tinyfont`）<br>
+  CI がビルドしか見ず実機の確認が要るので、patch でも `renovate.json` で自動でマージしない
+- minor・major（グループの PR は、入っている更新が 1 つでも patch でなければ PR ごと人が見る）
+- 脆弱性の修正（待たずに出るので、勧告を人が見る、[待ち期間](#待ち期間サプライチェーン攻撃への備え)）
+- チェックが落ちたか終わらずに開いたまま残った PR<br>
+  Renovate は GitHub の auto-merge を使わず（`platformAutomerge: false`）、必須チェックでない govulncheck も含めてすべて通るまでマージしないので、[SPELL_SHA](#spell_sha) と同じく main の govulncheck が落ちている間は止まる
+
+自動でマージされた更新も、あとから見直すときはこの文書の観点で見る
 
 ## 既存が壊れないか・動作が変わらないか
 
@@ -83,7 +97,8 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
 
 | 更新                                   | 待ち期間 | 決めているところ                                                                     |
 | -------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
-| Renovate の更新（下の 4 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
+| Renovate の更新（下の 5 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
+| Renovate の node                       | 10 日    | 共通設定（`index.json` の公開日が配布より早いことがあるため）                        |
 | Renovate の Go モジュールの major      | 14 日    | `renovate.json`                                                                      |
 | Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
 | Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
