@@ -13,7 +13,7 @@ DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 DOCCHECK_SRC := tools/doccheck
 DOCCHECK     := $(BUILD_DIR)/tools/doccheck
-# shfmt の書き方は .editorconfig（タブでインデント）と既定（case の中の分岐は字下げしない、#!/bin/sh から POSIX と判定）で決める
+# shfmt の書き方は .editorconfig で決める（-ln・-p・-s・-i・-ci・-mn などのパーサー・プリンターのオプションを 1 つでも渡すと、書き方のプロパティを読まなくなるので渡さない）
 SH_FILES     := $(wildcard scripts/*.sh)
 
 # mise を有効化していないシェル（lefthook など）からでも固定バージョンのツールを使う
@@ -27,7 +27,7 @@ ON_PACKAGES = dirs=$$($(RUN) ./scripts/packages.sh $(1)) || exit 1; \
 
 .PHONY: help
 help: ## コマンド一覧を表示する
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*?## " } { printf "  %-10s %s\n", $$1, $$2 }'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*?## " } { printf "  %-14s %s\n", $$1, $$2 }'
 
 .PHONY: setup
 setup: ## ツールのインストールと Git フックの設定
@@ -108,6 +108,10 @@ fmt: ## gofmt / goimports / shfmt で整形する
 	cd $(DRIVER_SRC) && $(RUN) golangci-lint fmt ./...
 	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint fmt ./...
 	$(RUN) shfmt -w $(SH_FILES)
+
+.PHONY: shfmt-fallback
+shfmt-fallback: ## ユーザーの shfmt/editorconfig で shfmt の結果が変わらないかを確かめる（shfmt を上げたときに）
+	$(RUN) ./scripts/shfmt-fallback.sh
 
 # 中身は mise.toml の spell のタスク（SPELL_SHA を Renovate が上げられるよう mise.toml の 1 か所に置き、make からもそれを使う）
 # mise run がタスクの env と mise.toml のツールを入れて流すので、$(RUN) を挟まない

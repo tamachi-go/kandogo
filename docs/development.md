@@ -49,22 +49,23 @@ make help           # コマンド一覧
 
 ## make のターゲット
 
-| ターゲット  | 内容                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `setup`     | ツールのインストールと Git フックの設定                                                                                 |
-| `build`     | `build/<APP>.uf2` をビルドする（`APP=blink`）                                                                           |
-| `build-all` | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                            |
-| `flash`     | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                                   |
-| `monitor`   | シリアルモニタ                                                                                                          |
-| `log`       | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る                  |
-| `test`      | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる            |
-| `lint`      | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                              |
-| `doccheck`  | doccheck だけを流す（Markdown だけを変えたときに）                                                                      |
-| `vulncheck` | govulncheck で既知の脆弱性を探し、Go の版のずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
-| `fmt`       | gofmt / goimports / shfmt で整形する                                                                                    |
-| `spell`     | cspell でスペルチェックする（`SPELL_FILES` でファイルを指定）<br>辞書にない単語は `project-words.txt` に足す            |
-| `vscode`    | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                          |
-| `clean`     | ビルド成果物を消す                                                                                                      |
+| ターゲット       | 内容                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `setup`          | ツールのインストールと Git フックの設定                                                                                 |
+| `build`          | `build/<APP>.uf2` をビルドする（`APP=blink`）                                                                           |
+| `build-all`      | `cmd/` 以下のすべてをビルドする（CI と同じ）                                                                            |
+| `flash`          | ビルドして picotool で XIAO RP2040 に書き込む（`APP=blink`、`PORT=<シリアルポート>`）                                   |
+| `monitor`        | シリアルモニタ                                                                                                          |
+| `log`            | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る                  |
+| `test`           | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる            |
+| `lint`           | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt・actionlint                              |
+| `doccheck`       | doccheck だけを流す（Markdown だけを変えたときに）                                                                      |
+| `vulncheck`      | govulncheck で既知の脆弱性を探し、Go の版のずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
+| `fmt`            | gofmt / goimports / shfmt で整形する                                                                                    |
+| `shfmt-fallback` | ユーザーの `shfmt/editorconfig` で shfmt の結果が変わらないかを確かめる（[shfmt を上げたとき](#shfmt-を上げたとき)）    |
+| `spell`          | cspell でスペルチェックする（`SPELL_FILES` でファイルを指定）<br>辞書にない単語は `project-words.txt` に足す            |
+| `vscode`         | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                          |
+| `clean`          | ビルド成果物を消す                                                                                                      |
 
 - `APP=blink` などの変数は `make flash PORT=<シリアルポート>` のようにコマンドラインで渡したときだけ効く<br>
   同じ名前の環境変数（Web の開発環境の `PORT=3000` など）は拾わない
@@ -128,7 +129,7 @@ make help           # コマンド一覧
   - 本体の音（`internal/chime`）と画面の寸法（`internal/screen`）は、確認用プログラムも同じものを使う
   - 確認用プログラムが本体と違う値を意図して使うもの（ポーリングの間隔・LED の PWM・設定の誤りで止まったときの出し方など）は、それぞれの `cmd/` に置く
 - `scripts/`: Makefile から呼ぶスクリプト
-  - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出し、`vulncheck.sh` は `make vulncheck` の govulncheck を流して Go の版を確かめ、`vscode.sh` は VS Code の設定を作る
+  - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出し、`vulncheck.sh` は `make vulncheck` の govulncheck を流して Go の版を確かめ、`vscode.sh` は VS Code の設定を作り、`shfmt-fallback.sh` は `make shfmt-fallback` でユーザーの shfmt の設定に結果が左右されないかを確かめる
 - `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
 - `tools/spell.sh`: `make spell`（`mise run spell`）から呼ばれ、`tamachi-go/.github` の `SPELL_SHA` のコミットの `tools/_cspell` を取ってきて流す<br>
   取ってきたものは `XDG_CACHE_HOME`（なければホームの `.cache`）の下の `tamachi-go/cspell` に置き、リポジトリと worktree の間で共有する（`SPELL_CACHE_DIR` で変えられる）<br>
@@ -169,6 +170,32 @@ make help           # コマンド一覧
     TinyGo が新しい minor に対応していなければ承認できず、対応版が出るまで govulncheck は落ちたまま待つ<br>
     新しい版が一覧に出るのも、チェックや承認のあと PR が出るのも、Renovate が次に動いたとき（数時間かかることがある）
 - lint の方針は [conventions.md](conventions.md#lint)
+
+### shfmt を上げたとき
+
+- shfmt は、`.editorconfig` で決めていないプロパティを、ユーザーの設定ディレクトリ（macOS は `~/Library/Application Support`、Linux は `$XDG_CONFIG_HOME` かホームの `.config`）の `shfmt/editorconfig` から `root = true` を越えて埋める<br>
+  人によって `make fmt`・`make lint` の結果が変わらないよう、`.editorconfig` に shfmt が読むプロパティをすべて既定と同じ値で書いている
+- 上げたら、その版のタグの `cmd/shfmt/main.go` で次を見る（`cmd/shfmt/shfmt.1.scd` の EXAMPLES の EditorConfig の例は補助に見る）
+  - `propsOptions`・`propGet` が読むプロパティの増減と名前の付け替え
+    - 増えたら `.editorconfig` の `[*.sh]` に既定と同じ値で足す
+    - 名前が付け替わると新しい名前が先に引かれる（3.15.0 の `switch_case_indent` から `case_indent`、`shell_variant` から `language_dialect`）ので、旧名のままだとフォールバックの新しい名前に負ける
+  - ディレクトリを走査するときの `ignore` の判定がどのパスに当たるか
+    - いまはディレクトリの名前にもかかるので、`.editorconfig` の `[*]` に書いている
+  - `language_dialect` に書いた `shebang` がまだ読めない値のままか
+    - `auto` のように panic する値を書くと、`make shfmt-fallback` は panic を出して止まる
+    - `auto` と書くと panic するのが直っていれば `auto` に替える<br>
+      替えたら、`dialect.sh` のエラーの文言が `via -ln=auto` から `via EditorConfig` に変わって、`make shfmt-fallback` の既定との比較で落ちないかを見る
+- 確かめ方: `make shfmt-fallback` を流す（`scripts/shfmt-fallback.sh`）
+  - `./scripts/shfmt-fallback.sh` を素で流すと、PATH の shfmt が mise の shim（mise 本体への symlink）なら、HOME を差し替える前に止まる<br>
+    差し替えた HOME で shim を動かすと、`MISE_TRUSTED_CONFIG_PATHS` など HOME の外から `mise.toml` を信頼させているときは、mise が一時ディレクトリにツールを入れ直すため（`mise trust` の記録は HOME の下にあるので、ふつうは not trusted のエラーで終わる）<br>
+    mise 本体を `mise` 以外の名前で置いているときは見分けられない
+  - 全部のプロパティが効く試験用のスクリプトに、プロパティを 1 つずつ既定と違う値にしたフォールバックを置いてかけ、置かないときと出力・終了ステータスが同じかを見る<br>
+    `scripts/*.sh` には行をまたぐ `&&` や揃えの空白などがなく、プロパティが抜けても差が出ないことがあるので、`scripts/*.sh` にはかけない
+  - フォールバックを置かないときの結果が `root = true` だけの `.editorconfig`（shfmt の既定）と違っても落ちる
+  - 同じフォールバックで `root = true` だけの `.editorconfig` に差が出ないと、試験用のスクリプトがそのプロパティを試せていないとして落ちる
+  - 増えたプロパティや付け替わった名前は、スクリプトの `PROPS` の一覧と試験用のスクリプトにも足す
+  - 手で流すときは、`mise exec -- env HOME=<一時ディレクトリ> shfmt …` の順にする（`HOME=… mise exec` だと mise が一時ディレクトリにツールを入れ直し始める）<br>
+    Linux は `HOME` の代わりに `XDG_CONFIG_HOME` に絶対パスを渡す（相対パスだと shfmt は黙ってフォールバックを読まない）
 
 ## PR とコミット
 
