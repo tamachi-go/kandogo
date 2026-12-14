@@ -74,7 +74,7 @@ cspell の版の待ち期間とリリースノートは `tamachi-go/.github` で
 | Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ                                                                                                                                                          |
 | mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                          |
 | Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                             |
-| shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき)           |
+| shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
 | node              | cspell が求める node の版（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                  |
 
 ## 待ち期間（サプライチェーン攻撃への備え）

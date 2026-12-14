@@ -120,7 +120,7 @@ esac
 
 status=0
 if [ "$want_repo" != "$want_bare" ]; then
-	echo ".editorconfig の値が shfmt の既定と違います。[*] と [*.sh] の値を既定に戻してください。" >&2
+	echo ".editorconfig の値が shfmt の既定と違います。[*] と [*.sh] の値を既定に戻してください（shfmt を上げたなら、既定が変わっていないかも見てください）。" >&2
 	status=1
 fi
 
@@ -135,7 +135,7 @@ while IFS= read -r prop; do
 	cp "$home/xdg/shfmt/editorconfig" "$home/Library/Application Support/shfmt/editorconfig"
 	if [ "$(run "$tmp/bare" "$home")" = "$want_bare" ]; then
 		unread=$((unread + 1))
-		unread_msgs="$unread_msgs$prop: root = true だけの .editorconfig でも差が出ません。試験用のスクリプトがこのプロパティを試せているか見てください。
+		unread_msgs="$unread_msgs$prop: root = true だけの .editorconfig でも差が出ません。試験用のスクリプトがこのプロパティを試せているか、shfmt が読まなくなった名前や既定と同じ値になっていないかを見てください。
 "
 	fi
 	if [ "$(run "$tmp/repo" "$home")" != "$want_repo" ]; then
