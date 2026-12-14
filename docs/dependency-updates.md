@@ -65,6 +65,8 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
 - 脆弱性の修正（待たずに出るので、勧告を人が見る、[待ち期間](#待ち期間サプライチェーン攻撃への備え)）
 - チェックが落ちたか終わらずに開いたまま残った PR<br>
   Renovate は GitHub の auto-merge を使わず（`platformAutomerge: false`）、必須チェックでない govulncheck も含めてすべて通るまでマージしないので、[SPELL_SHA](#spell_sha) と同じく main の govulncheck が落ちている間は止まる
+- PR の本文の `**Automerge**:` が `Disabled because a matching PR was automerged previously.` の PR（前に同じ版が自動でマージされたもの）
+- `**Automerge**:` が `Enabled.` なのに、チェックがすべて通ってから 6 時間ほど過ぎても開いている PR（人が push したなどで Renovate が自動でマージしない、Renovate はおよそ 4 時間ごとに動く）
 
 自動でマージされた更新も、あとから見直すときはこの文書の観点で見る
 
@@ -115,9 +117,9 @@ Renovate の patch の更新は、待ち期間のあとで PR が出て、ブラ
   Renovate の PR は `renovate/stability-days` のチェックも見る
 - 公開日の調べ方は下の表
 - node は 10 日待つ<br>
-  Renovate が公開日に使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、実際の配布より最大 2 日ほど早い（2026 年のセキュリティリリースで 0.30〜2.04 日）<br>
-  10 日は LTS の版を前提にしている（2023 年以降の LTS で `date` から配布物の `Last-Modified` まで最大約 2 日、GitHub のリリースの `publishedAt` まで最大約 2.9 日、LTS でない v20.6.0 は約 10 日）<br>
-  `mise.toml` の node には LTS に限る設定がないので、node は LTS の版に保つ（LTS でない版に上げる major は承認しない、上げてしまうとその後の patch は 10 日の前提の外になる）
+  Renovate が公開日に使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、LTS の版では実際の配布より最大 2 日ほど早い（2026 年のセキュリティリリース 23 件で 0.13〜2.04 日、2023 年以降の LTS で `date` から配布物の `Last-Modified` まで最大約 2 日、GitHub のリリースの `publishedAt` まで最大約 2.9 日）<br>
+  LTS でない版では差がもっと大きいことがある（v20.6.0 で約 10 日）ので、10 日は LTS の版を前提にしている<br>
+  Renovate は今の版が LTS なら LTS の版にしか上げない（`node-version` データソースが LTS でない版を不安定な版とし、`ignoreUnstable` が既定で `true`）ので、前提の外になるのは手で `mise.toml` の node を LTS でない版にしたときだけ
 - Go 本体は待ち期間を置かずに入れてよい<br>
   公式（go.dev）が出していて、配布物が公式のものと同じかを `mise.lock` のチェックサムで確かめられるため<br>
   チェックサムでわかるのは配布元から改ざんされていないことだけで、公式の配布そのものに混ぜられたものは見つけられず、待ち期間の代わりにはならないが、Go 本体はそれを受け入れる<br>
