@@ -43,10 +43,10 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 
 - 作業は小さく分けて、それぞれ PR にする
   - PR を出すために作るブランチは種類から始める（例: `fix/heating_timeout`）
-    - 種類は下のコミットの種類と同じで、ケース（`case/`）だけを変えるときは `case/...` も使う
+    - 種類は下のコミットの種類と同じで、`case/` の下の部品を変える PR は、合わせて直す docs を含めて種類を `case` にする
     - 種類の後ろは小文字の英字と数字の単語を `_` でつなぐ snake_case で書く
-    - 版の `.` や名前の中の `-`（`golangci-lint` など）も `_` にする（例: `chore/tinygo_0_40`）
-    - Renovate・Dependabot のように、ボットが作って PR まで出すブランチは対象外
+    - 英字と数字以外の記号（`.`・`-`・`/` など）は `_` にし、大文字は小文字にする（例: `chore/tinygo_0_40`・`feat/read_ds18b20`）
+    - 依存を更新するボット（Renovate・Dependabot）が作るブランチは対象外
 - コミットのメッセージと PR のタイトルは日本語の Conventional Commits（例: `fix: 「上がらない」判定を出力ほぼ全開のときだけにする`）
   - 種類は `feat` / `fix` / `docs` / `test` / `refactor` / `chore` / `ci`
 - PR の本文は「## 概要」「## 補足」の日本語
