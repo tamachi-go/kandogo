@@ -43,6 +43,7 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 
 - 作業は小さく分けて、それぞれ PR にする
   - ブランチは `feat/...`・`fix/...`・`docs/...`・`chore/...` のように種類から始める
+    - 種類の後ろは単語を `_` でつなぐ snake_case で書く（例: `fix/heating_timeout`）
 - コミットのメッセージと PR のタイトルは日本語の Conventional Commits（例: `fix: 「上がらない」判定を出力ほぼ全開のときだけにする`）
   - 種類は `feat` / `fix` / `docs` / `test` / `refactor` / `chore` / `ci`
 - PR の本文は「## 概要」「## 補足」の日本語
