@@ -38,10 +38,10 @@ const (
 	levelWarn = "warn"
 	// readError 温度が読めなかったときの値
 	readError = "err"
-	// tenth 経過時間を出す刻み
-	tenth = 100 * time.Millisecond
-	// tenthsPerSecond 1 秒あたりの tenth の数
-	tenthsPerSecond = int64(time.Second / tenth)
+	// uptimeStep 経過時間を出す刻み（0.1 秒）
+	uptimeStep = 100 * time.Millisecond
+	// stepsPerSecond 1 秒あたりの uptimeStep の数
+	stepsPerSecond = int64(time.Second / uptimeStep)
 	// gateOn / gateOff ゲートの状態の値（グラフにそのまま描けるよう数字にする）
 	gateOn  = "1"
 	gateOff = "0"
@@ -157,8 +157,8 @@ func needsQuote(v string) bool {
 
 // seconds d を "12.3" のような小数 1 桁の秒にする（負の値は 0 にする）
 func seconds(d time.Duration) string {
-	tenths := int64(max(d, 0) / tenth)
-	return strconv.FormatInt(tenths/tenthsPerSecond, decimal) + "." + strconv.FormatInt(tenths%tenthsPerSecond, decimal)
+	steps := int64(max(d, 0) / uptimeStep)
+	return strconv.FormatInt(steps/stepsPerSecond, decimal) + "." + strconv.FormatInt(steps%stepsPerSecond, decimal)
 }
 
 // reading 読めた温度は小数 1 桁の ℃ に、読めなかったら readError にする
