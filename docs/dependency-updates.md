@@ -170,7 +170,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る<br>
     golangci-lint の patch は自動でマージされて人が気づかないことがあるが、x/tools は承認制なので、次に承認するときに見れば害は小さい
   - golangci-lint をビルドした Go と `mise.toml` の Go: revive は golangci-lint の型の情報を使わず、`mise.toml` の Go が出すエクスポートデータを golangci-lint をビルドした Go の `go/importer` で読み直し、読めなくてもエラーを出さない<br>
-    ビルドした Go が古く、その間でエクスポートデータの形式が変わっていると、型を使う規則（`time-naming`・`var-declaration`・`unexported-return` など）が黙って何も出さない<br>
+    ビルドした Go が古く、その間でエクスポートデータの形式が変わっていると、型を使う規則のうち `time-naming`・`unexported-return`・`context-keys-type` と、`var-declaration` の型が要る検出（`var x int = 5` など）が黙って何も出さない<br>
+    `errorf` と、`var-declaration` のゼロ値の `= 0` の検出は出るので、指摘が出ていても効いているとは限らない<br>
     形式は 1.27.2 で変わった<br>
     例えば 1.27.0 でビルドした golangci-lint 2.15.0 は、1.27.5 のエクスポートデータを読めなかった<br>
     `var-declaration`・`unexported-return` はほかの linter に代わりがない<br>
