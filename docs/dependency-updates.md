@@ -190,7 +190,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
       その golangci-lint は、直近では Go の公開と同じ日から 2 日後に出ている（1.25 は 2 日後、1.26・1.27 は同じ日）<br>
       その golangci-lint は、配布元の確認をすれば待ち期間を待たずに入れてよい（[待ち期間](#待ち期間サプライチェーン攻撃への備え)）<br>
       Dependency Dashboard の Pending Status Checks にあるその更新にチェックを入れると、Renovate が次に動いたときに、待ち期間と曜日を待たずに PR が出る<br>
-      その PR の `renovate/stability-days` は pending のまま残り、Renovate はチェックが通るまで自動でマージしないので、手でマージする<br>
+      その golangci-lint は v2.13.0 のように minor の版で出て、Renovate が自動でマージするのは patch だけなので（[自動でマージする更新](#自動でマージする更新)）、PR は手でマージする<br>
+      その PR の `renovate/stability-days` は pending のまま残る<br>
       手で先に承認して Go の PR が先に出ていたときは、main に追いつかせてから通す<br>
       追いつかせるのは Renovate の rebase で、されなければ PR の本文の rebase のチェックボックスを入れる
     - golangci-lint を上げる PR: patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
