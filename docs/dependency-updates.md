@@ -144,7 +144,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
   この確かめは人が見る PR にしか働かない<br>
   patch は人を通らずに自動でマージされるので、設定の誤りで待ち期間より早く出ても止まらない
 - 新しい Go の minor でビルドされた golangci-lint は、Go の minor を入れるのに要るので、待ち期間を待たずに入れてよい（出し方は [ビルドの整合性](#ビルドの整合性) の Go の minor）<br>
-  当たるかはリリースノートの `goX.Y support` で見て、下の配布元の確認のあとで `go version "$(mise -C <リポジトリ> which golangci-lint)"` でビルドした Go も見る<br>
+  当たるかはリリースノートの `goX.Y support` で見て、下の配布元の確認のあとで `mise -C <リポジトリ> install golangci-lint && go version "$(mise -C <リポジトリ> which golangci-lint)"` でビルドした Go も見る<br>
   配布元の確認はする: GitHub のリリースが `golangci/golangci-lint` のもので、`mise.lock` の `[[tools.golangci-lint]]` のすべての `platforms.*` の `url` がそのリリースの配布物を指し、`checksum` の `sha256:` の後ろがリリースの `golangci-lint-<版>-checksums.txt`（`gh release download v<版> -R golangci/golangci-lint -p '*-checksums.txt' -O -`）の値と一致すること<br>
   `checksums.txt` は同じリリースの中身なので、わかるのは `mise.lock` とリリースが食い違わないことだけで、待ち期間の代わりにはならないが、Go 本体と同じくそれを受け入れる
 - 人が見る PR では、待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る（Go 本体は上の `mise.lock` の確認、上の golangci-lint は配布元の確認が済めばよい）<br>
@@ -190,7 +190,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
       その golangci-lint は、直近では Go の公開と同じ日から 2 日後に出ている（1.25 は 2 日後、1.26・1.27 は同じ日）<br>
       その golangci-lint は、配布元の確認をすれば待ち期間を待たずに入れてよい（[待ち期間](#待ち期間サプライチェーン攻撃への備え)）<br>
       Dependency Dashboard の Pending Status Checks にあるその更新にチェックを入れると、Renovate が次に動いたときに、待ち期間と曜日を待たずに PR が出る<br>
-      その PR の `renovate/stability-days` は pending のまま残り、Renovate は自動でマージしないので、手でマージする<br>
+      その PR の `renovate/stability-days` は pending のまま残り、Renovate はチェックが通るまで自動でマージしないので、手でマージする<br>
       手で先に承認して Go の PR が先に出ていたときは、main に追いつかせてから通す<br>
       追いつかせるのは Renovate の rebase で、されなければ PR の本文の rebase のチェックボックスを入れる
     - golangci-lint を上げる PR: patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
