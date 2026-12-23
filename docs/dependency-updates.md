@@ -158,7 +158,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 - lock が更新に追いついているか（下の表）
 - 版を合わせる組:
   - TinyGo と Go: TinyGo のリリースノートにある対応する Go の版に、`mise.toml` と `go.mod` の Go が入っているか<br>
-    Go の minor・major は、TinyGo の対応を確かめてから Dependency Dashboard で承認する<br>
+    Go の minor・major は、TinyGo と golangci-lint（下の golangci-lint をビルドした Go の項）の対応を確かめてから Dependency Dashboard で承認する<br>
     Go モジュールの更新が `go.mod` の `go` ディレクティブや `toolchain` 行を上げるときも、TinyGo の対応する範囲を超えないか見る
   - drivers・tinyfont と TinyGo: リリースノートにある必要な TinyGo の版を、`mise.toml` の TinyGo が満たしているか
   - `golang.org/x/tools` と golangci-lint: `tools/tinygo-packages-driver` の x/tools は golangci-lint の `go.mod` にある版より新しくできない（`gh api 'repos/golangci/golangci-lint/contents/go.mod?ref=v<版>' --jq .content | base64 -d | grep -E '^\s*golang.org/x/tools '`）<br>
@@ -173,11 +173,16 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     `go version` はビルドの情報を読むだけなので、`go` は PATH のどの版でもよい<br>
     名前を付けない `mise install` と `mise exec` は、その `mise.toml` で入っていないツールをすべて入れ、`mise exec` は動かしもする<br>
     新しい版の golangci-lint は、入れるのも[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでから（golangci-lint の PR で増えた指摘は CI に出るので、待ってから見れば足りる）
-    - Go を上げる PR: golangci-lint は今の版なので、main と PR のブランチの両方で確かめる手順を流し、main では効くのに PR では効かないときは、手順で効くと確かめられる golangci-lint が出るまで待つ<br>
-      その golangci-lint が出たら、その golangci-lint を上げる PR を先にマージし、Go の PR を main に追いつかせて（Renovate が rebase する）から流す<br>
-      脆弱性の修正（`security` ラベルの PR や、[development.md](development.md#lint-とフック) の govulncheck が落ちて Go を急いで上げるとき）は待たずに入れ、効かなくなることを PR に書く<br>
-      main でも効かないときは、前から効いておらず、この PR で悪くはならないので、Go の PR は進めてよい<br>
-      効く golangci-lint が出たら上げて直す
+    - Go の patch を上げる PR: golangci-lint を待たずに入れる<br>
+      golangci-lint は Go の patch ごとには作り直されないので、型を使う規則が黙って効かない間があり得る（CI は落ちない）<br>
+      例えば 2.13.2〜2.15.0 はどれも 1.27.0 でビルドされ、1.27.2 以降でビルドされた最初の版の 2.16.0 は、1.27.2 の約 2 か月後に出た<br>
+      気になるときは main と PR のブランチの両方で確かめる手順を流し、PR のブランチで新しく効かなくなったら、そのことを PR のコメントに書く（Renovate は PR の本文を処理し直すたびに置き換えるので、本文には書かない）<br>
+      PR のブランチで流すと新しい Go が入るので、[待ち期間](#待ち期間サプライチェーン攻撃への備え)の Go 本体の `mise.lock` の確認のあとにする<br>
+      golangci-lint が追いついたら、出た指摘を直す
+    - Go の minor を上げる PR: golangci-lint は、ビルドした Go より新しい minor を `go.mod` で狙うと `can't load config: the Go language version (go1.27) used to build golangci-lint is lower than the targeted Go version (1.28.0)` で落ちる（終了コードは 3）<br>
+      `make lint` が落ちるので、新しい minor でビルドされた golangci-lint の PR を先にマージし、Go の PR を main に追いつかせてから通す<br>
+      追いつかせるのは Renovate の rebase で、されなければ PR の本文の rebase のチェックボックスを入れる<br>
+      その golangci-lint は、直近では Go の公開と同じ日から 2 日後に出ている（1.25 は 2 日後、1.26・1.27 は同じ日）
     - golangci-lint を上げる PR: revive の指摘が増えたのは、ビルドした Go が新しくなって型を読めるようになったせいのことがある<br>
       golangci-lint の patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
   - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか<br>
