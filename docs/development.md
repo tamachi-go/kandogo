@@ -168,8 +168,9 @@ make help           # コマンド一覧
     `go` の PR は自動ではマージしないので、出たら [dependency-updates.md](dependency-updates.md) の観点で見て手でマージする<br>
     勧告のように PR の版でも同じく落ちる原因のときは、govulncheck が落ちている間に CI が流れた `SPELL_SHA` の PR も落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）<br>
     急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる<br>
-    patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、TinyGo と golangci-lint の対応を確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go、golangci-lint をビルドした Go）<br>
-    TinyGo か golangci-lint が新しい minor に対応していなければ承認できず、対応版が出るまで govulncheck は落ちたまま待つ<br>
+    patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、TinyGo が対応していることと、新しい minor でビルドされた golangci-lint を先にマージしたことを確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go、golangci-lint をビルドした Go）<br>
+    その golangci-lint は待ち期間を待たずに入れてよい（同じ所）<br>
+    TinyGo の対応版か、新しい minor でビルドされた golangci-lint のリリースが出ていなければ承認できず、出るまで govulncheck は落ちたまま待つ<br>
     新しい版が一覧に出るのも、チェックや承認のあと PR が出るのも、Renovate が次に動いたとき（数時間かかることがある）
 - lint の方針は [conventions.md](conventions.md#lint)
 
