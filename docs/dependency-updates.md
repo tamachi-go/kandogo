@@ -95,10 +95,10 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 
 | 依存              | 見るところ                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止、増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）、直し方はコードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する<br>revive の指摘が増えたのは、ビルドした Go が新しくなって型を読めるようになったせいのこともある（[ビルドの整合性](#ビルドの整合性)）                                                                                                                   |
+| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止、増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）、直し方はコードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する<br>revive の指摘が増えたときは、ビルドした Go も見る（[ビルドの整合性](#ビルドの整合性)）                                                                                                                                                               |
 | TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go の版<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                                 |
 | drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                                             |
-| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ<br>golangci-lint をビルドした Go より新しくすると、revive の型を使う規則が黙って効かなくなることがある（[ビルドの整合性](#ビルドの整合性)）                                                                                                                                                                                                                                                                      |
+| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ<br>golangci-lint をビルドした Go より新しくなるか（[ビルドの整合性](#ビルドの整合性)）                                                                                                                                                                                                                                                                                                                           |
 | mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                                                                                                                                                                                                                                                                                  |
 | Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                                                                                                                                                                                                                                                                                     |
 | shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>名前の付け替えは minor（3.15.0）で起きた、patch は自動でマージされるので、patch で起きたらあとで気づいて直す<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
@@ -165,11 +165,15 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る<br>
     golangci-lint の patch は自動でマージされて人が気づかないことがあるが、x/tools は承認制なので、次に承認するときに見れば害は小さい
   - golangci-lint をビルドした Go と `mise.toml` の Go: revive は golangci-lint の型の情報を使わず、`mise.toml` の Go が出すエクスポートデータを golangci-lint をビルドした Go の `go/importer` で読み直し、読めなくてもエラーを出さない<br>
-    ビルドした Go が古く、その間でエクスポートデータの形式が変わっていると（1.27.2 から、1.27.0 でビルドした 2.15.0 は 1.27.5 のものを読めない）、`time-naming` など型を使う規則が黙って何も出さない<br>
-    golangci-lint を上げて revive の指摘が増えたのは、これが直ったせいのことがあり、Go を上げる PR では、ビルドした Go を越えるとこれが起き得る<br>
-    ビルドした Go は `go version "$(mise which golangci-lint)"`（動かさずに読める）か `golangci-lint version` の `built with` で見る<br>
-    `mise.toml` の Go より古ければ、`go.mod` と `var timeoutSecs = 5 * time.Second` だけのパッケージを、リポジトリの Go と golangci-lint（`mise -C <リポジトリ> exec --`）で `golangci-lint run --no-config --default=none -E revive` にかけ、`time-naming` が出るかで効くかを見る<br>
-    手元で Go だけを切り替えて確かめるときは、空のディレクトリを `GOLANGCI_LINT_CACHE` に渡す（キャッシュの鍵に `go.mod` の中身は入るが Go の版は入らないので、`go.mod` が同じだと前の結果が出る、CI にはこのキャッシュはない）
+    ビルドした Go が古く、その間でエクスポートデータの形式が変わっていると、型を使う規則（`time-naming`・`var-declaration`・`unexported-return` など）が黙って何も出さない<br>
+    形式は 1.27.2 で変わった<br>
+    例えば 1.27.0 でビルドした golangci-lint 2.15.0 は、1.27.5 のエクスポートデータを読めなかった<br>
+    `var-declaration`・`unexported-return` はほかの linter に代わりがない<br>
+    ビルドした Go は `mise exec -- golangci-lint version` の `built with` で見て、`mise.toml` の Go より古ければ [revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)
+    - Go を上げる PR: 効かなくなるなら、その Go 以降でビルドされた golangci-lint が出るまで待つ<br>
+      脆弱性の修正（`security` ラベルの PR や、[development.md](development.md#lint-とフック) の govulncheck が落ちて Go を急いで上げるとき）は待たずに入れ、効かなくなることを PR に書く
+    - golangci-lint を上げる PR: revive の指摘が増えたのは、ビルドした Go が新しくなって型を読めるようになったせいのことがある<br>
+      新しい版を手元で動かして確かめるのは、[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでから
   - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか<br>
     mise 本体の patch は自動でマージされて人が気づかないことがあるが、手元の mise が古くても `mise lock` が落ちて気づくとは限らない（patch の差では落ちないことがある）、lock の形式が変わるのはまれなので害は小さい
 - `make build-all` が通り、ファームウェアのサイズが大きく変わっていないか: main と PR のブランチでそれぞれ `make build-all` して `build/*.uf2` の大きさを比べる<br>
@@ -200,6 +204,44 @@ PR のブランチで手元で直してコミットする<br>
   - `go` ディレクティブが変わった
   - `go mod tidy` が `finding module for package` を出した（import されているのに require がないパッケージを探し、最新の版を `// indirect` で足す、パスが変わる major なら元のパスが残っている印）
 - `finding module for package` が出ていなければ、新しく依存の木に入ったモジュールの `// indirect` は依存が求める最小の版で足されるので、止めなくてよい
+
+### revive の型を使う規則が効くかを確かめる
+
+空のディレクトリに次の 2 つのファイルを置く<br>
+doc コメントを書かないのは、型を使わない `package-comments` を必ず出させるため<br>
+`go` 行は確かめる Go の版以下にする（新しいと、下の `GOTOOLCHAIN=local` で `go vet` が落ちる）
+
+`go.mod`:
+
+```text
+module probe
+
+go 1.27.0
+```
+
+`probe.go`:
+
+```go
+package probe
+
+import "time"
+
+var timeoutSecs = 5 * time.Second
+```
+
+確かめる版のリポジトリ（main か PR のブランチ）のルートで流す<br>
+`GOTOOLCHAIN=local` は、`go` 行が新しいときに黙って別の Go に切り替わらないようにするため<br>
+キャッシュは毎回新しい空のディレクトリにする<br>
+`GOLANGCI_LINT_CACHE` の鍵に `go.mod` の中身は入るが Go の版は入らないので、使い回すと前の結果が出る（CI にはこのキャッシュはない）<br>
+値が空だと黙って既定のキャッシュを使うので、`mktemp` と `&&` でつなぐ
+
+```sh
+mise exec -- sh -c 'cd "$1" && export GOTOOLCHAIN=local && go vet ./... && c="$(mktemp -d)" && GOLANGCI_LINT_CACHE="$c" golangci-lint run --no-config --default=none -E revive ./...' sh <置いたディレクトリ>
+```
+
+- `package-comments` と `time-naming` が出る: 効いている
+- `package-comments` だけが出る: 効いていない
+- どちらも出ないか、`go vet` が落ちる: 手順の誤り
 
 ## 結論の出し方
 
