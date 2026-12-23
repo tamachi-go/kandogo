@@ -169,13 +169,15 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     形式は 1.27.2 で変わった<br>
     例えば 1.27.0 でビルドした golangci-lint 2.15.0 は、1.27.5 のエクスポートデータを読めなかった<br>
     `var-declaration`・`unexported-return` はほかの linter に代わりがない<br>
-    ビルドした Go は `mise -C <リポジトリ> install golangci-lint && go version "$(mise -C <リポジトリ> which golangci-lint)"`（golangci-lint は動かさない、ビルドの情報を読むだけなので `go` は PATH のどの版でもよい）で見て、`mise.toml` の Go より古ければ [revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)<br>
+    ビルドした Go は `mise -C <リポジトリ> install golangci-lint && go version "$(mise -C <リポジトリ> which golangci-lint)"`（golangci-lint は動かさない）で見て、`mise.toml` の Go より古ければ [revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)<br>
+    `go version` はビルドの情報を読むだけなので、`go` は PATH のどの版でもよい<br>
     名前を付けない `mise install` と `mise exec` は、その `mise.toml` で入っていないツールをすべて入れ、`mise exec` は動かしもする<br>
     新しい版の golangci-lint は、入れるのも[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでから（golangci-lint の PR で増えた指摘は CI に出るので、待ってから見れば足りる）
     - Go を上げる PR: golangci-lint は今の版なので、main と PR のブランチの両方で確かめる手順を流し、main では効くのに PR では効かないときは、手順で効くと確かめられる golangci-lint が出るまで待つ<br>
-      その golangci-lint が出たら、その PR を先にマージし、Go の PR を main に追いつかせて（Renovate が rebase する）から流す<br>
-      main でも効かないときは、前からでこの PR で悪くならないので Go の PR は進めてよく、効く golangci-lint が出たら上げて直す<br>
-      脆弱性の修正（`security` ラベルの PR や、[development.md](development.md#lint-とフック) の govulncheck が落ちて Go を急いで上げるとき）は待たずに入れ、効かなくなることを PR に書く
+      その golangci-lint が出たら、その golangci-lint を上げる PR を先にマージし、Go の PR を main に追いつかせて（Renovate が rebase する）から流す<br>
+      脆弱性の修正（`security` ラベルの PR や、[development.md](development.md#lint-とフック) の govulncheck が落ちて Go を急いで上げるとき）は待たずに入れ、効かなくなることを PR に書く<br>
+      main でも効かないときは、前から効いておらず、この PR で悪くはならないので、Go の PR は進めてよい<br>
+      効く golangci-lint が出たら上げて直す
     - golangci-lint を上げる PR: revive の指摘が増えたのは、ビルドした Go が新しくなって型を読めるようになったせいのことがある<br>
       golangci-lint の patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
   - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか<br>
