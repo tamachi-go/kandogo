@@ -169,11 +169,13 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     形式は 1.27.2 で変わった<br>
     例えば 1.27.0 でビルドした golangci-lint 2.15.0 は、1.27.5 のエクスポートデータを読めなかった<br>
     `var-declaration`・`unexported-return` はほかの linter に代わりがない<br>
-    ビルドした Go は `mise exec -- golangci-lint version` の `built with` で見て、`mise.toml` の Go より古ければ [revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)
-    - Go を上げる PR: 効かなくなるなら、その Go 以降でビルドされた golangci-lint が出るまで待つ<br>
+    ビルドした Go は、見る版のブランチのルートで `mise install golangci-lint` で入れるだけにして、`go version "$(mise which golangci-lint)"`（動かさずに読める）で見る<br>
+    `mise.toml` の Go より古ければ [revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)<br>
+    `mise exec` は入っていない版を入れて動かすので、新しい版の golangci-lint で `mise exec` や確かめる手順を流すのは、[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでから
+    - Go を上げる PR: 効かなくなるなら、確かめる手順で効くと確かめられる golangci-lint が出るまで待つ<br>
       脆弱性の修正（`security` ラベルの PR や、[development.md](development.md#lint-とフック) の govulncheck が落ちて Go を急いで上げるとき）は待たずに入れ、効かなくなることを PR に書く
     - golangci-lint を上げる PR: revive の指摘が増えたのは、ビルドした Go が新しくなって型を読めるようになったせいのことがある<br>
-      新しい版を手元で動かして確かめるのは、[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでから
+      golangci-lint の patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
   - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか<br>
     mise 本体の patch は自動でマージされて人が気づかないことがあるが、手元の mise が古くても `mise lock` が落ちて気づくとは限らない（patch の差では落ちないことがある）、lock の形式が変わるのはまれなので害は小さい
 - `make build-all` が通り、ファームウェアのサイズが大きく変わっていないか: main と PR のブランチでそれぞれ `make build-all` して `build/*.uf2` の大きさを比べる<br>
@@ -229,19 +231,23 @@ import "time"
 var timeoutSecs = 5 * time.Second
 ```
 
-確かめる版のリポジトリ（main か PR のブランチ）のルートで流す<br>
+確かめる版のリポジトリ（main か PR のブランチ）を `-C` に渡す（mise の設定がない所で流すと、PATH の別の go・golangci-lint が使われる）<br>
+置いたディレクトリは絶対パスで渡す（相対パスは `-C` のリポジトリから解決される）<br>
+最初に出る `go version` と `golangci-lint version` が、そのリポジトリの `mise.toml` の版と合っているかを見る<br>
 `GOTOOLCHAIN=local` は、`go` 行が新しいときに黙って別の Go に切り替わらないようにするため<br>
 キャッシュは毎回新しい空のディレクトリにする<br>
 `GOLANGCI_LINT_CACHE` の鍵に `go.mod` の中身は入るが Go の版は入らないので、使い回すと前の結果が出る（CI にはこのキャッシュはない）<br>
 値が空だと黙って既定のキャッシュを使うので、`mktemp` と `&&` でつなぐ
 
 ```sh
-mise exec -- sh -c 'cd "$1" && export GOTOOLCHAIN=local && go vet ./... && c="$(mktemp -d)" && GOLANGCI_LINT_CACHE="$c" golangci-lint run --no-config --default=none -E revive ./...' sh <置いたディレクトリ>
+mise -C <リポジトリ> exec -- sh -c 'cd "$1" && export GOTOOLCHAIN=local && go version && golangci-lint version && go vet ./... && c="$(mktemp -d)" && GOLANGCI_LINT_CACHE="$c" golangci-lint run --no-config --default=none -E revive ./...' sh <置いたディレクトリの絶対パス>
 ```
+
+終了コードは指摘があると 1 になるので見ない
 
 - `package-comments` と `time-naming` が出る: 効いている
 - `package-comments` だけが出る: 効いていない
-- どちらも出ないか、`go vet` が落ちる: 手順の誤り
+- `package-comments` が出ない（`go vet` が落ちたときも）: 手順の誤り
 
 ## 結論の出し方
 
