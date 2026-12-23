@@ -122,7 +122,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 
 - 確かめ方: 先の版の公開日と、PR の先頭のコミットの日時（`gh pr view <番号> --json commits --jq '.commits[-1].committedDate'`）または今日との差が待ち期間以上か<br>
   PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）<br>
-  Renovate の PR は `renovate/stability-days` のチェックも見る（下の golangci-lint の例外の PR では pending のまま）
+  Renovate の PR は `renovate/stability-days` のチェックも見る（下の golangci-lint の例外で待ち期間の中に出させた PR では pending のまま）
 - 公開日の調べ方は下の表
 - node は 10 日待つ<br>
   Renovate が公開日に使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、LTS の版では実際の配布より最大 2 日ほど早い（2026 年のセキュリティリリースのうち LTS の 18 件で 0.13〜2.04 日、2023 年以降の LTS で `date` から配布物の `Last-Modified` まで最大約 2 日、GitHub のリリースの `publishedAt` まで最大約 2.9 日）<br>
@@ -170,7 +170,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る<br>
     golangci-lint の patch は自動でマージされて人が気づかないことがあるが、x/tools は承認制なので、次に承認するときに見れば害は小さい
   - golangci-lint をビルドした Go と `mise.toml` の Go: revive は golangci-lint の型の情報を使わず、`mise.toml` の Go が出すエクスポートデータを golangci-lint をビルドした Go の `go/importer` で読み直し、読めなくてもエラーを出さない<br>
-    ビルドした Go が古く、その間でエクスポートデータの形式が変わっていると、型を使う規則（`time-naming`・`var-declaration`・`unexported-return` など）が黙って何も出さない<br>
+    ビルドした Go が古く、その間でエクスポートデータの形式が変わっていると、型を使う規則のうち `time-naming`・`unexported-return`・`context-keys-type` と、`var-declaration` の型が要る検出（`var x int = 5` など）が黙って何も出さない<br>
+    `errorf` と、`var-declaration` のゼロ値の `= 0` の検出は出るので、指摘が出ていても効いているとは限らない<br>
     形式は 1.27.2 で変わった<br>
     例えば 1.27.0 でビルドした golangci-lint 2.15.0 は、1.27.5 のエクスポートデータを読めなかった<br>
     `var-declaration`・`unexported-return` はほかの linter に代わりがない<br>
@@ -189,9 +190,10 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
       `make lint` が落ちるので、新しい minor でビルドされた golangci-lint がリリースされたら、その golangci-lint の PR を先にマージし、そのあとで Go の minor を Dependency Dashboard で承認して、Go の PR を通す<br>
       その golangci-lint は、直近では Go の公開と同じ日から 2 日後に出ている（1.25 は 2 日後、1.26・1.27 は同じ日）<br>
       その golangci-lint は、配布元の確認をすれば待ち期間を待たずに入れてよい（[待ち期間](#待ち期間サプライチェーン攻撃への備え)）<br>
-      Dependency Dashboard の Pending Status Checks にあるその更新にチェックを入れると、Renovate が次に動いたときに、待ち期間と曜日を待たずに PR が出る<br>
+      Dependency Dashboard でその更新は、待ち期間の中なら曜日に関係なく Pending Status Checks に、待ち期間が過ぎて曜日（共通設定の `schedule`、月曜）の外なら Awaiting Schedule に並ぶ<br>
+      どちらでもチェックを入れると、Renovate が次に動いたときに、待ち期間と曜日を待たずに PR が出る<br>
       その golangci-lint は v2.13.0 のように minor の版で出て、Renovate が自動でマージするのは patch だけなので（[自動でマージする更新](#自動でマージする更新)）、PR は手でマージする<br>
-      その PR の `renovate/stability-days` は pending のまま残る<br>
+      待ち期間の中で出させた PR の `renovate/stability-days` は pending のまま残る<br>
       手で先に承認して Go の PR が先に出ていたときは、main に追いつかせてから通す<br>
       追いつかせるのは Renovate の rebase で、されなければ PR の本文の rebase のチェックボックスを入れる
     - golangci-lint を上げる PR: patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
