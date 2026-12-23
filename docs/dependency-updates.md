@@ -108,20 +108,21 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 
 公開されたばかりの版は、乗っ取りで混ぜられたものが見つかる前かもしれないので、決めた期間を待ってから入れる
 
-| 更新                                   | 待ち期間 | 決めているところ                                                                     |
-| -------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
-| Renovate の更新（下の 5 つ以外）       | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
-| Renovate の node                       | 10 日    | 共通設定（下の node の項）                                                           |
-| Renovate の Go モジュールの major      | 14 日    | `renovate.json`                                                                      |
-| Renovate の Go 本体（`go` のグループ） | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
-| Renovate の脆弱性の修正                | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
-| Renovate の `SPELL_SHA`                | 待たない | 共通設定（[SPELL_SHA](#spell_sha)）                                                  |
-| Dependabot の Actions                  | 7 日     | `.github/dependabot.yml` の `cooldown`（脆弱性の修正も待つので、急ぐなら手で上げる） |
-| govulncheck（手で上げる）              | 7 日     | 決めているところはなく、上げる人が守る                                               |
+| 更新                                                             | 待ち期間 | 決めているところ                                                                     |
+| ---------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------ |
+| Renovate の更新（下の 6 つ以外）                                 | 7 日     | 共通設定 `tamachi-go/.github` の `renovate-config.json` の `minimumReleaseAge`       |
+| Renovate の node                                                 | 10 日    | 共通設定（下の node の項）                                                           |
+| Renovate の Go モジュールの major                                | 14 日    | `renovate.json`                                                                      |
+| Renovate の Go 本体（`go` のグループ）                           | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
+| Renovate の脆弱性の修正                                          | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
+| Renovate の `SPELL_SHA`                                          | 待たない | 共通設定（[SPELL_SHA](#spell_sha)）                                                  |
+| Renovate の golangci-lint（新しい Go の minor でビルドされた版） | 待たない | 決めているところはなく、Dependency Dashboard から出させる（下の golangci-lint の項） |
+| Dependabot の Actions                                            | 7 日     | `.github/dependabot.yml` の `cooldown`（脆弱性の修正も待つので、急ぐなら手で上げる） |
+| govulncheck（手で上げる）                                        | 7 日     | 決めているところはなく、上げる人が守る                                               |
 
 - 確かめ方: 先の版の公開日と、PR の先頭のコミットの日時（`gh pr view <番号> --json commits --jq '.commits[-1].committedDate'`）または今日との差が待ち期間以上か<br>
   PR の作成日では見ない（Renovate が同じブランチを後から新しい版に上げ直すことがある）<br>
-  Renovate の PR は `renovate/stability-days` のチェックも見る
+  Renovate の PR は `renovate/stability-days` のチェックも見る（下の golangci-lint の例外の PR では pending のまま）
 - 公開日の調べ方は下の表
 - node は 10 日待つ<br>
   Renovate が公開日に使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、LTS の版では実際の配布より最大 2 日ほど早い（2026 年のセキュリティリリースのうち LTS の 18 件で 0.13〜2.04 日、2023 年以降の LTS で `date` から配布物の `Last-Modified` まで最大約 2 日、GitHub のリリースの `publishedAt` まで最大約 2.9 日）<br>
@@ -139,11 +140,13 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
   `make vulncheck` は、TinyGo 側（`cmd/` と `machine` に依存するパッケージ、drivers・tinyfont）とそこからの標準ライブラリの呼び出しと、ホスト側でも呼び出し経路にない箇所を見ないので、そこは勧告と import・呼び出しを手で照らす（[review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）<br>
   影響があれば、配布元（リリースのタグ・リポジトリのオーナー）が正規であることを確かめて待たずに入れる<br>
   影響がなければ、ふつうの更新と同じく待ち期間を待ってよい
-- 上の表で待つはずの更新に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない<br>
+- 上の表で待つはずの更新（下の golangci-lint の例外を除く）に `security` ラベルがなく、待ち期間より早く出ていたら、設定の誤りや手での再実行を疑ってマージしない<br>
   この確かめは人が見る PR にしか働かない<br>
   patch は人を通らずに自動でマージされるので、設定の誤りで待ち期間より早く出ても止まらない
 - 新しい Go の minor でビルドされた golangci-lint は、Go の minor を入れるのに要るので、待ち期間を待たずに入れてよい（出し方は [ビルドの整合性](#ビルドの整合性) の Go の minor）<br>
-  配布元の確認はする: GitHub のリリースが `golangci/golangci-lint` のもので、`mise.lock` の `[[tools.golangci-lint]]` のすべての `platforms.*` の `url` がそのリリースの配布物を指し、`checksum` の `sha256:` の後ろがリリースの `golangci-lint-<版>-checksums.txt` の値と一致すること
+  当たるかはリリースノートの `goX.Y support` で見て、下の配布元の確認のあとで `go version "$(mise -C <リポジトリ> which golangci-lint)"` でビルドした Go も見る<br>
+  配布元の確認はする: GitHub のリリースが `golangci/golangci-lint` のもので、`mise.lock` の `[[tools.golangci-lint]]` のすべての `platforms.*` の `url` がそのリリースの配布物を指し、`checksum` の `sha256:` の後ろがリリースの `golangci-lint-<版>-checksums.txt`（`gh release download v<版> -R golangci/golangci-lint -p '*-checksums.txt' -O -`）の値と一致すること<br>
+  `checksums.txt` は同じリリースの中身なので、わかるのは `mise.lock` とリリースが食い違わないことだけで、待ち期間の代わりにはならないが、Go 本体と同じくそれを受け入れる
 - 人が見る PR では、待ち期間と配布元の確認が済む前は、手元で新しい版のツールを入れたり動かしたりせず、CI の結果で見る（Go 本体は上の `mise.lock` の確認、上の golangci-lint は配布元の確認が済めばよい）<br>
   自動でマージされた patch は、この確認を通らずに pull で手元に入る（[自動でマージする更新](#自動でマージする更新)）
 
@@ -188,7 +191,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
       その golangci-lint は、配布元の確認をすれば待ち期間を待たずに入れてよい（[待ち期間](#待ち期間サプライチェーン攻撃への備え)）<br>
       Dependency Dashboard の Pending Status Checks にあるその更新にチェックを入れると、Renovate が次に動いたときに、待ち期間と曜日を待たずに PR が出る<br>
       その PR の `renovate/stability-days` は pending のまま残り、Renovate は自動でマージしないので、手でマージする<br>
-      Go の PR が先に出ていたら、main に追いつかせてから通す<br>
+      手で先に承認して Go の PR が先に出ていたときは、main に追いつかせてから通す<br>
       追いつかせるのは Renovate の rebase で、されなければ PR の本文の rebase のチェックボックスを入れる
     - golangci-lint を上げる PR: patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
   - mise-action の `version` と手元の mise: [development.md](development.md#ツールと版の上げ方) の `mise lock` の条件を満たすか<br>
