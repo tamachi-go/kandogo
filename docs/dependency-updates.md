@@ -169,10 +169,12 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     形式は 1.27.2 で変わった<br>
     例えば 1.27.0 でビルドした golangci-lint 2.15.0 は、1.27.5 のエクスポートデータを読めなかった<br>
     `var-declaration`・`unexported-return` はほかの linter に代わりがない<br>
-    ビルドした Go は、見る版のブランチのルートで `mise install golangci-lint` で入れるだけにして、`go version "$(mise which golangci-lint)"`（動かさずに読める）で見る<br>
-    `mise.toml` の Go より古ければ [revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)<br>
-    `mise exec` は入っていない版を入れて動かすので、新しい版の golangci-lint で `mise exec` や確かめる手順を流すのは、[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでから
-    - Go を上げる PR: 効かなくなるなら、確かめる手順で効くと確かめられる golangci-lint が出るまで待つ<br>
+    ビルドした Go は `mise -C <ブランチ> install golangci-lint && go version "$(mise -C <ブランチ> which golangci-lint)"`（golangci-lint は動かさない）で見て、`mise.toml` の Go より古ければ [revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)<br>
+    名前を付けない `mise install` と `mise exec` は、その `mise.toml` で入っていないツールをすべて入れ、`mise exec` は動かしもする<br>
+    新しい版の golangci-lint は、入れるのも[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでから（golangci-lint の PR で増えた指摘は CI に出るので、待ってから見れば足りる）
+    - Go を上げる PR: golangci-lint は今の版なので、main と PR のブランチの両方で確かめる手順を流し、main では効くのに PR では効かないときは、手順で効くと確かめられる golangci-lint が出るまで待つ<br>
+      main でも効かないときは、Go の PR を待たせても直らないので、golangci-lint の側の話として扱う<br>
+      その golangci-lint が出たら、その PR を先にマージし、Go の PR を main に追いつかせて（Renovate が rebase する）から流す<br>
       脆弱性の修正（`security` ラベルの PR や、[development.md](development.md#lint-とフック) の govulncheck が落ちて Go を急いで上げるとき）は待たずに入れ、効かなくなることを PR に書く
     - golangci-lint を上げる PR: revive の指摘が増えたのは、ビルドした Go が新しくなって型を読めるようになったせいのことがある<br>
       golangci-lint の patch は自動でマージされるので、古い Go でビルドされた版が来ても人が気づかないことがあるが、次に Go を上げる PR で見れば気づく
@@ -233,7 +235,7 @@ var timeoutSecs = 5 * time.Second
 
 確かめる版のリポジトリ（main か PR のブランチ）を `-C` に渡す（mise の設定がない所で流すと、PATH の別の go・golangci-lint が使われる）<br>
 置いたディレクトリは絶対パスで渡す（相対パスは `-C` のリポジトリから解決される）<br>
-最初に出る `go version` と `golangci-lint version` が、そのリポジトリの `mise.toml` の版と合っているかを見る<br>
+最初に出る `go version` と `golangci-lint version` が、確かめたい版（PR なら PR の差分の版）と合っているかを見る<br>
 `GOTOOLCHAIN=local` は、`go` 行が新しいときに黙って別の Go に切り替わらないようにするため<br>
 キャッシュは毎回新しい空のディレクトリにする<br>
 `GOLANGCI_LINT_CACHE` の鍵に `go.mod` の中身は入るが Go の版は入らないので、使い回すと前の結果が出る（CI にはこのキャッシュはない）<br>
