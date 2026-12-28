@@ -48,5 +48,5 @@ jobs:
       # version は ci.yml と揃える
       - uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.7
+          version: 2026.12.14
       - run: make vulncheck
