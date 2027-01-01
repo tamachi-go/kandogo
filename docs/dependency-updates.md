@@ -7,18 +7,18 @@ patch の更新は、ファームウェアに入る依存と書き込みに使�
 
 ## 依存の地図
 
-| 依存                                                                      | PR を出すもの                                    | 変わるファイル                                                       | ファームウェアに入るか     |
-| ------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------- | -------------------------- |
-| GitHub Actions（`uses:`）                                                 | Dependabot                                       | `.github/workflows/*.yml`・`.github/workflows/actions.lock`          | 入らない                   |
-| mise 本体（mise-action の `with: version`）                               | Renovate（patch は自動でマージ）                 | `.github/workflows/*.yml`                                            | 入らない                   |
-| Go 本体                                                                   | Renovate（minor・major は承認制）                | `mise.toml`・`mise.lock`・3 つの `go.mod`（本体と `tools/` の 2 つ） | 入る（標準ライブラリ）     |
-| TinyGo                                                                    | Renovate                                         | `mise.toml`・`mise.lock`                                             | 入る                       |
-| 本体の `go.mod` の依存（`tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`） | Renovate                                         | `go.mod`・`go.sum`                                                   | 入る                       |
-| `golang.org/x/tools`（`tools/tinygo-packages-driver`）                    | Renovate（承認制、patch は承認後に自動でマージ） | `tools/tinygo-packages-driver/go.mod`・`go.sum`                      | 入らない                   |
-| golangci-lint・lefthook・shellcheck・shfmt・actionlint・node              | Renovate（patch は自動でマージ）                 | `mise.toml`・`mise.lock`                                             | 入らない                   |
-| picotool                                                                  | Renovate                                         | `mise.toml`・`mise.lock`                                             | 入らない（書き込みに使う） |
-| cspell（`mise.toml` の `SPELL_SHA`）                                      | Renovate（自動でマージ）                         | `mise.toml`                                                          | 入らない                   |
-| govulncheck（`Makefile` の `GOVULNCHECK`）                                | 出さない（手で上げる）                           | `Makefile`                                                           | 入らない                   |
+| 依存                                                                      | PR を出すもの                     | 変わるファイル                                                       | ファームウェアに入るか     |
+| ------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------- | -------------------------- |
+| GitHub Actions（`uses:`）                                                 | Dependabot                        | `.github/workflows/*.yml`・`.github/workflows/actions.lock`          | 入らない                   |
+| mise 本体（mise-action の `with: version`）                               | Renovate（patch は自動でマージ）  | `.github/workflows/*.yml`                                            | 入らない                   |
+| Go 本体                                                                   | Renovate（minor・major は承認制） | `mise.toml`・`mise.lock`・2 つの `go.mod`（本体と `tools/doccheck`） | 入る（標準ライブラリ）     |
+| TinyGo                                                                    | Renovate                          | `mise.toml`・`mise.lock`                                             | 入る                       |
+| 本体の `go.mod` の依存（`tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`） | Renovate                          | `go.mod`・`go.sum`                                                   | 入る                       |
+| tinygo-packages-driver（`Makefile` の `DRIVER_PKG`）                      | Renovate（patch は自動でマージ）  | `Makefile`                                                           | 入らない                   |
+| golangci-lint・lefthook・shellcheck・shfmt・actionlint・node              | Renovate（patch は自動でマージ）  | `mise.toml`・`mise.lock`                                             | 入らない                   |
+| picotool                                                                  | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない（書き込みに使う） |
+| cspell（`mise.toml` の `SPELL_SHA`）                                      | Renovate（自動でマージ）          | `mise.toml`                                                          | 入らない                   |
+| govulncheck（`Makefile` の `GOVULNCHECK`）                                | 出さない（手で上げる）            | `Makefile`                                                           | 入らない                   |
 
 Renovate の PR は `go.sum` を揃えるときに間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
 上がったものはすべて確かめる
@@ -166,9 +166,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     Go の minor・major は、TinyGo が対応していることと、新しい minor でビルドされた golangci-lint を先にマージしたこと（下の golangci-lint をビルドした Go の項）を確かめてから Dependency Dashboard で承認する<br>
     Go モジュールの更新が `go.mod` の `go` ディレクティブや `toolchain` 行を上げるときも、TinyGo の対応する範囲を超えないか見る
   - drivers・tinyfont と TinyGo: リリースノートにある必要な TinyGo の版を、`mise.toml` の TinyGo が満たしているか
-  - `golang.org/x/tools` と golangci-lint: `tools/tinygo-packages-driver` の x/tools は golangci-lint の `go.mod` にある版より新しくできない（`gh api 'repos/golangci/golangci-lint/contents/go.mod?ref=v<版>' --jq .content | base64 -d | grep -E '^\s*golang.org/x/tools '`）<br>
-    golangci-lint が上がったら、x/tools を Dependency Dashboard で承認できるかも見る<br>
-    golangci-lint の patch は自動でマージされて人が気づかないことがあるが、x/tools は承認制なので、次に承認するときに見れば害は小さい
+  - tinygo-packages-driver と golangci-lint: ドライバーの `go.mod` の `golang.org/x/tools` が、golangci-lint の `go.mod` にある版（`gh api 'repos/golangci/golangci-lint/contents/go.mod?ref=v<版>' --jq .content | base64 -d | grep -E '^\s*golang.org/x/tools '`）より新しいと、型情報の形式を読めずに `make lint` が落ちることがある<br>
+    落ちたら、golangci-lint が同じ版に上がるまでドライバーの PR をマージしない
   - golangci-lint をビルドした Go と `mise.toml` の Go: revive は golangci-lint の型の情報を使わず、`mise.toml` の Go が出すエクスポートデータを golangci-lint をビルドした Go の `go/importer` で読み直し、読めなくてもエラーを出さない<br>
     ビルドした Go が古く、その間でエクスポートデータの形式が変わっていると、型を使う規則のうち `time-naming`・`unexported-return`・`context-keys-type` と、`var-declaration` の型が要る検出（`var x int = 5` など）が黙って何も出さない<br>
     `errorf` と、`var-declaration` のゼロ値の `= 0` の検出は出るので、指摘が出ていても効いているとは限らない<br>
@@ -202,11 +201,11 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 - `make build-all` が通り、ファームウェアのサイズが大きく変わっていないか: main と PR のブランチでそれぞれ `make build-all` して `build/*.uf2` の大きさを比べる<br>
   大きく変わったら、理由をリリースノートで探す
 
-| lock                                              | 確かめ方                                                                                                             |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `go.sum`（本体と `tools/tinygo-packages-driver`） | それぞれのディレクトリで `go mod tidy -diff` が空で、`go mod verify` が通る                                          |
-| `mise.lock`                                       | `mise lock --check`（CI でも流す）、`mise.toml` を変えた PR に `mise.lock` の変更がなければ `mise lock` を流して足す |
-| `.github/workflows/actions.lock`                  | `gh actions-lock --no-fix`、コミットがタグを指しているか（`gh api repos/<owner>/<repo>/commits/<タグ> --jq .sha`）   |
+| lock                             | 確かめ方                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `go.sum`                         | `go mod tidy -diff` が空で、`go mod verify` が通る                                                                   |
+| `mise.lock`                      | `mise lock --check`（CI でも流す）、`mise.toml` を変えた PR に `mise.lock` の変更がなければ `mise lock` を流して足す |
+| `.github/workflows/actions.lock` | `gh actions-lock --no-fix`、コミットがタグを指しているか（`gh api repos/<owner>/<repo>/commits/<タグ> --jq .sha`）   |
 
 ### Go の major で go.sum を揃える
 

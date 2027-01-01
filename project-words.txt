@@ -16,8 +16,7 @@ golangci
 gofmt
 goimports
 GOPACKAGESDRIVER
-gcexportdata
-astutil
+GOBIN
 fset
 depguard
 errcheck
