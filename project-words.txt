@@ -30,7 +30,6 @@ gomodguard
 gosec
 govet
 nlreturn
-noctx
 noinlineerr
 nolint
 nonamedreturns
