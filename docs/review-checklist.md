@@ -81,7 +81,7 @@
     schedule は数時間遅れることがあるので、先頭がまだ前日の実行のことがある（イベントが schedule の行の日時で見る）<br>
     schedule の失敗の通知は cron を最後に変えた人にしか届かない
   - 必須チェックではないので、落ちていても PR はマージできてしまう
-  - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck`・`tools/tinygo-packages-driver` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）<br>
+  - 見ているのは `scripts/packages.sh host` が出すパッケージと、`tools/doccheck` の `./...`（リポジトリ直下の `./...` は TinyGo のパッケージ（`machine` など）を読めずに止まる）<br>
     ホスト向けのパッケージは外部のモジュールを import していないので、直下で見ているのはホストの Go の標準ライブラリとこのリポジトリのコードだけ
   - 見ていないもの:
     - TinyGo 側（`cmd/` と、`machine` に依存するパッケージ）と、`go.mod` の `tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`（と間接依存の `github.com/google/shlex`）<br>
@@ -92,7 +92,7 @@
       Go の標準ライブラリの勧告は TinyGo 側の使い方を手で照らし、TinyGo が差し替えた部分は TinyGo のリリースノートで見る<br>
       TinyGo には GitHub の security advisories も `SECURITY.md` もなく、OSV にも記録がない（2026-12 時点）ので、見る場所はリリースノートしかなく、勧告の番号が載るとは限らない
   - govulncheck が照合した Go の版が `mise.toml` の `go` と違う、`go.mod` の `go` 行がずれている・`toolchain` 行がある、のどれかでも落ちる<br>
-    直すときは `mise.toml` と 3 つの `go.mod` の版をそろえる（[development.md](development.md#lint-とフック)）
+    直すときは `mise.toml` と 2 つの `go.mod` の版をそろえる（[development.md](development.md#lint-とフック)）
   - govulncheck は呼び出し経路にある脆弱性だけで落ち、import や require しているだけでは落ちないので、通っていても依存に勧告がないとは限らない
 
 ## CI・ツール

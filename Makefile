@@ -8,8 +8,10 @@ APPS := $(patsubst cmd/%/main.go,%,$(wildcard cmd/*/main.go))
 
 BUILD_DIR    := build
 UF2          := $(BUILD_DIR)/$(APP).uf2
-DRIVER_SRC   := tools/tinygo-packages-driver
-DRIVER       := $(BUILD_DIR)/tools/tinygo-packages-driver
+# 版は Renovate が renovate.json の customManagers で読んで上げる
+DRIVER_PKG   := github.com/tamachi-go/tinygo-packages-driver@v0.1.0
+# 版を上げたら作り直されるよう、パスに版を含める
+DRIVER       := $(BUILD_DIR)/tools/$(notdir $(DRIVER_PKG))/tinygo-packages-driver
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 DOCCHECK_SRC := tools/doccheck
 DOCCHECK     := $(BUILD_DIR)/tools/doccheck
@@ -71,7 +73,6 @@ GO_TEST_FLAGS := -shuffle=on -count=1
 .PHONY: test
 test: ## ホストで動くパッケージをテストする（並びは毎回変える、GO_TEST_FLAGS で上書き可）
 	@$(call ON_PACKAGES,host,$(RUN) go test -race $(GO_TEST_FLAGS))
-	cd $(DRIVER_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
 	cd $(DOCCHECK_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
 
 # golangci-lint の godot はコメントの規約と逆なので、doc コメントの書き出しや行末の句点は tools/doccheck で見る
@@ -80,7 +81,6 @@ lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向け�
 	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
 	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER='$(CURDIR)/$(DRIVER)' TINYGO_TARGET=$(TARGET) \
 		TINYGO_PACKAGES_DRIVER_CACHE='$(CURDIR)/$(DRIVER_CACHE)' $(RUN) golangci-lint run)
-	cd $(DRIVER_SRC) && $(RUN) golangci-lint run ./...
 	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint run ./...
 	./$(DOCCHECK) .
 	$(RUN) shellcheck $(SH_FILES)
@@ -101,12 +101,11 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 .PHONY: vulncheck
 vulncheck: ## govulncheck で既知の脆弱性を探す（mise.toml・go.mod と違う Go の版で照合したら落とす、ネットワークが要る）
-	$(RUN) ./scripts/vulncheck.sh $(GOVULNCHECK) $(DRIVER_SRC) $(DOCCHECK_SRC)
+	$(RUN) ./scripts/vulncheck.sh $(GOVULNCHECK) $(DOCCHECK_SRC)
 
 .PHONY: fmt
 fmt: ## gofmt / goimports / shfmt で整形する
 	$(RUN) golangci-lint fmt ./...
-	cd $(DRIVER_SRC) && $(RUN) golangci-lint fmt ./...
 	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint fmt ./...
 	$(RUN) shfmt -w $(SH_FILES)
 
@@ -132,8 +131,9 @@ clean: ## ビルド成果物を消す
 	rm -rf $(BUILD_DIR)
 
 # Go を上げたら作り直す（export data の形式が Go の版に依存するため）
-$(DRIVER): mise.toml $(wildcard $(DRIVER_SRC)/*.go) $(DRIVER_SRC)/go.mod $(DRIVER_SRC)/go.sum
-	cd $(DRIVER_SRC) && $(RUN) go build -o '$(CURDIR)/$(DRIVER)' .
+# フックから流れると GIT_DIR などが入っていて、go が module の取得で呼ぶ git init --bare がこのリポジトリの設定を書き換えるので外す
+$(DRIVER): mise.toml
+	$(RUN) env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GOBIN='$(CURDIR)/$(@D)' go install $(DRIVER_PKG)
 
 $(DOCCHECK): mise.toml $(wildcard $(DOCCHECK_SRC)/*.go) $(DOCCHECK_SRC)/go.mod
 	cd $(DOCCHECK_SRC) && $(RUN) go build -o '$(CURDIR)/$(DOCCHECK)' .

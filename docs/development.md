@@ -44,7 +44,9 @@ make help           # コマンド一覧
 - govulncheck は `Makefile` の `GOVULNCHECK` の版を `go run` で取ってくる（中身は Go のチェックサムデータベースで確かめられる）<br>
   Renovate も Dependabot も上げないので、上げるときは手で書き換える
   - [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)（公開から 7 日、公開日は `go list -m -json golang.org/x/vuln@<版>` の `Time`）と配布元の確認は、手で上げるときも同じく守る
-- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`（`SPELL_SHA` も）・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
+- `make lint` で TinyGo 向けコードを golangci-lint にかけるための [tinygo-packages-driver](https://github.com/tamachi-go/tinygo-packages-driver) は、`Makefile` の `DRIVER_PKG` の版を `go install` で `build/tools/` に入れる（中身は Go のチェックサムデータベースで確かめられる）<br>
+  版は Renovate が上げ、版か `mise.toml` が変わると次の `make lint` で作り直す
+- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`（`SPELL_SHA` も）・`Makefile` の `DRIVER_PKG`・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
   - ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
   - patch の更新は、ファームウェアに入る依存と書き込みに使う picotool を除き、チェックがすべて通れば Renovate が自動でマージする（[dependency-updates.md](dependency-updates.md#自動でマージする更新)）
   - 依存の更新の PR を確かめる観点は [dependency-updates.md](dependency-updates.md)
@@ -132,7 +134,6 @@ make help           # コマンド一覧
   - 確認用プログラムが本体と違う値を意図して使うもの（ポーリングの間隔・LED の PWM・設定の誤りで止まったときの出し方など）は、それぞれの `cmd/` に置く
 - `scripts/`: Makefile から呼ぶスクリプト
   - `flash.sh` は書き込み先を1台に決められたときだけ BOOTSEL に切り替えて書き込み、`log.sh` はシリアルの出力を PC の時刻つきで `logs/` に記録し、`port.sh` は両方で使うボードのシリアルポートを探し、`packages.sh` はパッケージを TinyGo 向けとホスト向けに分けて出し、`vulncheck.sh` は `make vulncheck` の govulncheck を流して Go の版を確かめ、`vscode.sh` は VS Code の設定を作り、`shfmt-fallback.sh` は `make shfmt-fallback` でユーザーの shfmt の設定に結果が左右されないかを確かめる
-- `tools/tinygo-packages-driver`: `make lint` で TinyGo 向けコードを golangci-lint にかけるための補助ツール
 - `tools/spell.sh`: `make spell`（`mise run spell`）から呼ばれ、`tamachi-go/.github` の `SPELL_SHA` のコミットの `tools/_cspell` を取ってきて流す<br>
   取ってきたものは `XDG_CACHE_HOME`（なければホームの `.cache`）の下の `tamachi-go/cspell` に置き、リポジトリと worktree の間で共有する（`SPELL_CACHE_DIR` で変えられる）<br>
   `tamachi-go/.github` の `tools/spell.sh` を変えずに写したもの
@@ -159,15 +160,15 @@ make help           # コマンド一覧
     あわせて `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success かを見る
   - 見ていないもの（TinyGo 側と drivers・tinyfont、呼んでいない箇所）は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)
 - `make vulncheck` は、govulncheck が標準ライブラリの照合に使った Go の版（`-show version` の `Go:`）が `mise.toml` の `go`（ファームウェアとホストが使う版）と違うと落ちる（`scripts/vulncheck.sh`）
-  - 3 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別の版に切り替わって照合されるため）
-  - 直し方は `mise.toml` と 3 つの `go.mod` の版をそろえる（Renovate の `go` グループが一緒に上げる）
+  - 2 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別の版に切り替わって照合されるため）
+  - 直し方は `mise.toml` と 2 つの `go.mod` の版をそろえる（Renovate の `go` グループが一緒に上げる）
   - 環境変数（`GOVERSION`・`GOTOOLCHAIN`・`MISE_GO_VERSION`）で版を上書きしていても落ちるので、そのときは外す
   - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っている版に残っているので意図どおり）<br>
     Renovate の PR は共通設定（tamachi-go/.github の `renovate-config.json` の `schedule`）で月曜 0〜12 時台（JST）にしか出ないので、それまで最大 7 日、毎日落ちる（cron を最後に変えた人には失敗の通知も毎日届く）<br>
     Renovate の PR がほかに 5 つ開いていると、`prConcurrentLimit`（5）で次の回に持ち越され、さらに遅れ得る<br>
     `go` の PR は自動ではマージしないので、出たら [dependency-updates.md](dependency-updates.md) の観点で見て手でマージする<br>
     勧告のように PR の版でも同じく落ちる原因のときは、govulncheck が落ちている間に CI が流れた `SPELL_SHA` の PR も落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）<br>
-    急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる<br>
+    急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 2 つの `go.mod` を上げる<br>
     patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、TinyGo が対応していることと、新しい minor でビルドされた golangci-lint を先にマージしたことを確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go、golangci-lint をビルドした Go）<br>
     その golangci-lint は待ち期間を待たずに入れてよい（同じ所）<br>
     TinyGo の対応版が出ていないか、新しい minor でビルドされた golangci-lint をまだマージしていなければ承認できず、そろうまで govulncheck は落ちたまま待つ<br>

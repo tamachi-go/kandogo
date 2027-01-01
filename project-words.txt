@@ -16,8 +16,7 @@ golangci
 gofmt
 goimports
 GOPACKAGESDRIVER
-gcexportdata
-astutil
+GOBIN
 fset
 depguard
 errcheck
@@ -31,7 +30,6 @@ gomodguard
 gosec
 govet
 nlreturn
-noctx
 noinlineerr
 nolint
 nonamedreturns
