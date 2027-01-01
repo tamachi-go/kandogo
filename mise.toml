@@ -29,4 +29,4 @@ linux-arm64 = { asset_pattern = "picotool-*-aarch64-lin.tar.gz" }
 [tasks.spell]
 description = "cspell でスペルチェックする（引数なしで追跡しているファイル全体、引数でファイルを指定）"
 run = "bash tools/spell.sh"
-env = { SPELL_SHA = "ecfa683d18553ee9614faad74629018a90298d0d" }
+env = { SPELL_SHA = "cca31691e5eff00d32c1deeda15b8e628fae4691" }
