@@ -131,8 +131,9 @@ clean: ## ビルド成果物を消す
 	rm -rf $(BUILD_DIR)
 
 # Go を上げたら作り直す（export data の形式が Go の版に依存するため）
+# フックから流れると GIT_DIR などが入っていて、go が module の取得で呼ぶ git init --bare がこのリポジトリの設定を書き換えるので外す
 $(DRIVER): mise.toml
-	$(RUN) env GOBIN='$(CURDIR)/$(@D)' go install $(DRIVER_PKG)
+	$(RUN) env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GOBIN='$(CURDIR)/$(@D)' go install $(DRIVER_PKG)
 
 $(DOCCHECK): mise.toml $(wildcard $(DOCCHECK_SRC)/*.go) $(DOCCHECK_SRC)/go.mod
 	cd $(DOCCHECK_SRC) && $(RUN) go build -o '$(CURDIR)/$(DOCCHECK)' .
