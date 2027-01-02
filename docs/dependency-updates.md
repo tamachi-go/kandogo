@@ -124,7 +124,9 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 ## 既存が壊れないか・動作が変わらないか
 
 - 何が何から何に上がったか: PR のタイトル・本文・差分から、依存ごとに元と先のバージョンと更新の種類（major・minor・patch）を書き出す
-- リリースノートと CHANGELOG: 元のバージョンの次から先のバージョンまで、飛ばしたバージョンも含めて読み、破壊的変更・非推奨・既定値の変更を拾う
+- リリースノートと CHANGELOG: 元のバージョンの次から先のバージョンまで、飛ばしたバージョンも含めて読み、破壊的変更・非推奨・既定値の変更を拾う<br>
+  `tamachi-go/.github`（`tools/repo-check`）にはどちらもないので、代わりにタグの間のコミットのメッセージを読む<br>
+  `gh api 'repos/tamachi-go/.github/compare/<元のタグ>...<先のタグ>' --jq '.commits[].commit.message'`
 - このリポジトリで使っているところに当たるか（下の表）
 - 依存の追加: `go.mod`・`go.sum` の差分に新しく入ったモジュールやパッケージがないか<br>
   あれば、出どころ（リポジトリ・オーナー）と、なぜ入ったか（上げた依存が新しく必要とした、など）を見る
@@ -245,7 +247,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 
 | 依存                                                     | 公開日の調べ方                                                                                                                                                                                                                                                                                                                                                |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub のリリース（Actions・TinyGo・golangci-lint など） | `gh release view <タグ> -R <owner>/<repo> --json publishedAt`                                                                                                                                                                                                                                                                                                 |
+| GitHub のリリース（Actions・TinyGo・golangci-lint など） | `gh release view <タグ> -R <owner>/<repo> --json publishedAt`<br>`tamachi-go/.github` にはリリースがないので、次の行の方法で調べる                                                                                                                                                                                                                            |
+| `tamachi-go/.github`（`uses:` の `tools/repo-check`）    | `gh api repos/tamachi-go/.github/commits/<タグ> --jq .commit.committer.date`<br>返るのは、タグを付けた日時ではなく、タグの指すコミットの日時<br>タグはマージのあとすぐに付けるので、公開日の目安にする                                                                                                                                                        |
 | node                                                     | `gh release view v<バージョン> -R nodejs/node --json publishedAt` か、`curl -fsSI https://nodejs.org/dist/v<バージョン>/node-v<バージョン>.tar.gz` の `Last-Modified`<br>Renovate が使う `https://nodejs.org/dist/index.json` の `date` は配布ディレクトリの一番古いファイルの日付で、実際の配布より早いことがあるので使わない                                |
 | Go モジュール                                            | `go list -m -json <モジュール>@<バージョン>` の `Time`                                                                                                                                                                                                                                                                                                        |
 | govulncheck                                              | `go list -m -json golang.org/x/vuln@<バージョン>` の `Time`                                                                                                                                                                                                                                                                                                   |
