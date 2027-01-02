@@ -335,8 +335,9 @@ USB を抜く確認は最後にする
 1. 書き込む前
    - 書き込むときと元のファームウェアに戻すときは、AC アダプターを抜いて、USB だけでつなぐ（[hardware.md の USB と 24V](hardware.md#usb-と-24v)）<br>
      24V が入った基板に USB をもう挿していたら、USB と AC アダプターを抜いてから、USB だけでつなぎ直す
-   - TinyGo を上げたブランチで make や `mise exec` を実行すると、新しいバージョンの TinyGo が手元に入る<br>
-     実行する前に、[dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)の節に従って、待ち期間と配布元の確認を済ませる
+   - TinyGo を上げる PR のブランチには、待ち期間と配布元の確認が済むまで切り替えない<br>
+     切り替えたあとは、make や `mise exec` のほか、コミットなどで動く Git のフックでも、新しいバージョンの TinyGo が手元に入る<br>
+     確認の方法は [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)の節
    - 戻せるよう、上げる前のコミットで `make build APP=kandogo` して、できた `build/kandogo.uf2` を `build/` の外に写しておく<br>
      写すときは、バージョンの入った名前（`kandogo-tinygo<バージョン>.uf2` など）にする<br>
      上げる PR をマージしたあとの main は、もう新しいバージョンなので、`git switch --detach <上げたコミット>^` で戻す<br>
