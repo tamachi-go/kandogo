@@ -26,3 +26,5 @@ pre-commit:
       run: make doccheck
     spell:
       run: make spell
+    prose:
+      run: make prose PROSE_ARGS=--staged

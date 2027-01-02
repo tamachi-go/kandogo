@@ -38,7 +38,7 @@
   - 記号としての `。` を書くときは、インラインコードで書く
   - 文末に `.` も付けない
   - Go 以外のコメント（シェルスクリプト・Makefile（`##` のヘルプも）・YAML・TOML・`.editorconfig`）と、JSON の `description` も同じ
-    - `tools/spell.sh` は `tamachi-go/.github` のものを変えずに写すので対象外
+    - `tools/spell.sh` と `tools/prose.sh` は `tamachi-go/.github` のものを変えずに写すので対象外
     - 1 行に収める JSON の `description` で文が続くときは、`。` ではなく「、」や「ので」でつなぐ
   - シェルの `echo` など、利用者に見せるメッセージの文字列は対象外
 - `make lint` の `tools/doccheck` が、Go のコメントについて次のことを見る
@@ -63,6 +63,7 @@
   - コードブロックの中は見ない
   - `SKILL.md` の先頭のフロントマターは `。` だけを見る
   - `.claude` の下は `.claude/skills` の `SKILL.md` だけを見る
+- Markdown の言い換えと文の長さは `make prose` が見る（[日本語の検査](development.md#日本語の検査)）
 
 ## グローバル変数とマジックナンバー
 

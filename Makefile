@@ -2,6 +2,7 @@
 TARGET      := xiao-rp2040
 APP         := blink
 SPELL_FILES :=
+PROSE_ARGS  :=
 
 # 新しいプログラムを足しても build-all から漏れないよう探す（macOS の make 3.81 は cmd/*/ でファイルにも一致するので main.go で絞る）
 APPS := $(patsubst cmd/%/main.go,%,$(wildcard cmd/*/main.go))
@@ -126,6 +127,11 @@ shfmt-fallback: ## ユーザーの shfmt/editorconfig で shfmt の結果が変�
 .PHONY: spell
 spell: ## cspell でスペルチェックする（SPELL_FILES で対象のファイルを指定、指定しなければ追跡しているファイル全体）
 	mise run spell -- $(strip $(SPELL_FILES))
+
+# 中身は mise.toml の prose のタスクで、$(RUN) を挟まない理由は spell と同じ
+.PHONY: prose
+prose: ## textlint で Markdown の日本語を検査する（main から変更した行、PROSE_ARGS=--staged でステージした行、--all で全体）
+	mise run prose -- $(strip $(PROSE_ARGS))
 
 # 作る中身と既にあるときの扱いは scripts/vscode.sh を参照
 .PHONY: vscode

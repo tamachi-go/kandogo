@@ -6,7 +6,7 @@
 
 ## 最初に実行するもの
 
-- `make test`・`make lint`・`make build-all`・`make spell`・`make doccheck` がすべて通るか
+- `make test`・`make lint`・`make build-all`・`make spell`・`make prose`・`make doccheck` がすべて通るか
 - 点検の中で書いたコマンドは、実際に実行して動くことを確かめてから一覧や指摘に書く
 
 ## 安全
@@ -46,7 +46,8 @@
   - `docs/data/` の公開データ
   - リポジトリにあるか、ツールが作る・読む設定のファイル名（`renovate.json`・`project-words.txt`・`.vscode/settings.json`、`tamachi-go/.github` にある Renovate の共通プリセットの `renovate-config.json` など）と、その名前を並べた正規表現（`ci.yml` の `changes`）やスキーマの URL
   - Go の識別子（`loop.Log` など）と、テストの入力に書いた架空のパス
-- `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか（conventions.md の例外の `tools/spell.sh` を除く）<br>
+- `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか<br>
+  conventions.md の例外の `tools/spell.sh` と `tools/prose.sh` は除く<br>
   Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
 - 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか
 - 書いてある数値（温度・時間・周期・ピン）がコードの定数と一致しているか

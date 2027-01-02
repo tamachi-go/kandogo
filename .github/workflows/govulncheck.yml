@@ -9,7 +9,7 @@ on:
       - main
   pull_request:
     # ci.yml の changes で関係ないとするものと揃える
-    # ci.yml が関係ないとする mise.toml の SPELL_SHA の行だけの変更は、paths-ignore ではファイルの中を見分けられないので起動する
+    # ci.yml が関係ないとする mise.toml の SPELL_SHA・PROSE_SHA の行だけの変更は、paths-ignore ではファイルの中を見分けられないので起動する
     paths-ignore:
       - "*.md"
       - "docs/**/*.md"
@@ -22,6 +22,7 @@ on:
       - "renovate.json"
       - "case/**/*.stl"
       - "tools/spell.sh"
+      - "tools/prose.sh"
   # 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にする（止まっていないかの見方は docs/development.md）
   # 00 分ちょうどは GitHub の schedule が混んで遅れたり飛ばされたりしやすいので、分をずらす（00:17 UTC = 09:17 JST）
   schedule:

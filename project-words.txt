@@ -102,3 +102,6 @@ GOTOOLCHAIN
 ETARGET
 automerged
 errorf
+textlint
+icase
+esac
