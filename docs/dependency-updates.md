@@ -218,27 +218,28 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
   - `checksums.txt` は同じリリースの中身なので、わかるのは `mise.lock` とリリースが食い違わないことだけ<br>
     待ち期間の代わりにはならないが、Go 本体と同じくそれを受け入れる
 - TinyGo と picotool は、手元に入れる前に、次の配布元の確認をする<br>
-  `<owner>/<repo>` は、TinyGo なら `tinygo-org/tinygo`、picotool なら `raspberrypi/pico-sdk-tools`
-  - PR のブランチのリポジトリの直下で、次のコマンドを実行する<br>
-    `gh api repos/<owner>/<repo>/releases/tags/v<バージョン> --jq '.assets[] | [.browser_download_url, .digest, .uploader.login, .updated_at] | @tsv' | grep -F "$(sed -n 's/^checksum = "\(.*\)"$/\1/p' mise.lock)"`<br>
-    リリースの配布物のうち、GitHub が計算した `digest` が `mise.lock` の `checksum` のどれかと一致するものが出る<br>
+  `<owner>/<repo>` は、TinyGo なら `tinygo-org/tinygo`、picotool なら `raspberrypi/pico-sdk-tools`<br>
+  `<バージョン>` は、PR で上げる先のバージョン<br>
+  PR のブランチには切り替えない（`mise exec` を使う make やフックで、新しいバージョンが入るため）
+  - 次のコマンドで、リリースの配布物のうち、`digest` が PR の `mise.lock` の `checksum` と一致するものを出す<br>
+    `git fetch origin pull/<番号>/head && gh api repos/<owner>/<repo>/releases/tags/v<バージョン> --jq '.published_at as $p | .assets[] | [.browser_download_url, .digest, .uploader.login, $p, .updated_at] | @tsv' | grep -F "$(git show FETCH_HEAD:mise.lock | sed -n 's/^checksum = "\(.*\)"$/\1/p')"`<br>
     出力で次のすべてを確かめる
     - 行の数が、`mise.lock` にあるそのツールの `platforms.*` の数（`linux-x64`・`macos-arm64` の 2 つ）と同じ
-    - URL が、そのツールの `platforms.*` の `url` と同じ
-    - アップロードしたのが `github-actions[bot]`（人の手でなく、上流のワークフロー）
-    - 最後の日時（UTC）から待ち期間以上たっている<br>
-      どちらのリリースも immutable ではなく、公開したあとでも配布物を差し替えられるため<br>
-      待たずに入れる脆弱性の修正では、この日時は問わない
+    - 1 列目の URL が、`gh pr diff <番号>` に出る `mise.lock` の新しい `url` と同じ
+    - 3 列目のアップロードした人が `github-actions[bot]`（上流のリポジトリの Actions のトークン）
+    - 4 列目の公開日と、5 列目の配布物の更新日時のうちいちばん新しいものの、どちらからも待ち期間以上たっている（UTC）<br>
+      更新日時も見るのは、どちらのリリースも immutable ではなく、公開したあとでも配布物を差し替えられるため<br>
+      待たずに入れる脆弱性の修正では、この 2 つの日時は問わない
   - `gh api repos/<owner>/<repo>/compare/v<バージョン>...HEAD --jq .status` が `ahead` か `identical` を返す<br>
     タグのコミットが、上流の既定のブランチの履歴にあることがわかる
-  - 1 つでも外れたら、マージせず、手元にも入れずに止めて、上流のリリースノートや Issue で理由を調べる
-  - わかるのは、`mise.lock` が公式のリポジトリのリリースと食い違わないことと、配布物を上流のワークフローが置いたことだけ<br>
+  - 1 つでも外れたら、先に `git` と `gh` のエラーを見て、エラーでなければマージせず、手元にも入れずに止める
+  - わかるのは、`mise.lock` が公式のリポジトリのリリースと食い違わないことと、配布物が Actions のトークンで置かれたことだけ<br>
+    どのワークフローが置いたかはわからず、書き込み権限のある人がワークフローで差し替えても見分けられない<br>
     TinyGo 0.45.0 と picotool 2.3.1-0 のリリースには、attestation も、署名やチェックサムのファイルもない<br>
-    そのため、配布物がタグのソースからビルドされたことは確かめられない<br>
-    上流のリポジトリやワークフローが乗っ取られた場合も見つけられず、待ち期間の代わりにはならない
+    そのため、配布物がどのソースからビルドされたかは確かめられない<br>
+    picotool のソースは別のリポジトリ（`raspberrypi/picotool`）にあるので、タグの確認はソースについて何も示さない
 - 人が見る PR では、待ち期間と配布元の確認が済む前は、手元で新しいバージョンのツールを入れたり動かしたりせず、CI の結果で見る<br>
   Go 本体は上の `mise.lock` の確認が、上の golangci-lint は配布元の確認が済めばよい<br>
-  TinyGo と picotool は、上の配布元の確認のほかに待ち期間も要る（待たずに入れる脆弱性の修正を除く）<br>
   自動でマージされた patch は、この確認を通らずに pull で手元に入る（[自動でマージする更新](#自動でマージする更新)）
 
 | 依存                                                     | 公開日の調べ方                                                                                                                                                                                                                                                                                                                                                |
