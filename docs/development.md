@@ -54,7 +54,8 @@ make help           # コマンド一覧
     同じく必須チェックの `prose` も、Markdown か検査の仕組みを変えた PR で落ちる<br>
     手元でも、`tamachi-go/.github` を読めない人は、まだ取っていない `SPELL_SHA` のコミットを取れない<br>
     その人は、lefthook の `make spell` が落ちてコミットできなくなる
-- textlint は、`tools/prose.sh` が、`[tasks.prose]` の `PROSE_SHA` のコミットから `tools/_textlint` を取ってくる<br>
+- textlint のバージョンは、`tamachi-go/.github` の `tools/_textlint` で固定している<br>
+  `tools/prose.sh` が、`mise.toml` の `[tasks.prose]` の `PROSE_SHA` のコミットから `tools/_textlint` を取ってくる<br>
   上げ方と、`tamachi-go/.github` が public である前提は `SPELL_SHA` と同じ（[dependency-updates.md](dependency-updates.md#prose_sha)）
 - govulncheck は `Makefile` の `GOVULNCHECK` のバージョンを `go run` で取ってくる（中身は Go のチェックサムデータベースで確かめられる）<br>
   Renovate も Dependabot も上げないので、上げるときは手で書き換える
@@ -160,8 +161,8 @@ make help           # コマンド一覧
   BOOTSEL に切り替える前にわかったときは、動作中のボードには何もしない<br>
   切り替えたあとにわかったときは、ボードが BOOTSEL のまま残っていることがある<br>
   残っていたら、原因を直し、ほかの Raspberry Pi のボードを外してから `PORT=` を付けずに再実行すれば、そのまま書き込める<br>
-  `PORT=` を付けたままだと、指定したポートとは別に BOOTSEL のボードがあるとして中止する<br>
-  書き込まずに戻すには、R を押す
+  書き込まずに戻すには、R を押す<br>
+  `PORT=` を付けたまま再実行すると、指定したポートとは別に BOOTSEL のボードがあるとして中止する
 - Linux では picotool の udev ルールと libusb-1.0 が必要（ないと BOOTSEL でもデバイスが見つからない）
   - udev ルールは picotool の [60-picotool.rules](https://raw.githubusercontent.com/raspberrypi/picotool/master/udev/60-picotool.rules)（raw のファイル）を `/etc/udev/rules.d/` に置き、`sudo udevadm control --reload-rules && sudo udevadm trigger` で読み込み直す
   - このルールは plugdev グループに USB を開く権限を与えるので、SSH などデスクトップのログインでないときは `sudo usermod -aG plugdev $USER` も要る
@@ -236,7 +237,7 @@ make help           # コマンド一覧
         `cspell.yml` が、変更の内容によらず `make doccheck` を実行するため
     - `paths-ignore` は引用符で囲んで 1 行に 1 パターンで書き、記号は `*` と `**/` だけを使う<br>
       ほかの書き方をすると、2 つの一覧が同じ内容でも `tools/ignorecheck` が落ちる
-    - `tools/ignorecheck` が見るのは `ignore='…'` の行だけで、`ignore` へのほかの代入や、`ignore` を使う `grep` と `git diff` の変更では落ちない
+    - `tools/ignorecheck` が `ci.yml` で見るのは `ignore='…'` の行だけで、`ignore` へのほかの代入や、`ignore` を使う `grep` と `git diff` の変更では落ちない
   - 公開リポジトリで 60 日活動がないと、GitHub が schedule を無効にする<br>
     無効になったことに気づくのに、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
     `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` かを見る（止まると `disabled_inactivity`）<br>
@@ -258,19 +259,18 @@ make help           # コマンド一覧
       落ちている間は、cron を最後に変えた人に、失敗の通知も毎日届く
     - Renovate の PR がほかに 5 つ開いていると、`prConcurrentLimit`（5）で次の回に持ち越され、さらに遅れ得る
     - `go` の PR は自動ではマージしないので、出たら [dependency-updates.md](dependency-updates.md) の観点で見て手でマージする
-    - 勧告のように PR 側でも同じく落ちる原因のときは、`SPELL_SHA` の PR も止まることがある<br>
-      govulncheck が落ちている間に CI が実行された `SPELL_SHA` の PR は、同じく落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）
+    - main の govulncheck が、勧告のように、PR 側でも同じく落ちる原因で落ちていることがある<br>
+      そのときは、落ちている間に CI が実行された `SPELL_SHA` の PR も落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）
     - 急ぐなら、Dependency Dashboard の issue で `go` の PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる
     - Dependency Dashboard で `go` の PR を出させる方法は、更新の種類で違う
       - patch: Awaiting Schedule にある `go` の更新にチェックを入れる
       - 修正が新しい minor にしか出ないとき: `renovate.json` の `dependencyDashboardApproval` により、Pending Approval に並ぶ<br>
-        次の 2 つを確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go、golangci-lint をビルドした Go）
+        次の 2 つを確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go、golangci-lint をビルドした Go）<br>
+        どちらかがまだなら承認できず、両方がそろうまで、govulncheck は落ちたまま待つ
         - TinyGo が、その minor に対応している
         - その minor でビルドされた golangci-lint を先にマージした<br>
           この golangci-lint は、待ち期間を待たずに入れてよい（同じ節）
-      - TinyGo の対応版が出ていないか、その golangci-lint をまだマージしていなければ、minor は承認できない<br>
-        両方がそろうまで、govulncheck は落ちたまま待つ
-      - 新しいバージョンが一覧に出るのも、チェックや承認のあとに PR が出るのも、Renovate が次に動いたとき（数時間かかることがある）
+    - 新しいバージョンが一覧に出るのも、チェックや承認のあとに PR が出るのも、Renovate が次に動いたとき（数時間かかることがある）
 - lint の方針は [conventions.md](conventions.md#lint)
 
 ### shfmt を上げたとき
