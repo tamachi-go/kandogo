@@ -217,8 +217,28 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
       `checksums.txt` は `gh release download v<バージョン> -R golangci/golangci-lint -p '*-checksums.txt' -O -` で見る
   - `checksums.txt` は同じリリースの中身なので、わかるのは `mise.lock` とリリースが食い違わないことだけ<br>
     待ち期間の代わりにはならないが、Go 本体と同じくそれを受け入れる
+- TinyGo と picotool は、手元に入れる前に、次の配布元の確認をする<br>
+  `<owner>/<repo>` は、TinyGo なら `tinygo-org/tinygo`、picotool なら `raspberrypi/pico-sdk-tools`
+  - PR のブランチのリポジトリの直下で、次のコマンドを実行する<br>
+    `gh api repos/<owner>/<repo>/releases/tags/v<バージョン> --jq '.assets[] | [.browser_download_url, .digest, .uploader.login, .updated_at] | @tsv' | grep -F "$(sed -n 's/^checksum = "\(.*\)"$/\1/p' mise.lock)"`<br>
+    リリースの配布物のうち、GitHub が計算した `digest` が `mise.lock` の `checksum` のどれかと一致するものが出る<br>
+    出力で次のすべてを確かめる
+    - 行の数が、`mise.lock` にあるそのツールの `platforms.*` の数（`linux-x64`・`macos-arm64` の 2 つ）と同じ
+    - URL が、そのツールの `platforms.*` の `url` と同じ
+    - アップロードしたのが `github-actions[bot]`（人の手でなく、上流のワークフロー）
+    - 最後の日時（UTC）から待ち期間以上たっている<br>
+      どちらのリリースも immutable ではなく、公開したあとでも配布物を差し替えられるため<br>
+      待たずに入れる脆弱性の修正では、この日時は問わない
+  - `gh api repos/<owner>/<repo>/compare/v<バージョン>...HEAD --jq .status` が `ahead` か `identical` を返す<br>
+    タグのコミットが、上流の既定のブランチの履歴にあることがわかる
+  - 1 つでも外れたら、マージせず、手元にも入れずに止めて、上流のリリースノートや Issue で理由を調べる
+  - わかるのは、`mise.lock` が公式のリポジトリのリリースと食い違わないことと、配布物を上流のワークフローが置いたことだけ<br>
+    TinyGo 0.45.0 と picotool 2.3.1-0 のリリースには、attestation も、署名やチェックサムのファイルもない<br>
+    そのため、配布物がタグのソースからビルドされたことは確かめられない<br>
+    上流のリポジトリやワークフローが乗っ取られた場合も見つけられず、待ち期間の代わりにはならない
 - 人が見る PR では、待ち期間と配布元の確認が済む前は、手元で新しいバージョンのツールを入れたり動かしたりせず、CI の結果で見る<br>
   Go 本体は上の `mise.lock` の確認が、上の golangci-lint は配布元の確認が済めばよい<br>
+  TinyGo と picotool は、上の配布元の確認のほかに待ち期間も要る（待たずに入れる脆弱性の修正を除く）<br>
   自動でマージされた patch は、この確認を通らずに pull で手元に入る（[自動でマージする更新](#自動でマージする更新)）
 
 | 依存                                                     | 公開日の調べ方                                                                                                                                                                                                                                                                                                                                                |
