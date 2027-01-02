@@ -15,6 +15,10 @@ workflows:
     '.github/workflows/prose.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.6.2'
+    '.github/workflows/repo-check.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/mise-action@v5.6.2'
+        - 'tamachi-go/.github@v1.1.0'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -26,3 +30,8 @@ dependencies:
         commit: 'sha1-409a78585f16b1cb5a75497118d8054c35839b01'
         owner_id: 216188
         repo_id: 738284564
+    'tamachi-go/.github@v1.1.0':
+        ref: 'v1.1.0'
+        commit: 'sha1-0741de4d2367bf07079b4c2235d541ea9d8f5747'
+        owner_id: 317167818
+        repo_id: 1339022549

@@ -53,6 +53,7 @@ make help           # コマンド一覧
     `SPELL_SHA` が main にあるかを、このリポジトリの `GITHUB_TOKEN` を使って `gh api` の compare で確かめる処理も通らない<br>
     そのため、必須チェックの `cspell` がすべての PR で落ちる<br>
     同じく必須チェックの `prose` も、Markdown か検査の仕組みを変えた PR で落ちる<br>
+    必須チェックの `Check this repository` も、`tools/repo-check` を取れないので、すべての PR で落ちる<br>
     手元でも、`tamachi-go/.github` を読めない人は、まだ取っていない `SPELL_SHA` のコミットを取れない<br>
     その人は、lefthook の `make spell` が落ちてコミットできなくなる
 - textlint のバージョンは、`tamachi-go/.github` の `tools/_textlint` で固定している<br>
@@ -214,6 +215,8 @@ make help           # コマンド一覧
   - `.github/workflows/cspell.yml`: `make spell`・`make doccheck`
   - `.github/workflows/prose.yml`: `make prose`（PR だけ）<br>
     毎回起動し、Markdown と検査の仕組みが変わっていなければ検査を飛ばして成功になる
+  - `.github/workflows/repo-check.yml`: JavaScript の混入と、lint・formatter の呼び忘れなどの検査<br>
+    中身は `tamachi-go/.github` の `tools/repo-check` で、落とすものと手元での実行方法は [repo-check.md](https://github.com/tamachi-go/.github/blob/main/docs/repo-check.md) にある
   - `ci.yml` は毎回起動し、PR の変更が make の結果に関係しないものだけなら make のジョブを飛ばす
     - 判定は `changes` ジョブでする<br>
       main への push では、変更の内容によらず make のジョブを実行する
@@ -221,9 +224,9 @@ make help           # コマンド一覧
     - ほかの場所の `*.md` は、テストの入力のことがあるので飛ばさない
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - どのジョブにも `timeout-minutes` を付けている<br>
-    打ち切られたジョブは cancelled か failure になり、必須チェックの `ci-ok`・`cspell`・`prose` が通らずマージできない<br>
+    打ち切られたジョブは cancelled か failure になり、必須チェックの `ci-ok`・`cspell`・`prose`・`Check this repository` が通らずマージできない<br>
     そのときは、ログで止まった所と原因を見てから Re-run する
-  - main のルールセットで必須チェックにするのは `ci-ok`・`cspell`・`prose`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
+  - main のルールセットで必須チェックにするのは `ci-ok`・`cspell`・`prose`・`Check this repository`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
 - `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎日 00:17 UTC（09:17 JST）・手動（workflow_dispatch）で実行する
   - schedule は GitHub の混み具合で数時間遅れることがあるので、朝に見ると `gh run list` の先頭がまだ前日の実行のことがある
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない

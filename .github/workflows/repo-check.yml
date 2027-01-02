@@ -1,0 +1,32 @@
+name: Repo check
+
+# 必須チェックなので、paths で絞らずに毎回起動する
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check this repository
+    runs-on: ubuntu-latest
+    # mise でのツールのインストールが止まったときに、既定の 360 分まで待たせない
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # 検査は TypeScript をそのまま実行するので、22.18 以降の Node.js が要る（mise.toml の node を使う）
+      # version は ci.yml と揃える
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.14
+      - uses: tamachi-go/.github/tools/repo-check@v1.1.0
