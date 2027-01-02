@@ -18,6 +18,7 @@ patch の更新は、ファームウェアに入る依存と書き込みに使�
 | golangci-lint・lefthook・shellcheck・shfmt・actionlint・node              | Renovate（patch は自動でマージ）  | `mise.toml`・`mise.lock`                                             | 入らない                   |
 | picotool                                                                  | Renovate                          | `mise.toml`・`mise.lock`                                             | 入らない（書き込みに使う） |
 | cspell（`mise.toml` の `SPELL_SHA`）                                      | Renovate（自動でマージ）          | `mise.toml`                                                          | 入らない                   |
+| textlint（`mise.toml` の `PROSE_SHA`）                                    | Renovate（自動でマージ）          | `mise.toml`                                                          | 入らない                   |
 | govulncheck（`Makefile` の `GOVULNCHECK`）                                | 出さない（手で上げる）            | `Makefile`                                                           | 入らない                   |
 
 Renovate の PR は `go.sum` を揃えるときに間接依存も一緒に上げることがある（PR の本文の「Artifact update notice」）<br>
@@ -39,7 +40,7 @@ cspell の patch は `tamachi-go/.github` でも 7 日待ってから人を通�
 Renovate が npm に渡す `--before` が lock にある新しすぎるバージョンで `ETARGET` になると、Renovate は `--before` を外して入れ直す（Renovate の `lib/modules/manager/npm/post-update/npm.ts`）ので、そのときは間接依存の 7 日待ちが効かない<br>
 どちらも受け入れている（`tamachi-go/.github` の `docs/cspell.md`）
 
-- `ci.yml` の make のジョブは、`mise.toml` の `SPELL_SHA` の行だけの変更では飛ばす（`changes` の判定）
+- `ci.yml` の make のジョブは、`mise.toml` の `SPELL_SHA` と `PROSE_SHA` の行だけの変更では飛ばす（`changes` の判定）
 - `govulncheck.yml` は `paths-ignore` でファイルの中を見分けられないので走る<br>
   Renovate は GitHub の auto-merge を使わず（`platformAutomerge: false`）、ブランチのチェックがすべて通るまでマージしないので、必須チェックでない govulncheck の失敗でも自動のマージが止まる<br>
   新しい勧告など、PR 側でも同じく落ちる原因で main の govulncheck が落ちている間（[Go の修正版を待つ間](development.md#lint-とフック) など）に CI が実行された `SPELL_SHA` の PR は、自動ではマージされない<br>
@@ -54,6 +55,15 @@ Renovate が npm に渡す `--before` が lock にある新しすぎるバージ
   - 「main にないコミットです (compare: diverged)」などは一時的な失敗ではないので、Re-run せず、PR の `SPELL_SHA` が `tamachi-go/.github` の main のコミットかを見る
   - `timeout-minutes` の打ち切りは、[development.md](development.md#lint-とフック) と同じくログで止まった所を見て、取得の待ちで止まったときだけ Re-run する<br>
     新しいバージョンの cspell が止まるようになったときに Re-run がたまたま通ると、Renovate が自動でマージしてしまう
+
+## PROSE_SHA
+
+`mise.toml` の `[tasks.prose]` の `PROSE_SHA` は、textlint・ルール・辞書（`tamachi-go/.github` の `tools/_textlint`）を取ってくるコミット<br>
+Renovate が `SPELL_SHA` と同じ PR で上げ、待ち期間・自動のマージ・落ちたときの見方は [SPELL_SHA](#spell_sha) と同じ<br>
+違うのは次の点だけ
+
+- 辞書の変更で既存の文への指摘が増えても、PR で変えた行しか検査しないので落ちない
+- Prose のチェックが落ちたときは、ログの `prose:` で始まる行を見る
 
 ## 自動でマージする更新
 
@@ -102,7 +112,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 | mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                                                                                                                                                                                                                                                                                  |
 | Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                                                                                                                                                                                                                                                                                     |
 | shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>名前の付け替えは minor（3.15.0）で起きた、patch は自動でマージされるので、patch で起きたらあとで気づいて直す<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
-| node              | cspell が求める node のバージョン（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                                                                                                                                                                                                                                                                  |
+| node              | cspell と textlint が求める node のバージョン（[SPELL_SHA](#spell_sha) の PR の `make spell` か `make prose` で落ちる）                                                                                                                                                                                                                                                                                                                                                        |
 
 ## 待ち期間（サプライチェーン攻撃への備え）
 
@@ -115,7 +125,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 | Renovate の Go モジュールの major                                        | 14 日    | `renovate.json`                                                                      |
 | Renovate の Go 本体（`go` のグループ）                                   | 待たない | `renovate.json`（下の Go 本体の項）                                                  |
 | Renovate の脆弱性の修正                                                  | 待たない | 共通設定の `vulnerabilityAlerts`（`security` ラベルが付く）                          |
-| Renovate の `SPELL_SHA`                                                  | 待たない | 共通設定（[SPELL_SHA](#spell_sha)）                                                  |
+| Renovate の `SPELL_SHA`・`PROSE_SHA`                                     | 待たない | 共通設定（[SPELL_SHA](#spell_sha)）                                                  |
 | Renovate の golangci-lint（新しい Go の minor でビルドされたバージョン） | 待たない | 決めているところはなく、Dependency Dashboard から出させる（下の golangci-lint の項） |
 | Dependabot の Actions                                                    | 7 日     | `.github/dependabot.yml` の `cooldown`（脆弱性の修正も待つので、急ぐなら手で上げる） |
 | govulncheck（手で上げる）                                                | 7 日     | 決めているところはなく、上げる人が守る                                               |

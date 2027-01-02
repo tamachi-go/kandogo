@@ -30,10 +30,10 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 
 ## 出す前に実行するもの
 
-- `make test`・`make lint`・`make build-all`・`make spell`・`make doccheck` がすべて通るか確かめる
+- `make test`・`make lint`・`make build-all`・`make spell`・`make prose`・`make doccheck` がすべて通るか確かめる
   - CI も同じものを実行する
   - CI はほかに `make vulncheck`（govulncheck）も実行するが、必須のチェックではなく、手元で実行しなくてよい
-- ルート直下・`docs/`・`case/`・`.claude/` の Markdown だけを変えたときは、`make doccheck` と `make spell` だけでよい
+- ルート直下・`docs/`・`case/`・`.claude/` の Markdown だけを変えたときは、`make doccheck`・`make spell`・`make prose` だけでよい
   - PR の CI もこのときは `make test`・`make lint`・`make build-all` を飛ばし、`make vulncheck` のワークフローも起動しない
 - `mise.toml` を変えたら `mise lock` で `mise.lock` も直す（[docs/development.md](docs/development.md#ツールとバージョンの上げ方)）
   - CI は `mise lock --check` で古い lock を落とす
