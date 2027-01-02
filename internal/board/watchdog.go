@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// WatchdogTimeout StartWatchdog のあと、この時間 watchdog.Update が呼ばれなかったらチップごとリセットする
+// StartWatchdog のあと、この時間 watchdog.Update が呼ばれなかったらチップごとリセットする
 //
 // 止まったときにゲートが ON のまま残るのはこの時間までで、約 38W × 3 秒（約 115J）は湯約 700ml＋水マスを約 0.04℃ 上げる程度
 // リセットで GPIO も初期化され、ゲートは 10kΩ のプルダウンで OFF になり、起動後は NewGate で Low から始める
@@ -16,16 +16,16 @@ import (
 const WatchdogTimeout = 3 * time.Second
 
 const (
-	// watchdogTimeoutMillis watchdog.Config に渡す WatchdogTimeout（ms）
+	// watchdog.Config に渡す WatchdogTimeout（ms）
 	watchdogTimeoutMillis = uint32(WatchdogTimeout / time.Millisecond)
-	// watchdogMagic ウォッチドッグを動かしている印として SCRATCH4 に書く値
+	// ウォッチドッグを動かしている印として SCRATCH4 に書く値
 	//
 	// pico-sdk の watchdog_enable_caused_reboot と同じ値と考え方で、書き込み後の再起動（ブートローダーが SCRATCH4 を書き換える）を
 	// このプログラムのウォッチドッグによるリセットと取り違えないようにする
 	watchdogMagic = 0x6ab73121
 )
 
-// ResetByWatchdog 直前のリセットがこのプログラムのウォッチドッグのタイムアウトによるものかを返す
+// 直前のリセットがこのプログラムのウォッチドッグのタイムアウトによるものかを返す
 //
 // StartWatchdog より前に呼ぶ（呼んだあとは印を書き直すため）
 // R ボタンや電源の入れ直しでは REASON が消えるので false になる
@@ -33,7 +33,7 @@ func ResetByWatchdog() bool {
 	return rp.WATCHDOG.REASON.HasBits(rp.WATCHDOG_REASON_TIMER) && rp.WATCHDOG.SCRATCH4.Get() == watchdogMagic
 }
 
-// StartWatchdog WatchdogTimeout でウォッチドッグを動かし始める
+// WatchdogTimeout でウォッチドッグを動かし始める
 //
 // 以後は止まり続けるループでも毎回 watchdog.Update を呼ぶこと（呼ばずに止まり続けるとリセットされる）
 // リセットのあとのウォッチドッグの状態に頼らないよう、リセットのあとも呼んで設定し直す

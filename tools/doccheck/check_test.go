@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// checkSourceTest checkSource のテーブル駆動テストの 1 ケース
+// checkSource のテーブル駆動テストの 1 ケース
 type checkSourceTest struct {
 	name string
 	dir  string
@@ -23,40 +23,37 @@ func TestCheckSource(t *testing.T) {
 			src: `// Package p 温度を扱う
 package p
 
-// Foo 温度を読む
+// 温度を読む
 //
-// 2 行目の Foo は説明の続きなので見ない
+// Foo を 2 行目から使うのは説明の続きなので見ない
 func Foo() {}
 
-// Bar returns something
+// returns something
 type Bar struct {
-	// Value 温度（50℃ なら 50000）
+	// 温度（50℃ なら 50000）
 	Value int
-	// Baz 埋め込み
+	// 埋め込み
 	Baz
 }
 
-// Baz 埋め込まれる型
+// 埋め込まれる型
 type Baz interface {
-	// Read 読む
+	// 読む
 	Read() int
 }
 
-// sakeLow / sakeHigh / sakeStep 酒温を sakeLow から sakeHigh まで sakeStep ずつ上げる
+// 酒温を sakeLow から sakeHigh まで sakeStep ずつ上げる
 const (
 	sakeLow  = 30
 	sakeHigh = 55
 	sakeStep = 1
 )
 
-// 見出しとしてのグループの doc
-const (
-	a = 1
-	b = 2
-)
-
-// errX 見分けるための sentinel
+// 見分けるための sentinel
 var errX = error(nil)
+
+// x を 2 倍にする（引数の名前で始めるのはよい）
+func double(x int) int { return 2 * x }
 `,
 		},
 		{
@@ -65,6 +62,34 @@ var errX = error(nil)
 package p
 `,
 			want: []string{"1: doc comment should not put \"は\" after the name"},
+		},
+		{
+			name: "package doc with a separator after the name",
+			src: `// Package p、温度を扱う
+package p
+`,
+			want: []string{"1: doc comment should put one space after the name, not '、'"},
+		},
+		{
+			name: "package doc with two spaces after the name",
+			src: `// Package p  温度を扱う
+package p
+`,
+			want: []string{"1: doc comment should put exactly one space after the name"},
+		},
+		{
+			name: "package doc with only the name",
+			src: `// Package p
+package p
+`,
+			want: []string{"1: doc comment should continue with one space and a description after the name"},
+		},
+		{
+			name: "package doc with a longer name",
+			src: `// Package pq 温度を扱う
+package p
+`,
+			want: []string{"1: doc comment should start with the name \"Package p\""},
 		},
 		{
 			name: "package doc without Package",
@@ -96,71 +121,6 @@ package main
 			want: []string{"1: doc comment should start with the name \"Blink\""},
 		},
 		{
-			name: "particles and separators after the name",
-			src: `package p
-
-// Foo は温度を読む
-func Foo() {}
-
-// Bar の値
-type Bar int
-
-// Baz、温度
-const Baz = 1
-
-// Qux: 温度
-var Qux = 1
-
-// Quux から読む
-func Quux() {}
-`,
-			want: []string{
-				"3: doc comment should not put \"は\" after the name",
-				"6: doc comment should not put \"の\" after the name",
-				"9: doc comment should put one space after the name, not '、'",
-				"12: doc comment should put one space after the name, not ':'",
-				"15: doc comment should not put \"から\" after the name",
-			},
-		},
-		{
-			name: "spacing after the name",
-			src: `package p
-
-// Fooの値
-func Foo() {}
-
-// Bar  温度
-func Bar() {}
-
-// Baz
-func Baz() {}
-`,
-			want: []string{
-				"3: doc comment should put one space after the name, not 'の'",
-				"6: doc comment should put exactly one space after the name",
-				"9: doc comment should continue with one space and a description after the name",
-			},
-		},
-		{
-			name: "doc that does not start with the name",
-			src: `package p
-
-// 温度を読む
-func Foo() {}
-
-// Foobar 別の語
-func Foo2() {}
-
-// T の名前で始まる
-func (T) Method() {}
-`,
-			want: []string{
-				"3: doc comment should start with the name \"Foo\"",
-				"6: doc comment should start with the name \"Foo2\"",
-				"9: doc comment should start with the name \"Method\"",
-			},
-		},
-		{
 			name: "struct fields, interface methods and specs in a group",
 			src: `package p
 
@@ -172,10 +132,14 @@ type T struct {
 		// x の値
 		x int
 	}
+	// Baz 埋め込み
+	*q.Baz
+	// b 2 つ目の名前
+	a, b int
 }
 
 type I interface {
-	// 読む
+	// Read 読む
 	Read() int
 }
 
@@ -184,43 +148,36 @@ const (
 	a = 1
 	// b / c は 2
 	b, c = 2, 2
+	// a ほかの宣言の名前
+	d = 3
 )
 `,
 			want: []string{
-				"4: doc comment should not put \"は\" after the name",
-				"8: doc comment should not put \"の\" after the name",
-				"14: doc comment should start with the name \"Read\"",
-				"19: doc comment should not put \"は\" after the name",
-				"21: doc comment should not put \"は\" after the name",
+				"4: doc comment should not start with the name \"Value\"",
+				"6: doc comment should not start with the name \"Inner\"",
+				"8: doc comment should not start with the name \"x\"",
+				"11: doc comment should not start with the name \"Baz\"",
+				"13: doc comment should not start with the name \"b\"",
+				"18: doc comment should not start with the name \"Read\"",
+				"23: doc comment should not start with the name \"a\"",
+				"25: doc comment should not start with the name \"b\"",
 			},
-		},
-		{
-			name: "group doc that starts with a name is checked",
-			src: `package p
-
-// a / b は定数
-const (
-	a = 1
-	b = 2
-)
-`,
-			want: []string{"3: doc comment should not put \"は\" after the name"},
 		},
 		{
 			name: "local declarations and blank names are not docs",
 			src: `package p
 
 func f() {
-	// 説明用の一時的な値。
+	// x 説明用の一時的な値。
 	const x = 1
 	tests := []struct {
-		// 期待する値
+		// want 期待する値
 		want int
 	}{}
 	_, _ = x, tests
 }
 
-// 型が満たすことを確かめる
+// _ 型が満たすことを確かめる
 var _ = 1
 `,
 			want: []string{"4: do not use \"。\" in comments; write one sentence per line (write the symbol as inline code)"},
@@ -229,7 +186,7 @@ var _ = 1
 			name: "trailing periods",
 			src: `package p
 
-// Foo 温度を読む
+// 温度を読む
 //
 // 2 行目も見る.
 // 省略記号は許す...
@@ -242,7 +199,7 @@ func Foo() {
 	_ = x
 }
 
-// Bar 閉じ括弧の前も見る (stop.)
+// 閉じ括弧の前も見る (stop.)
 // 閉じ括弧の前の省略記号は許す (e.g.)
 // 途中のピリオドは許す (e.g. 50℃)
 func Bar() {}
@@ -258,7 +215,7 @@ func Bar() {}
 			name: "full-width periods anywhere",
 			src: `package p
 
-// Foo 温度を読む。
+// 温度を読む。
 //
 // 途中の句点。次の文
 func Foo() {
@@ -269,7 +226,7 @@ func Foo() {
 	_ = x
 }
 
-// Bar 全角のピリオドも見る．
+// 全角のピリオドも見る．
 // 閉じ括弧の前の句点も見る（「止める。」）
 // 閉じ括弧の前の句点も見る（止める。）
 // 括弧の中の途中の句点も見る（止める。次の文）
@@ -294,7 +251,7 @@ func Bar() {}
 			name: "space between a number and ℃",
 			src: `package p
 
-// Foo 50 ℃ まで上げる（55℃ は許す、1/16　℃ は全角の空白）
+// 50 ℃ まで上げる（55℃ は許す、1/16　℃ は全角の空白）
 func Foo() {
 	// 80 ℃ を超えたら止める
 }
@@ -311,14 +268,19 @@ func Foo() {
 // Package p 温度を扱う
 package p
 
-// Foo 温度を読む
+// 温度を読む
 //
 //go:noinline
 func Foo() {}
 
 //go:noinline
 func bar() {}
+
+//go:noinline
+// baz 温度を読む
+func baz() {}
 `,
+			want: []string{"15: doc comment should not start with the name \"baz\""},
 		},
 		{
 			name: "generated files are skipped",
@@ -333,7 +295,7 @@ func Foo() {}
 	})
 }
 
-// TestCheckSourceNestedTypes 関数のシグネチャや初期化式の中の匿名の型と、括弧付きの宣言のまとまり
+// 関数のシグネチャや初期化式の中の匿名の型と、括弧付きの宣言のまとまり
 func TestCheckSourceNestedTypes(t *testing.T) {
 	t.Parallel()
 
@@ -343,7 +305,7 @@ func TestCheckSourceNestedTypes(t *testing.T) {
 			src: `package p
 
 func Foo[T interface {
-	// 読む
+	// Read 読む
 	Read() int
 }](opts struct {
 	// Value は温度
@@ -353,7 +315,7 @@ func Foo[T interface {
 	Close()
 }) {
 	_ = struct {
-		// 関数の本体の中は見ない
+		// x 関数の本体の中は見ない
 		x int
 	}{}
 
@@ -361,33 +323,50 @@ func Foo[T interface {
 }
 `,
 			want: []string{
-				"4: doc comment should start with the name \"Read\"",
-				"7: doc comment should not put \"は\" after the name",
-				"10: doc comment should not put \"の\" after the name",
+				"4: doc comment should not start with the name \"Read\"",
+				"7: doc comment should not start with the name \"Value\"",
+				"10: doc comment should not start with the name \"Close\"",
 			},
 		},
 		{
-			name: "parenthesized single spec with several names is a group",
+			name: "group docs",
 			src: `package p
 
 // 温度の範囲
 const (
-	low, high = 30, 55
+	low  = 30
+	high = 55
 )
 
-// low2 は下限
+// low2 / high2 温度の範囲
 const (
-	low2, high2 = 30, 55
+	low2  = 30
+	high2 = 55
 )
 
-// 下限
+// high3 は上限
 const (
-	low3 = 30
+	low3, high3 = 30, 55
+)
+
+// low4 は下限
+const (
+	low4 = 30
+)
+
+// T1 温度
+type (
+	T1 int
+	// T2 水温
+	T2 int
 )
 `,
 			want: []string{
-				"8: doc comment should not put \"は\" after the name",
-				"13: doc comment should start with the name \"low3\"",
+				"9: doc comment should not start with the name \"low2\"",
+				"15: doc comment should not start with the name \"high3\"",
+				"20: doc comment should not start with the name \"low4\"",
+				"25: doc comment should not start with the name \"T1\"",
+				"28: doc comment should not start with the name \"T2\"",
 			},
 		},
 		{
@@ -406,7 +385,7 @@ var w = []struct {
 
 var f = func() int {
 	_ = struct {
-		// 関数リテラルの本体の中は見ない
+		// x 関数リテラルの本体の中は見ない
 		x int
 	}{}
 
@@ -414,11 +393,60 @@ var f = func() int {
 }
 `,
 			want: []string{
-				"4: doc comment should not put \"は\" after the name",
-				"9: doc comment should not put \"の\" after the name",
+				"4: doc comment should not start with the name \"Value\"",
+				"9: doc comment should not start with the name \"name\"",
 			},
 		},
 	})
+}
+
+// 名前のあとに続く文字で、宣言する名前（Foo）から書き始めたとみなすかが変わる境界
+func TestCheckSourceNameBoundary(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		doc  string
+		want bool
+	}{
+		{name: "only the name", doc: "// Foo", want: true},
+		{name: "space", doc: "// Foo 温度を読む", want: true},
+		{name: "full-width space", doc: "// Foo　温度を読む", want: true},
+		{name: "space and particle", doc: "// Foo は温度を読む", want: true},
+		{name: "particle", doc: "// Fooは温度を読む", want: true},
+		{name: "other names", doc: "// Foo / Bar 温度を読む", want: true},
+		{name: "punctuation", doc: "// Foo、温度を読む", want: true},
+		{name: "colon", doc: "// Foo: 温度を読む", want: true},
+		{name: "parenthesis", doc: "// Foo（温度を読む）", want: true},
+		{name: "english", doc: "// Foo reads", want: true},
+		{name: "no space after the slashes", doc: "//Foo 温度を読む", want: true},
+		{name: "after an empty line", doc: "//\n// Foo 温度を読む", want: true},
+		{name: "after a directive", doc: "//go:noinline\n// Foo 温度を読む", want: true},
+		{name: "block", doc: "/*\nFoo 温度を読む\n*/", want: true},
+		{name: "longer word", doc: "// Foobar 温度を読む"},
+		{name: "digit", doc: "// Foo2 温度を読む"},
+		{name: "underscore", doc: "// Foo_x 温度を読む"},
+		{name: "shorter word", doc: "// Fo 温度を読む"},
+		{name: "different case", doc: "// foo 温度を読む"},
+		{name: "not at the beginning", doc: "// 温度を Foo で読む"},
+		{name: "second line", doc: "// 温度を読む\n// Foo 温度を読む"},
+		{name: "only a directive", doc: "//go:noinline"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			issues, err := checkSource("x.go", "p", []byte("package p\n\n"+tt.doc+"\nfunc Foo() {}\n"))
+			if err != nil {
+				t.Fatalf("checkSource() error = %v", err)
+			}
+			const msg = `doc comment should not start with the name "Foo"`
+			got := slices.ContainsFunc(issues, func(is issue) bool { return is.msg == msg })
+			if got != tt.want || len(issues) > 1 {
+				t.Errorf("checkSource(%q) = %v, want the name reported: %v", tt.doc, issues, tt.want)
+			}
+		})
+	}
 }
 
 func runCheckSourceTests(t *testing.T, tests []checkSourceTest) {

@@ -5,27 +5,27 @@ package notify
 
 import "github.com/tamachi-go/kandogo/internal/ui"
 
-// Sounds 知らせる音を鳴らす出力（呼び出し側を待たせずに鳴らすこと）
+// 知らせる音を鳴らす出力（呼び出し側を待たせずに鳴らすこと）
 type Sounds interface {
-	// Alarm 異常で止めたことを知らせる音を鳴らす
+	// 異常で止めたことを知らせる音を鳴らす
 	Alarm()
-	// Reached 目標到達の音を鳴らす
+	// 目標到達の音を鳴らす
 	Reached()
-	// Warning 保温の残り時間が少ないことを知らせる音を鳴らす
+	// 保温の残り時間が少ないことを知らせる音を鳴らす
 	Warning()
-	// Click 決定・中止・確認・延長の操作音を鳴らす
+	// 決定・中止・確認・延長の操作音を鳴らす
 	Click()
 }
 
-// Light 到達を知らせる LED
+// 到達を知らせる LED
 type Light interface {
-	// On 点ける
+	// LED を点ける
 	On()
-	// Off 消す
+	// LED を消す
 	Off()
 }
 
-// Perform action を sounds と light に割り当てて鳴らし・点ける（extended は保温を延ばせたか）
+// action を sounds と light に割り当てて鳴らし・点ける（extended は保温を延ばせたか）
 //
 // 音を先に、LED を後に出す
 // 音も LED も 1 回の呼び出しで多くて 1 つずつ

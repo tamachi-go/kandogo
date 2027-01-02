@@ -8,17 +8,17 @@ import (
 	"time"
 )
 
-// tagged 見分けられるよう On の長さを ms 単位で変えた 1 回だけのパターンを返す
+// 見分けられるよう On の長さを ms 単位で変えた 1 回だけのパターンを返す
 func tagged(ms int) Pattern {
 	return Pattern{{On: time.Duration(ms) * time.Millisecond}}
 }
 
-// equalPatterns a と b が同じパターンを同じ順に持つか返す
+// a と b が同じパターンを同じ順に持つか返す
 func equalPatterns(a, b []Pattern) bool {
 	return slices.EqualFunc(a, b, slices.Equal[Pattern])
 }
 
-// newFilledPlayer 待ちに waiting を並べた size の Player を返す
+// 待ちに waiting を並べた size の Player を返す
 func newFilledPlayer(t *testing.T, size int, waiting []Pattern) Player {
 	t.Helper()
 
@@ -31,7 +31,7 @@ func newFilledPlayer(t *testing.T, size int, waiting []Pattern) Player {
 	return p
 }
 
-// drain 待ちに残っているパターンを先頭から順に取り出す（Run を動かしていないときだけ使う）
+// 待ちに残っているパターンを先頭から順に取り出す（Run を動かしていないときだけ使う）
 func drain(p Player) []Pattern {
 	var got []Pattern
 	for len(p.queue) > 0 {
@@ -138,7 +138,7 @@ func TestPlayerRun(t *testing.T) {
 	}
 }
 
-// TestPlayerInterruptWhileRunning Run と並行して Interrupt しても戻り、最後に鳴るのが割り込んだ音になるか（-race で確かめる）
+// Run と並行して Interrupt しても戻り、最後に鳴るのが割り込んだ音になるか（-race で確かめる）
 //
 // Run が 2 つの select の間に割り込んで送り直しになる道は、窓が狭くてこのテストではほぼ通らない
 // その道は TestPlayerInterruptRequeues で確かめる
@@ -171,7 +171,7 @@ func TestPlayerInterruptWhileRunning(t *testing.T) {
 	}
 }
 
-// TestPlayerInterruptRequeues Interrupt が待ちをいっぱいと見てから捨てるまでの間に取り出されて空いても、割り込んだ音を必ず並べるか
+// Interrupt が待ちをいっぱいと見てから捨てるまでの間に取り出されて空いても、割り込んだ音を必ず並べるか
 //
 // Interrupt の 2 つの select の間には止まるところがないので、偽の時計のバブルやフェイクで動く順を決めても、その間に取り出させることはできない
 // 代わりに、取り出す側が休まず待ちを見続けて、並べた音をすぐ取り出す競争を何度も起こす
@@ -184,12 +184,12 @@ func TestPlayerInterruptRequeues(t *testing.T) {
 		t.Skip("needs GOMAXPROCS >= 2 to race Interrupt against the receiver")
 	}
 
-	// lostAfter 割り込んだ音が取り出されないまま、これだけ待ったら届かなかったとみなす（-race と並列のテストで遅れても届く長さ）
+	// 割り込んだ音が取り出されないまま、これだけ待ったら届かなかったとみなす（-race と並列のテストで遅れても届く長さ）
 	const lostAfter = 5 * time.Second
 	click, alarm := tagged(1), tagged(2)
 	tests := []struct {
 		name string
-		// rounds 待ちを埋めてから割り込む回数（送り直しを消すと、たいてい数十回のうちに届かない回が出る）
+		// 待ちを埋めてから割り込む回数（送り直しを消すと、たいてい数十回のうちに届かない回が出る）
 		rounds int
 	}{
 		{name: "receiver races the drop", rounds: 10000},
@@ -217,7 +217,7 @@ func TestPlayerInterruptRequeues(t *testing.T) {
 	}
 }
 
-// takeEagerly stopped になるまで休まず p の待ちを見て取り出し、alarm を取り出すたびに alarms に送る
+// stopped になるまで休まず p の待ちを見て取り出し、alarm を取り出すたびに alarms に送る
 //
 // 待ちが空でも眠らないので、並べた音を Interrupt の 2 つの select の間に取り出すことがある
 func takeEagerly(p Player, alarm Pattern, alarms chan<- struct{}, stopped *atomic.Bool) {

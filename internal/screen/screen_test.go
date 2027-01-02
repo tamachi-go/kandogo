@@ -460,7 +460,7 @@ func TestHeatingLeftLine(t *testing.T) {
 	}
 }
 
-// oldView NewView を入れる前に cmd/kandogo の view で組み立てていたのと同じ View を返す（presets は cmd が別に持っていた preset.All()）
+// NewView を入れる前に cmd/kandogo の view で組み立てていたのと同じ View を返す（presets は cmd が別に持っていた preset.All()）
 func oldView(
 	m *ui.Machine, presets []preset.Preset, st safety.Status, left time.Duration, leftKnown bool, now time.Time,
 ) View {
@@ -490,10 +490,10 @@ func TestNewView(t *testing.T) {
 	sake := safety.Reading{Temp: 32500, Valid: true}
 	water := safety.Reading{Temp: 45062, Valid: true}
 	hot := safety.Reading{Temp: 80 * temperature.Degree, Valid: true}
-	// unset 記録していない時刻（time.Time{}）からの経過時間（Sub が上限に張り付く）
+	// 記録していない時刻（time.Time{}）からの経過時間（Sub が上限に張り付く）
 	// その状態では表示に使わない
 	unset := start.Sub(time.Time{})
-	// heat 選択を 2 つ進めて（NURUKAN）start に決定し、ボタンを離す
+	// 選択を 2 つ進めて（NURUKAN）start に決定し、ボタンを離す
 	heat := func(m *ui.Machine) {
 		m.RotateBy(2)
 		m.Button(debounce.Change{Active: true, Since: start})

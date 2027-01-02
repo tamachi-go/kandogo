@@ -7,7 +7,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
-// recorder Perform が出力に対して行ったことを、呼ばれた順に記録する Sounds と Light
+// Perform が出力に対して行ったことを、呼ばれた順に記録する Sounds と Light
 type recorder struct {
 	calls []string
 }
@@ -19,7 +19,7 @@ func (r *recorder) Click()   { r.calls = append(r.calls, "click") }
 func (r *recorder) On()      { r.calls = append(r.calls, "on") }
 func (r *recorder) Off()     { r.calls = append(r.calls, "off") }
 
-// perform r を音と LED の両方にして Perform を呼び、行ったことを返す
+// 1 つの recorder を音と LED の両方にして Perform を呼び、行ったことを返す
 func perform(action ui.Action, extended bool) []string {
 	var r recorder
 	Perform(action, extended, &r, &r)
@@ -70,7 +70,7 @@ func TestPerform(t *testing.T) {
 	}
 }
 
-// reference Perform の決め方を優先順位の表で書き直したもの（すべての組み合わせで突き合わせる）
+// Perform の決め方を優先順位の表で書き直したもの（すべての組み合わせで突き合わせる）
 func reference(action ui.Action, extended bool) []string {
 	sounds := []struct {
 		bit  ui.Action
@@ -115,7 +115,7 @@ func reference(action ui.Action, extended bool) []string {
 func TestPerformMatchesReference(t *testing.T) {
 	t.Parallel()
 
-	// allActions ui.Action のビットをすべて立てた組み合わせの数（ClearFault が最上位のビット）
+	// ui.Action のビットをすべて立てた組み合わせの数（ClearFault が最上位のビット）
 	const allActions = ui.ClearFault << 1
 	tests := []struct {
 		name     string

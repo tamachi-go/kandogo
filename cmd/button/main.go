@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// pollInterval 確認用なので 1ms ポーリング（cmd/encoder と同じ）
+	// 確認用なので 1ms ポーリング（cmd/encoder と同じ）
 	pollInterval = time.Millisecond
 	decimal      = 10
 )
@@ -44,7 +44,7 @@ func isPressed() bool {
 	return !board.ButtonPin.Get()
 }
 
-// formatMilliseconds d をミリ秒の整数にして単位付きで返す（例: "1234ms"）
+// d をミリ秒の整数にして単位付きで返す（例: "1234ms"）
 func formatMilliseconds(d time.Duration) string {
 	return strconv.FormatInt(d.Milliseconds(), decimal) + "ms"
 }

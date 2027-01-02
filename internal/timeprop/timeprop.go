@@ -6,19 +6,19 @@ import (
 	"time"
 )
 
-// Permille 出力率（‰）
+// 出力率（‰）
 //
 // マイコン（RP2040 は FPU なし）で浮動小数を使わず、周期あたりの ON 時間を整数で正確に出すため千分率にする
 type Permille int32
 
 const (
-	// Off 出力率 0%（常に OFF）
+	// 出力率 0%（常に OFF）
 	Off Permille = 0
-	// Full 出力率 100%（常に ON）
+	// 出力率 100%（常に ON）
 	Full Permille = 1000
 )
 
-// Controller 周期ごとに出力率ぶんの時間だけ ON にする時間比例制御
+// 周期ごとに出力率ぶんの時間だけ ON にする時間比例制御
 //
 // 周期の頭で ON にし、ON 時間が過ぎたら周期の終わりまで OFF にする
 // 出力率を上げても次の周期から反映し、下げたときは今の周期の ON 時間もすぐ切り詰める（止めたいときに待たせないため）
@@ -30,17 +30,17 @@ const (
 //   - 排他しないので goroutine 間で共有しない
 type Controller struct {
 	period time.Duration
-	// next 次の周期から使う出力率
+	// 次の周期から使う出力率
 	next Permille
-	// current 今の周期の出力率（onTime を出力率で表したもの）
+	// 今の周期の出力率（onTime を出力率で表したもの）
 	current Permille
-	// onTime 今の周期で ON にする時間
+	// 今の周期で ON にする時間
 	onTime     time.Duration
 	cycleStart time.Time
 	started    bool
 }
 
-// New 周期 period の Controller を出力率 0% で返す
+// 周期 period の Controller を出力率 0% で返す
 //
 // period が 0 以下ならエラーを返す
 func New(period time.Duration) (*Controller, error) {
@@ -50,7 +50,7 @@ func New(period time.Duration) (*Controller, error) {
 	return &Controller{period: period}, nil
 }
 
-// SetDuty 出力率を d にする
+// 出力率を d にする
 //
 // 範囲外の値は Off から Full の間に収める
 // 上げたときは次の周期から、下げたときは今の周期から反映する
@@ -60,7 +60,7 @@ func (c *Controller) SetDuty(d Permille) {
 	c.onTime = min(c.onTime, c.onTimeOf(c.next))
 }
 
-// Current 今の周期で実際に使っている出力率を返す
+// 今の周期で実際に使っている出力率を返す
 //
 // 上げた出力率は次の周期まで反映しないので、実際の出力を知りたいとき（安全判定に渡すなど）はこれを使う
 // 時刻が戻ってその周期を OFF にしたときは Off を返す
@@ -68,7 +68,7 @@ func (c *Controller) Current() Permille {
 	return c.current
 }
 
-// On 時刻 now に出力を ON にするなら true を返す
+// 時刻 now に出力を ON にするなら true を返す
 //
 // 初めて呼んだときと、前の周期が終わったあとに呼んだときは now から新しい周期を始める
 // now が今の周期の始まりより前に戻ったときは、ON に張り付かないよう now から1周期まるごと OFF にする
@@ -91,7 +91,7 @@ func (c *Controller) On(now time.Time) bool {
 	return elapsed < c.onTime
 }
 
-// startCycle now から新しい周期を始め、その周期の ON 時間を出力率から決める
+// now から新しい周期を始め、その周期の ON 時間を出力率から決める
 func (c *Controller) startCycle(now time.Time) {
 	c.cycleStart = now
 	c.started = true
@@ -99,7 +99,7 @@ func (c *Controller) startCycle(now time.Time) {
 	c.onTime = c.onTimeOf(c.next)
 }
 
-// onTimeOf 出力率 d のときの 1 周期の ON 時間
+// 出力率 d のときの 1 周期の ON 時間
 func (c *Controller) onTimeOf(d Permille) time.Duration {
 	return c.period * time.Duration(d) / time.Duration(Full)
 }

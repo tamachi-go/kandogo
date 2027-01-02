@@ -13,18 +13,18 @@ import (
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
-// forward / backward エンコーダーを 1 クリック回したときの RotateBy の steps
+// エンコーダーを 1 クリック回したときの RotateBy の steps
 const (
 	forward  = 1
 	backward = -1
 )
 
-// startTime テストで使う起動時刻を返す（グローバル変数を避けるため関数にしている）
+// テストで使う起動時刻を返す（グローバル変数を避けるため関数にしている）
 func startTime() time.Time {
 	return time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
 }
 
-// event 起動からの経過時間 after に Machine へ渡す入力 1 つ
+// 起動からの経過時間 after に Machine へ渡す入力 1 つ
 type event struct {
 	after time.Duration
 	apply func(m *Machine, now time.Time) Action
@@ -72,7 +72,7 @@ func water(after time.Duration, t temperature.MilliCelsius) event {
 	}}
 }
 
-// holdingWarning 測り終えていない回の safety の判定として、保温の警告 warning を React に渡す
+// 測り終えていない回の safety の判定として、保温の警告 warning を React に渡す
 func holdingWarning(warning bool) event {
 	return event{apply: func(m *Machine, now time.Time) Action {
 		action, _ := m.React(safety.Status{HoldingWarning: warning}, false, false, now)
@@ -80,18 +80,18 @@ func holdingWarning(warning bool) event {
 	}}
 }
 
-// stop 異常 f で止める（buttonHeld はそのときのボタンの押下状態）
+// 異常 f で止める（buttonHeld はそのときのボタンの押下状態）
 func stop(after time.Duration, f Fault, buttonHeld bool) event {
 	return event{after: after, apply: func(m *Machine, _ time.Time) Action {
 		return m.Stop(f, buttonHeld)
 	}}
 }
 
-// result events を順に渡したあとの Machine の様子
+// events を順に渡したあとの Machine の様子
 type result struct {
 	state State
 	name  string
-	// actions NoAction 以外の戻り値を順に並べたもの
+	// NoAction 以外の戻り値を順に並べたもの
 	actions []Action
 }
 
@@ -694,7 +694,7 @@ func TestMachineWarmWater(t *testing.T) {
 	ms := time.Millisecond
 	// HINATAKAN（30℃）を選ぶ
 	target := 30 * temperature.Degree
-	// limit これより熱ければ知らせる
+	// 湯がこれより熱ければ知らせる
 	limit := bath.WarmWaterLimit(target)
 	tests := []struct {
 		name   string
@@ -752,7 +752,7 @@ func TestMachineWarmWater(t *testing.T) {
 	}
 }
 
-// TestMachineWarmWaterEachPreset プリセットごとに、知らせる境が bath.WarmWaterLimit になっているか確かめる
+// プリセットごとに、知らせる境が bath.WarmWaterLimit になっているか確かめる
 //
 // 保温のあと同じプリセットで加熱し直したときの水温がこの境以下に収まることは、bath のシミュレーションで確かめている
 func TestMachineWarmWaterEachPreset(t *testing.T) {
@@ -875,7 +875,7 @@ func TestMachineExtendHolding(t *testing.T) {
 	}
 }
 
-// rotateOneByOne steps の向きに 1 クリックずつ |steps| 回 RotateBy を呼ぶ
+// steps の向きに 1 クリックずつ |steps| 回 RotateBy を呼ぶ
 func rotateOneByOne(m *Machine, steps int) {
 	step := forward
 	if steps < 0 {
@@ -961,7 +961,7 @@ func TestMachinePresets(t *testing.T) {
 	}
 }
 
-// reactOneByOne React を入れる前に cmd/kandogo の react で行っていたのと同じ順に、Machine の各メソッドを呼ぶ
+// React を入れる前に cmd/kandogo の react で行っていたのと同じ順に、Machine の各メソッドを呼ぶ
 func reactOneByOne(m *Machine, st safety.Status, measured, buttonHeld bool, now time.Time) (Action, bool) {
 	var action Action
 	stopped := false

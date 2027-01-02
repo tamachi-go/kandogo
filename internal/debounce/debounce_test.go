@@ -8,24 +8,24 @@ import (
 
 const settle = 20 * time.Millisecond
 
-// sample 起動からの経過時間 after に読んだ入力 raw
+// 起動からの経過時間 after に読んだ入力 raw
 type sample struct {
 	after time.Duration
 	raw   bool
 }
 
-// startTime テストで使う起動時刻を返す（グローバル変数を避けるため関数にしている）
+// テストで使う起動時刻を返す（グローバル変数を避けるため関数にしている）
 func startTime() time.Time {
 	return time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
 }
 
-// observed 起動からの経過時間で表した Change
+// 起動からの経過時間で表した Change
 type observed struct {
 	active bool
 	after  time.Duration
 }
 
-// run initial から始めて samples を順に Update に渡し、確定した変化を集める
+// initial から始めて samples を順に Update に渡し、確定した変化を集める
 func run(initial bool, samples []sample) []observed {
 	start := startTime()
 	f := New(settle, initial, start)
@@ -38,7 +38,7 @@ func run(initial bool, samples []sample) []observed {
 	return changes
 }
 
-// hold from から to まで 1ms ごとに raw を読んだ samples を返す（to を含む）
+// from から to まで 1ms ごとに raw を読んだ samples を返す（to を含む）
 func hold(from, to time.Duration, raw bool) []sample {
 	var samples []sample
 	for after := from; after <= to; after += time.Millisecond {

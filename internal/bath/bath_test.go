@@ -11,31 +11,31 @@ import (
 )
 
 const (
-	// testTarget テストで使う目標の酒温（熱燗）
+	// テストで使う目標の酒温（熱燗）
 	testTarget = 50 * temperature.Degree
-	// testInterval Update を呼ぶ間隔
+	// Update を呼ぶ間隔
 	testInterval = time.Second
 	halfDegree   = temperature.Degree / 2
-	// steadySake trim が増えも減りもしない酒温
+	// trim が増えも減りもしない酒温
 	steadySake = testTarget + trimAim
 )
 
-// base テストの時刻の起点（値に意味はない）
+// テストの時刻の起点（値に意味はない）
 func base() time.Time {
 	return time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC)
 }
 
-// valid 使える読み取り t を返す
+// 使える読み取り t を返す
 func valid(t temperature.MilliCelsius) safety.Reading {
 	return safety.Reading{Temp: t, Valid: true}
 }
 
-// input 時刻 base()+at の、水温 water・酒温 sake・目標 testTarget の Input を返す
+// 時刻 base()+at の、水温 water・酒温 sake・目標 testTarget の Input を返す
 func input(at time.Duration, water, sake temperature.MilliCelsius) Input {
 	return Input{Now: base().Add(at), Target: testTarget, Water: valid(water), Sake: valid(sake)}
 }
 
-// run c に水温 water・酒温 steadySake を testInterval ごとに span の間渡し、最後の出力率を返す
+// c に水温 water・酒温 steadySake を testInterval ごとに span の間渡し、最後の出力率を返す
 //
 // 酒温を steadySake にして trim を動かさず、内側の PI だけを見る
 func run(c *Controller, from, span time.Duration, water temperature.MilliCelsius) timeprop.Permille {
@@ -46,7 +46,7 @@ func run(c *Controller, from, span time.Duration, water temperature.MilliCelsius
 	return duty
 }
 
-// steadyWater 酒温が steadySake で trim がないときの水温の目標
+// 酒温が steadySake で trim がないときの水温の目標
 func steadyWater() temperature.MilliCelsius {
 	var c Controller
 	return c.waterTarget(testTarget, steadySake)
@@ -162,10 +162,10 @@ func TestWaterSetpoint(t *testing.T) {
 	cold := 20 * temperature.Degree
 	tests := []struct {
 		name string
-		// inputs 順に Update に渡す入力
+		// 順に Update に渡す入力
 		inputs []Input
 		reset  bool
-		// want wantOK が true のときだけ比べる（false のときの値は使わない）
+		// wantOK が true のときだけ比べる（false のときの値は使わない）
 		want   temperature.MilliCelsius
 		wantOK bool
 	}{
@@ -320,7 +320,7 @@ func TestUpdateNoWindup(t *testing.T) {
 	waterTarget := steadyWater()
 	tests := []struct {
 		name string
-		// saturate 張り付かせる水温（1 時間続ける）
+		// 張り付かせる水温（1 時間続ける）
 		saturate temperature.MilliCelsius
 	}{
 		{name: "stuck at full", saturate: 20 * temperature.Degree},
@@ -349,9 +349,9 @@ func TestUpdateElapsed(t *testing.T) {
 	water := steadyWater() - temperature.Degree
 	tests := []struct {
 		name string
-		// second 2 回目の Update の時刻（1 回目は 0）
+		// 2 回目の Update の時刻（1 回目は 0）
 		second time.Duration
-		// want 2 回目までに積分に数える時間
+		// 2 回目までに積分に数える時間
 		want time.Duration
 	}{
 		{name: "one interval", second: testInterval, want: testInterval},
@@ -386,7 +386,7 @@ func TestReset(t *testing.T) {
 	}
 }
 
-// learning 水温・酒温とも目標の少し下で span の間 Update し、内側の積分と trim の両方を溜めた Controller と、最後の Update の時刻を返す
+// 水温・酒温とも目標の少し下で span の間 Update し、内側の積分と trim の両方を溜めた Controller と、最後の Update の時刻を返す
 func learning(span time.Duration) (Controller, time.Duration) {
 	var c Controller
 	sake := testTarget - temperature.Degree
@@ -401,15 +401,15 @@ func learning(span time.Duration) (Controller, time.Duration) {
 func TestResume(t *testing.T) {
 	t.Parallel()
 
-	// shortPause 手動で止めてすぐ再開したときの、止めていた時間
+	// 手動で止めてすぐ再開したときの、止めていた時間
 	const shortPause = 18 * time.Second
 
 	tests := []struct {
 		name string
-		// pauses Resume のあとの Update の時刻（最後に溜めた Update からの時間）
+		// Resume のあとの Update の時刻（最後に溜めた Update からの時間）
 		pauses []time.Duration
 		target temperature.MilliCelsius
-		// wantKept 積分（内側の積分と trim）を残すか
+		// 積分（内側の積分と trim）を残すか
 		wantKept bool
 	}{
 		{name: "short pause keeps", pauses: []time.Duration{shortPause}, target: testTarget, wantKept: true},
@@ -490,9 +490,9 @@ func TestUpdateTrim(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// sake 酒温（10 分続ける）
+		// 酒温（10 分続ける）
 		sake temperature.MilliCelsius
-		// waterOffset 水温を水温の目標からどれだけ下げるか（0 なら目標ちょうどでフル出力にならない、大きくするとフル出力になる）
+		// 水温を水温の目標からどれだけ下げるか（0 なら目標ちょうどでフル出力にならない、大きくするとフル出力になる）
 		waterOffset temperature.MilliCelsius
 		startTrim   int64
 		want        func(trim int64) bool

@@ -7,7 +7,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/beep"
 )
 
-// namedPattern 鳴らし分ける音の名前と作り方
+// 鳴らし分ける音の名前と作り方
 type namedPattern struct {
 	name string
 	make func() beep.Pattern
@@ -22,7 +22,7 @@ func allPatterns() []namedPattern {
 	}
 }
 
-// TestPatternsAreDistinct 知らせる内容ごとに違う音にする
+// 知らせる内容ごとに違う音にする
 func TestPatternsAreDistinct(t *testing.T) {
 	t.Parallel()
 
@@ -57,7 +57,7 @@ func TestReturnsNewPattern(t *testing.T) {
 	}
 }
 
-// TestAlarmIsLongestTone 異常の音は 1 回だけ、ほかのどの音よりも長く鳴らして聞き分けられるようにする
+// 異常の音は 1 回だけ、ほかのどの音よりも長く鳴らして聞き分けられるようにする
 func TestAlarmIsLongestTone(t *testing.T) {
 	t.Parallel()
 
@@ -77,7 +77,7 @@ func TestAlarmIsLongestTone(t *testing.T) {
 	}
 }
 
-// TestReachedRepeatsClick 到達音は操作音と同じ短い音を、操作音より多く鳴らす
+// 到達音は操作音と同じ短い音を、操作音より多く鳴らす
 func TestReachedRepeatsClick(t *testing.T) {
 	t.Parallel()
 

@@ -8,7 +8,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/loop"
 )
 
-// newApp OFF にしてある g と、ほかの機器を用意して、メインループを進める loop.Runner を返す
+// OFF にしてある g と、ほかの機器を用意して、メインループを進める loop.Runner を返す
 //
 // interface にはここで 1 回だけ入れて使い続ける
 // light と soundPlayer はポインタより大きい値なので、値のまま入れるとヒープに写しが確保されるためポインタで渡す

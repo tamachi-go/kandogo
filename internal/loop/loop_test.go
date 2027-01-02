@@ -19,26 +19,26 @@ import (
 )
 
 const (
-	// testHeaterPeriod cmd/kandogo と同じ時間比例の周期
+	// cmd/kandogo と同じ時間比例の周期
 	testHeaterPeriod = 2 * time.Second
-	// coldWater / coldSake 加熱を始めるときの水温と酒温（目標の HINATAKAN 30℃ から遠く、ヒーターを全開にする）
+	// 加熱を始めるときの水温と酒温（目標の HINATAKAN 30℃ から遠く、ヒーターを全開にする）
 	coldWater = 20 * temperature.Degree
 	coldSake  = 20 * temperature.Degree
-	// hotWater 目標（HINATAKAN 30℃）の水温の目標より熱い湯（bath は出力を止める）
+	// 目標（HINATAKAN 30℃）の水温の目標より熱い湯（bath は出力を止める）
 	hotWater = 60 * temperature.Degree
-	// warmSake 目標（HINATAKAN 30℃）に届いた酒温
+	// 目標（HINATAKAN 30℃）に届いた酒温
 	warmSake = 30 * temperature.Degree
-	// sakeStep 値の跳び（safety の 5℃）とみなされずに酒温を上げる幅
+	// 値の跳び（safety の 5℃）とみなされずに酒温を上げる幅
 	sakeStep = 4 * temperature.Degree
-	// holdingLimit safety の延長しないときの保温の上限
+	// safety の延長しないときの保温の上限
 	holdingLimit = 2 * time.Hour
-	// beyondStallWindow safety が「上がらない」を確かめる期間（ほぼ全開で 10 分）を過ぎた時刻
+	// safety が「上がらない」を確かめる期間（ほぼ全開で 10 分）を過ぎた時刻
 	beyondStallWindow = 11 * time.Minute
-	// stallAt 冷えたまま加熱を続け、safety が水温が上がらないとして止める時刻
+	// 冷えたまま加熱を続け、safety が水温が上がらないとして止める時刻
 	stallAt = 91 * time.Minute
 )
 
-// rig 機器の interface をすべて満たし、Runner が呼んだ順と引数を calls に記録する
+// 機器の interface をすべて満たし、Runner が呼んだ順と引数を calls に記録する
 //
 // 入力（ボタン・プローブ・画面の Due）は tick で 1 周ごとに決める
 type rig struct {
@@ -119,7 +119,7 @@ func (r *rig) logf(format string, args ...any) {
 	r.calls = append(r.calls, fmt.Sprintf(format, args...))
 }
 
-// button tick でのボタンの変化
+// tick でのボタンの変化
 type button int
 
 const (
@@ -128,31 +128,31 @@ const (
 	release
 )
 
-// tick メインループ 1 周分の入力
+// メインループ 1 周分の入力
 type tick struct {
-	// at 起動からの時刻
+	// 起動からの時刻
 	at     time.Duration
 	button button
-	// rotate エンコーダーを回したクリック数
+	// エンコーダーを回したクリック数
 	rotate int
-	// measured 測り終えた回か（false なら water・sake・waterErr・sakeErr は見ない）
+	// 測り終えた回か（false なら water・sake・waterErr・sakeErr は見ない）
 	measured bool
 	water    temperature.MilliCelsius
 	sake     temperature.MilliCelsius
 	waterErr bool
 	sakeErr  bool
-	// due 画面を組み立て直す回か
+	// 画面を組み立て直す回か
 	due bool
 }
 
-// errRead 読めなかったプローブの結果
+// 読めなかったプローブの結果
 var errRead = errors.New("read failed")
 
 func testStart() time.Time {
 	return time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC)
 }
 
-// newRunner 機器をすべて r にした Runner を返す
+// 機器をすべて r にした Runner を返す
 func newRunner(t *testing.T, r *rig) *Runner[*rig, *rig, *rig] {
 	t.Helper()
 	runner, err := New(Devices[*rig, *rig, *rig]{
@@ -172,7 +172,7 @@ func newRunner(t *testing.T, r *rig) *Runner[*rig, *rig, *rig] {
 	return runner
 }
 
-// feed tk を r の入力にする
+// tk を r の入力にする
 func (r *rig) feed(tk tick, now time.Time) {
 	r.steps = tk.rotate
 	r.due = tk.due
@@ -199,7 +199,7 @@ func (r *rig) feed(tk tick, now time.Time) {
 	}
 }
 
-// run ticks を順に Step に渡し、1 周ごとに呼ばれたものを返す
+// ticks を順に Step に渡し、1 周ごとに呼ばれたものを返す
 func run(t *testing.T, ticks []tick) [][]string {
 	t.Helper()
 	var r rig
@@ -215,7 +215,7 @@ func run(t *testing.T, ticks []tick) [][]string {
 	return traces
 }
 
-// gateOf 1 周の記録から、ゲートに出した値を返す
+// 1 周の記録から、ゲートに出した値を返す
 func gateOf(t *testing.T, calls []string) bool {
 	t.Helper()
 	for _, c := range calls {
@@ -230,7 +230,7 @@ func gateOf(t *testing.T, calls []string) bool {
 	return false
 }
 
-// startTicks 冷えた状態で加熱を始めて（押して離して）1 秒たつまで
+// 冷えた状態で加熱を始めて（押して離して）1 秒たつまで
 func startTicks() []tick {
 	return []tick{
 		{at: 0, button: press, measured: true, water: coldWater, sake: coldSake},
@@ -238,7 +238,7 @@ func startTicks() []tick {
 	}
 }
 
-// reachTicks startTicks のあと、酒温を跳びとみなされない幅で上げて目標に届き、保温に移るまで（届いたのは最後の tick）
+// startTicks のあと、酒温を跳びとみなされない幅で上げて目標に届き、保温に移るまで（届いたのは最後の tick）
 func reachTicks() []tick {
 	ticks := startTicks()
 	sake := coldSake
@@ -255,21 +255,21 @@ func lastAt(ticks []tick) time.Duration {
 	return ticks[len(ticks)-1].at
 }
 
-// stoppedTicks startTicks のあと、水温が上がらないまま加熱を続けて safety が止めるまで（止めたのは最後の tick）
+// startTicks のあと、水温が上がらないまま加熱を続けて safety が止めるまで（止めたのは最後の tick）
 func stoppedTicks() []tick {
 	return append(startTicks(), tick{at: stallAt, measured: true, water: coldWater, sake: coldSake})
 }
 
-// TestStepGate 止めたループ・一時的に読めないループですぐゲートを OFF にし、加熱を始めたループで ON にする（driver に同じループの status を渡す）
+// 止めたループ・一時的に読めないループですぐゲートを OFF にし、加熱を始めたループで ON にする（driver に同じループの status を渡す）
 func TestStepGate(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name  string
 		ticks []tick
-		// want 1 周ごとにゲートへ出す値
+		// 1 周ごとにゲートへ出す値
 		want []bool
-		// stopsAt safety が止めて log.Stopped が出る周の番号（なければ nil）
+		// safety が止めて log.Stopped が出る周の番号（なければ nil）
 		stopsAt []int
 	}{
 		{
@@ -343,7 +343,7 @@ func TestStepGate(t *testing.T) {
 	}
 }
 
-// TestStepGateBeforeOutputs どのループでも、ゲートを出してから log・probes.Report・sounds・light・display.Show を呼ぶ
+// どのループでも、ゲートを出してから log・probes.Report・sounds・light・display.Show を呼ぶ
 //
 // cmd/kandogo では log・probes.Report と音を捨てたときの println がシリアルに、display.Show が I2C に書き、送信が空くまで戻らないものがある
 // 先に呼ぶと、止めると決めたループでゲートが前の状態のまま残り得る
@@ -367,7 +367,7 @@ func TestStepGateBeforeOutputs(t *testing.T) {
 	tests := []struct {
 		name  string
 		ticks []tick
-		// want 最後の 1 周でゲートの後に呼ぶ出力
+		// 最後の 1 周でゲートの後に呼ぶ出力
 		want []string
 	}{
 		{
@@ -438,7 +438,7 @@ func isGate(c string) bool {
 	return strings.HasPrefix(c, "gate.Set(")
 }
 
-// isOutput ゲートより後に呼ぶ出力（Step の doc の順番 4 に挙げたもの）
+// ゲートより後に呼ぶ出力（Step の doc の順番 4 に挙げたもの）
 func isOutput(c string) bool {
 	for _, prefix := range []string{"log.", "probes.Report", "sounds.", "light.", "display.Show("} {
 		if strings.HasPrefix(c, prefix) {
@@ -448,7 +448,7 @@ func isOutput(c string) bool {
 	return false
 }
 
-// TestStepClearFault 確かめたループでは Reset を Update より前に呼び、止めた理由が残らない
+// 確かめたループでは Reset を Update より前に呼び、止めた理由が残らない
 func TestStepClearFault(t *testing.T) {
 	t.Parallel()
 
@@ -458,7 +458,7 @@ func TestStepClearFault(t *testing.T) {
 	tests := []struct {
 		name  string
 		ticks []tick
-		// want 最後の 1 周で呼ばれるもののうち、log・sounds・light・gate
+		// 最後の 1 周で呼ばれるもののうち、log・sounds・light・gate
 		want []string
 	}{
 		{
@@ -503,7 +503,7 @@ func TestStepClearFault(t *testing.T) {
 	}
 }
 
-// outputs calls から、入力を読む呼び出し（encoder・button・probes・display.Due）を除く
+// calls から、入力を読む呼び出し（encoder・button・probes・display.Due）を除く
 func outputs(calls []string) []string {
 	return slices.DeleteFunc(slices.Clone(calls), func(c string) bool {
 		for _, input := range []string{"encoder.", "button.", "probes.", "display.Due"} {
@@ -515,7 +515,7 @@ func outputs(calls []string) []string {
 	})
 }
 
-// TestStepExtendHolding 延長できるかは前のループの判定で決まり、上限に届くループで延ばせばそのループで止めない
+// 延長できるかは前のループの判定で決まり、上限に届くループで延ばせばそのループで止めない
 func TestStepExtendHolding(t *testing.T) {
 	t.Parallel()
 
@@ -569,7 +569,7 @@ func TestStepExtendHolding(t *testing.T) {
 	}
 }
 
-// TestStepMeasuredOnly 測り終えた回だけ記録し、残り時間の見積もりに渡す
+// 測り終えた回だけ記録し、残り時間の見積もりに渡す
 func TestStepMeasuredOnly(t *testing.T) {
 	t.Parallel()
 
@@ -581,7 +581,7 @@ func TestStepMeasuredOnly(t *testing.T) {
 	tests := []struct {
 		name  string
 		ticks []tick
-		// estimated 見積もりに渡す tick の時刻（測り終えた加熱中の回）
+		// 見積もりに渡す tick の時刻（測り終えた加熱中の回）
 		estimated []time.Duration
 	}{
 		{
@@ -615,7 +615,7 @@ func TestStepMeasuredOnly(t *testing.T) {
 
 			var r rig
 			runner := newRunner(t, &r)
-			// want estimated の回だけを渡した見積もり（目標は HINATAKAN の warmSake）
+			// estimated の回だけを渡した見積もり（目標は HINATAKAN の warmSake）
 			var want eta.Estimator
 			for _, tk := range tt.ticks {
 				if slices.Contains(tt.estimated, tk.at) {
@@ -650,7 +650,7 @@ func isRecord(c string) bool {
 	return strings.HasPrefix(c, "log.Record(")
 }
 
-// TestStepOrder 機器を呼ぶ順番（cmd/kandogo の step から移したときと同じ）
+// 機器を呼ぶ順番（cmd/kandogo の step から移したときと同じ）
 func TestStepOrder(t *testing.T) {
 	t.Parallel()
 
@@ -725,7 +725,7 @@ func TestStepOrder(t *testing.T) {
 	}
 }
 
-// TestNotifyRestart ウォッチドッグのリセットを知らせたら停止の画面になり、確かめるまでゲートを ON にしない
+// ウォッチドッグのリセットを知らせたら停止の画面になり、確かめるまでゲートを ON にしない
 func TestNotifyRestart(t *testing.T) {
 	t.Parallel()
 

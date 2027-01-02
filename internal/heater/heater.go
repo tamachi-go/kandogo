@@ -22,30 +22,30 @@ import (
 	"github.com/tamachi-go/kandogo/internal/timeprop"
 )
 
-// Input Update に渡す、その時点の状況
+// Update に渡す、その時点の状況
 type Input struct {
 	Now time.Time
-	// Running 操作画面が加熱中か保温中か（ui.Heating / ui.Holding）
+	// 操作画面が加熱中か保温中か（ui.Heating / ui.Holding）
 	Running bool
-	// Status 同じループで safety.Monitor.Update が返した判定
+	// 同じループで safety.Monitor.Update が返した判定
 	Status safety.Status
-	// Measured 同じループで温度を測り終えたか（bath はこのときだけ進める）
+	// 同じループで温度を測り終えたか（bath はこのときだけ進める）
 	Measured bool
-	// Target 目標の酒温
+	// 目標の酒温
 	Target temperature.MilliCelsius
 }
 
-// Output Update の結果
+// Update の結果
 type Output struct {
-	// On ゲートを High（ヒーター ON）にするか
+	// ゲートを High（ヒーター ON）にするか
 	On bool
-	// Duty 実際にゲートを動かしている出力率（次のループで safety.Input.Duty に渡す）
+	// 実際にゲートを動かしている出力率（次のループで safety.Input.Duty に渡す）
 	//
 	// ゲートを止めているときは timeprop.Off
 	Duty timeprop.Permille
 }
 
-// Driver 出力率を決めてゲートの ON/OFF に変える
+// 出力率を決めてゲートの ON/OFF に変える
 //
 // 運転を始めるとき・止めたあとに再開するときに bath を Resume か Reset する
 // （bath は返した出力率がそのままヒーターに出る前提で積分するため、止めている間は進めない）
@@ -56,13 +56,13 @@ type Output struct {
 type Driver struct {
 	bath bath.Controller
 	prop *timeprop.Controller
-	// driving 前回の Update でゲートを動かしていた（false から true になったら bath を Resume か Reset する）
+	// 前回の Update でゲートを動かしていた（false から true になったら bath を Resume か Reset する）
 	driving bool
-	// faulted 最後にゲートを動かしてから、safety が理由を付けて止めた（再開するときに bath を Reset する）
+	// 最後にゲートを動かしてから、safety が理由を付けて止めた（再開するときに bath を Reset する）
 	faulted bool
 }
 
-// New 時間比例の周期 period の Driver を返す
+// 時間比例の周期 period の Driver を返す
 //
 // period が 0 以下ならエラーを返す
 func New(period time.Duration) (*Driver, error) {
@@ -73,7 +73,7 @@ func New(period time.Duration) (*Driver, error) {
 	return &Driver{prop: prop}, nil
 }
 
-// Update in から今ゲートを ON にするかと、そのときの出力率を返す
+// in から今ゲートを ON にするかと、そのときの出力率を返す
 //
 // メインループで毎回呼び、返した On をそのままゲートに出す（周期より十分短い間隔で呼ぶこと）
 func (d *Driver) Update(in Input) Output {
@@ -101,7 +101,7 @@ func (d *Driver) Update(in Input) Output {
 	return Output{On: on, Duty: d.prop.Current()}
 }
 
-// WaterSetpoint bath が今狙っている水温の目標を返す（制御の調整のための記録用）
+// bath が今狙っている水温の目標を返す（制御の調整のための記録用）
 //
 // 前回の Update でゲートを動かしていなかったときと、bath が水温の目標を決めずに Off にしているときは false を返す
 func (d *Driver) WaterSetpoint() (temperature.MilliCelsius, bool) {
@@ -111,7 +111,7 @@ func (d *Driver) WaterSetpoint() (temperature.MilliCelsius, bool) {
 	return d.bath.WaterSetpoint()
 }
 
-// restartBath 止めていた bath を再開する（safety が理由を付けて止めたあとなら最初から制御し直す）
+// 止めていた bath を再開する（safety が理由を付けて止めたあとなら最初から制御し直す）
 func (d *Driver) restartBath() {
 	if d.faulted {
 		d.bath.Reset()

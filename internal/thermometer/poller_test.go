@@ -12,7 +12,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
-// poll 起動から after 経ったときの Poll と、その結果の期待値
+// 起動から after 経ったときの Poll と、その結果の期待値
 type poll struct {
 	after  time.Duration
 	wantOK bool
@@ -24,7 +24,7 @@ func TestPoller(t *testing.T) {
 
 	water := romcode.Code{0x28, 0xFF, 0x64, 0x1E, 0x8F, 0x16, 0x03, 0xF2}
 	sake := romcode.Code{0x28, 0xFF, 0x64, 0x1E, 0x8F, 0x16, 0x04, 0x71}
-	// valid 25.062℃ のスクラッチパッド
+	// 25.062℃ のスクラッチパッド
 	valid := []byte{0x91, 0x01, 0x4B, 0x46, 0x7F, 0xFF, 0x0F, 0x10, 0x25}
 	const want = temperature.MilliCelsius(25062)
 	start := time.Date(2026, time.November, 18, 0, 0, 0, 0, time.UTC)
@@ -38,7 +38,7 @@ func TestPoller(t *testing.T) {
 		selectErrs    []error
 		reads         []byte
 		polls         []poll
-		// wantWritten 全 Poll のあとにバスへ書いたコマンド
+		// 全 Poll のあとにバスへ書いたコマンド
 		wantWritten []byte
 	}{
 		{

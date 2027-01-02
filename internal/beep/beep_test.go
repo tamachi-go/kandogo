@@ -31,13 +31,13 @@ func TestRepeat(t *testing.T) {
 	}
 }
 
-// event Play が出力に対して行ったことの記録
+// Play が出力に対して行ったことの記録
 type event struct {
 	kind  string
 	sleep time.Duration
 }
 
-// recorder Start / Stop と sleep の呼び出しを順に記録する Sounder
+// Start / Stop と sleep の呼び出しを順に記録する Sounder
 type recorder struct {
 	events []event
 }

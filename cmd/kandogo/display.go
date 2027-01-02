@@ -15,35 +15,35 @@ import (
 )
 
 const (
-	// renderInterval 組み立てで文字列をアロケーションするので、毎ループではなくこの間隔にする
+	// 画面を組み立て直す間隔（文字列をアロケーションするので、毎ループにはしない）
 	renderInterval = 50 * time.Millisecond
-	// refreshInterval 内容が変わらなくても OLED に送り直す間隔（経過時間の秒を進め、OLED の再起動からも戻す）
+	// 内容が変わらなくても OLED に送り直す間隔（経過時間の秒を進め、OLED の再起動からも戻す）
 	//
 	// 1 フレームの転送でメインループが約 25ms 止まり、その間ボタンを読めないので頻繁には送らない
 	refreshInterval = 250 * time.Millisecond
-	// retryInterval OLED が見つからなかったときに設定し直すまでの間隔
+	// OLED が見つからなかったときに設定し直すまでの間隔
 	retryInterval = 2 * time.Second
 
-	// textLeft などの座標はピクセル単位で、y は文字のベースライン
+	// 座標はピクセル単位で、y は文字のベースライン
 	textLeft = 0
-	// firstBaseline 1 行目のベースライン（フォントのベースラインより上の高さ）
+	// 1 行目のベースライン（フォントのベースラインより上の高さ）
 	firstBaseline = 7
 )
 
-// display SSD1306 OLED に screen.Lines を出す
+// SSD1306 OLED に screen.Lines を出す
 //
 // 内容が変わったときと refreshInterval ごとにだけ送り、I2C のエラーが出たら retryInterval 後に設定し直す
 type display struct {
 	device *ssd1306.Device
 	ready  bool
 	shown  screen.Lines
-	// renderedAt 最後に Due が true を返した時刻
+	// 最後に Due が true を返した時刻
 	renderedAt time.Time
-	// sentAt 最後に OLED へ送った（または送ろうとして失敗した）時刻
+	// 最後に OLED へ送った（または送ろうとして失敗した）時刻
 	sentAt time.Time
 }
 
-// newDisplay bus を I2C1 として設定し、OLED の display を返す
+// bus を I2C1 として設定し、OLED の display を返す
 //
 // OLED が見つからなくても止まらず、Show のたびに設定し直す
 func newDisplay(bus *machine.I2C, sda, scl machine.Pin) *display {
@@ -53,7 +53,7 @@ func newDisplay(bus *machine.I2C, sda, scl machine.Pin) *display {
 	return &display{device: ssd1306.NewI2C(bus)}
 }
 
-// Due 時刻 now に画面を組み立て直すかを返す（true を返したら Show を呼ぶ）
+// 時刻 now に画面を組み立て直すかを返す（true を返したら Show を呼ぶ）
 func (d *display) Due(now time.Time) bool {
 	if now.Sub(d.renderedAt) < renderInterval {
 		return false
@@ -62,7 +62,7 @@ func (d *display) Due(now time.Time) bool {
 	return true
 }
 
-// Show 時刻 now に lines を出す（前回と同じで refreshInterval 経っていなければ送らない）
+// 時刻 now に lines を出す（前回と同じで refreshInterval 経っていなければ送らない）
 func (d *display) Show(now time.Time, lines screen.Lines) {
 	elapsed := now.Sub(d.sentAt)
 	if !d.ready && elapsed < retryInterval {

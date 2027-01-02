@@ -14,27 +14,27 @@ import (
 )
 
 const (
-	// sweepLow / sweepHigh / sweepStep 鳴らし比べる周波数の範囲と刻み（Hz）
+	// 鳴らし比べる周波数の下限・上限・刻み（Hz）
 	sweepLow  = 2000
 	sweepHigh = 5000
 	sweepStep = 250
-	// sweepBeep / sweepGap 1つの周波数を鳴らす時間と、次の周波数までの間
+	// 1つの周波数を鳴らす時間と、次の周波数までの間
 	sweepBeep = 500 * time.Millisecond
 	sweepGap  = 300 * time.Millisecond
 
-	// patternInterval パターンとパターンの間の無音の時間
+	// パターンとパターンの間の無音の時間
 	patternInterval = 3 * time.Second
 
-	// haltReportInterval 止まったあとに設定の誤りを出し直す間隔
+	// 止まったあとに設定の誤りを出し直す間隔
 	haltReportInterval = 2 * time.Second
 )
 
-// periodSetter machine の PWM スライスのうち、周期を変える操作
+// machine の PWM スライスのうち、周期を変える操作
 type periodSetter interface {
 	SetPeriod(period uint64) error
 }
 
-// tune b を鳴らす pwm の周波数を Hz で変える
+// b を鳴らす pwm の周波数を Hz で変える
 //
 // 鳴らしていないときに呼ぶ（鳴らしながら周期を変えると 1 周期ぶん波形が乱れるため）
 // b は鳴らすたびに Top を読み直すので、周期を変えてもデューティ 50% のまま鳴る
@@ -46,7 +46,7 @@ func tune(pwm periodSetter, b board.Buzzer, hz uint64) {
 	}
 }
 
-// periodOf 周波数 hz の PWM の周期（ns）
+// 周波数 hz の PWM の周期（ns）
 func periodOf(hz uint64) uint64 {
 	return uint64(time.Second) / hz
 }
@@ -82,7 +82,7 @@ func main() {
 	}
 }
 
-// playSweep sweepLow から sweepHigh まで sweepStep ずつ周波数を変えて鳴らし、最後に共振周波数へ戻す
+// sweepLow から sweepHigh まで sweepStep ずつ周波数を変えて鳴らし、最後に共振周波数へ戻す
 func playSweep(pwm periodSetter, b board.Buzzer) {
 	tone := beep.Pattern{{On: sweepBeep, Off: sweepGap}}
 	for hz := uint64(sweepLow); hz <= sweepHigh; hz += sweepStep {
@@ -93,7 +93,7 @@ func playSweep(pwm periodSetter, b board.Buzzer) {
 	tune(pwm, b, board.BuzzerFrequency)
 }
 
-// halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
+// シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 //
 // 鳴りっぱなしにならないよう、呼ぶ前にブザーを止めておくこと
 func halt(err error) {

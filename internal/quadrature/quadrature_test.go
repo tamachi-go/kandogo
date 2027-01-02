@@ -14,7 +14,7 @@ const (
 	lh = PhaseALowBHigh
 )
 
-// run start から始めて samples を順に Update に渡し、None 以外のステップを集める
+// start から始めて samples を順に Update に渡し、None 以外のステップを集める
 func run(detent, start Phase, samples []Phase) []Step {
 	d := NewDecoder(detent, start)
 	var steps []Step

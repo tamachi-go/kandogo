@@ -7,7 +7,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
-// TestDocumentedValues docs/control.md の「安全」に書いた値を数字で固定する
+// docs/control.md の「安全」に書いた値を数字で固定する
 //
 // ほかのテストは期待値を定数から作るので、定数を変えても通ってしまう
 // 値を変えるときは docs/control.md と定数の doc コメントも合わせて直す

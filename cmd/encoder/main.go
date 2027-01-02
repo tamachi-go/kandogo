@@ -12,7 +12,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/quadrature"
 )
 
-// pollInterval 確認用なので 1ms ポーリングにする（本番の cmd/kandogo は割り込みで読む）
+// 確認用なので 1ms ポーリングにする（本番の cmd/kandogo は割り込みで読む）
 // 速回しでの取りこぼしはデコーダーがデテントで吸収する
 const pollInterval = time.Millisecond
 

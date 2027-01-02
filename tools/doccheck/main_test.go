@@ -31,7 +31,7 @@ func TestRun(t *testing.T) {
 			},
 			want: "cmd/blink/m.go:1: do not use \"。\" in comments; " +
 				"write one sentence per line (write the symbol as inline code)\n" +
-				"p/p.go:4: doc comment should not put \"は\" after the name\n",
+				"p/p.go:4: doc comment should not start with the name \"Foo\"\n",
 			wantErr: errViolations,
 		},
 		{

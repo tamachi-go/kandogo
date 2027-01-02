@@ -8,17 +8,17 @@ import (
 	"github.com/tamachi-go/kandogo/internal/quadrature"
 )
 
-// encoder GPIO 割り込みで A/B の変化を受け取り、回したクリック数を貯めておく
+// GPIO 割り込みで A/B の変化を受け取り、回したクリック数を貯めておく
 //
 // OLED の転送（1 フレーム約 25ms）中に回しても遷移を取りこぼさないよう、ポーリングではなく割り込みで読む
 type encoder struct {
-	// steps 前回の Take から貯まった向き付きのクリック数
+	// 前回の Take から貯まった向き付きのクリック数
 	//
 	// 割り込みハンドラが足し、メインループが Take で取り出すので atomic にする
 	steps atomic.Int32
 }
 
-// newEncoder a/b を内蔵プルアップの入力にし、両エッジの割り込みで回転を数え始めた encoder を返す
+// a/b を内蔵プルアップの入力にし、両エッジの割り込みで回転を数え始めた encoder を返す
 func newEncoder(a, b machine.Pin) *encoder {
 	pullUp := machine.PinConfig{Mode: machine.PinInputPullup}
 	a.Configure(pullUp)
@@ -27,7 +27,7 @@ func newEncoder(a, b machine.Pin) *encoder {
 	readPhase := func() quadrature.Phase {
 		return quadrature.PhaseOf(a.Get(), b.Get())
 	}
-	// decoder は割り込みハンドラの中だけで使う（メインループからは触らない）
+	// 割り込みハンドラの中だけで使う（メインループからは触らない）
 	decoder := quadrature.NewDecoder(board.EncoderDetent, readPhase())
 	e := &encoder{}
 	// 割り込みの中ではアロケーションしない（Update と atomic の足し算だけ）
@@ -49,7 +49,7 @@ func newEncoder(a, b machine.Pin) *encoder {
 	return e
 }
 
-// Take 前回の Take から回したクリック数（Forward の向きが正）を返して 0 に戻す
+// 前回の Take から回したクリック数（Forward の向きが正）を返して 0 に戻す
 func (e *encoder) Take() int {
 	return int(e.steps.Swap(0))
 }

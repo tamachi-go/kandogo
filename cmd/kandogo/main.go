@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	// loopInterval ボタンの board.ButtonSettleTime と時間比例の周期 board.HeaterPeriod より十分短くする（OLED の転送や 1-Wire の読み取りがある回はその分延びる）
+	// メインループの間隔は、ボタンの board.ButtonSettleTime と時間比例の周期 board.HeaterPeriod より十分短くする（OLED の転送や 1-Wire の読み取りがある回はその分延びる）
 	loopInterval = time.Millisecond
-	// haltReportInterval 止まったあとに設定の誤りを出し直す間隔
+	// 止まったあとに設定の誤りを出し直す間隔
 	haltReportInterval = 2 * time.Second
 )
 
@@ -48,7 +48,7 @@ func main() {
 	}
 }
 
-// halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
+// シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 //
 // 失敗するのはピンや周波数の指定が不正なときだけで、再試行しても直らない
 // ヒーターは main の最初に OFF にしてあり、ここでは触らない
