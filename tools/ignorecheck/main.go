@@ -48,8 +48,10 @@ func run(fsys fs.FS) error {
 		return fmt.Errorf("%s: %w", vulnFile, err)
 	}
 	if got != want {
-		return fmt.Errorf("ignore in %s does not match paths-ignore in %s, replace the ignore line with:\n%signore='%s'",
-			ciFile, vulnFile, indent, want)
+		return fmt.Errorf(`ignore in %s does not match paths-ignore in %s
+If paths-ignore does not have your change yet, edit it first and run this again.
+Once paths-ignore is right, replace the ignore line with:
+%signore='%s'`, ciFile, vulnFile, indent, want)
 	}
 
 	return nil

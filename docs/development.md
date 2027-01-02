@@ -197,6 +197,8 @@ make help           # コマンド一覧
     ただし `mise.toml` の `SPELL_SHA` と `PROSE_SHA` の行だけの変更は、`paths-ignore` ではファイルの中を見分けられないので起動する
   - 省くファイルを変えるときは `paths-ignore` を直して `make lint` を実行し、出た行で `changes` の `ignore='…'` の行を置き換える<br>
     `tools/ignorecheck` が `paths-ignore` から正規表現の 1 行を作り、`ignore='…'` の行と文字列として違うと落ちる
+    - `make lint`・`make test`・`make build-all` の結果を変えるファイル（`.golangci.yml`・`scripts/` など）は足さない<br>
+      2 つの一覧は同じ内容にするので、足すと必須チェックの `ci-ok` がまとめる make のジョブまで飛ばされる
     - `paths-ignore` は引用符で囲んで 1 行に 1 パターンで書き、記号は `*` と `**/` だけを使う<br>
       ほかの書き方は、一覧が同じでも落ちる
     - 見るのは `ignore='…'` の行だけで、`ignore` へのほかの代入や、`ignore` を使う `grep` と `git diff` の変更では落ちない

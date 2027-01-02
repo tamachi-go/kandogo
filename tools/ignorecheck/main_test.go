@@ -13,6 +13,9 @@ func TestRun(t *testing.T) {
 		ci   = "run: |\n  ignore='^a$|^[^/]*\\.md$'\n"
 		vuln = "on:\n  pull_request:\n    paths-ignore:\n      - \"a\"\n      - \"*.md\"\n"
 	)
+	const guide = "ignore in " + ciFile + " does not match paths-ignore in " + vulnFile + "\n" +
+		"If paths-ignore does not have your change yet, edit it first and run this again.\n" +
+		"Once paths-ignore is right, replace the ignore line with:\n"
 	tests := []struct {
 		name    string
 		files   map[string]string
@@ -22,17 +25,17 @@ func TestRun(t *testing.T) {
 		{
 			name:    "added only to govulncheck.yml",
 			files:   map[string]string{ciFile: ci, vulnFile: vuln + "      - \"b\"\n"},
-			wantErr: "replace the ignore line with:\n  ignore='^a$|^[^/]*\\.md$|^b$'",
+			wantErr: guide + "  ignore='^a$|^[^/]*\\.md$|^b$'",
 		},
 		{
 			name:    "added only to ci.yml",
 			files:   map[string]string{ciFile: strings.Replace(ci, "'\n", "|^b$'\n", 1), vulnFile: vuln},
-			wantErr: "replace the ignore line with:\n  ignore='^a$|^[^/]*\\.md$'",
+			wantErr: guide + "  ignore='^a$|^[^/]*\\.md$'",
 		},
 		{
 			name:    "different order",
 			files:   map[string]string{ciFile: "ignore='^[^/]*\\.md$|^a$'\n", vulnFile: vuln},
-			wantErr: "replace the ignore line with:\nignore='^a$|^[^/]*\\.md$'",
+			wantErr: guide + "ignore='^a$|^[^/]*\\.md$'",
 		},
 		{name: "no ci.yml", files: map[string]string{vulnFile: vuln}, wantErr: "read " + ciFile},
 		{name: "no govulncheck.yml", files: map[string]string{ciFile: ci}, wantErr: "read " + vulnFile},
