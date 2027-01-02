@@ -10,7 +10,7 @@ lefthook = "2.3.3"
 shellcheck = "0.12.0" # actionlint も run: の検査に使う
 shfmt = "3.15.0"
 actionlint = "1.7.12"
-node = "26.15.1" # tools/spell.sh が取ってくる cspell の npm ci と cspell
+node = "26.15.1" # tools/spell.sh と tools/prose.sh が取ってくる cspell・textlint の npm ci と実行
 
 # picotool（make flash）は mise のレジストリにないため Raspberry Pi 公式のビルド済みバイナリを使う
 [tools."github:raspberrypi/pico-sdk-tools"]
@@ -30,3 +30,10 @@ linux-arm64 = { asset_pattern = "picotool-*-aarch64-lin.tar.gz" }
 description = "cspell でスペルチェックする（引数なしで追跡しているファイル全体、引数でファイルを指定）"
 run = "bash tools/spell.sh"
 env = { SPELL_SHA = "cca31691e5eff00d32c1deeda15b8e628fae4691" }
+
+# textlint とルール・辞書は tamachi-go/.github の tools/_textlint にあり、tools/prose.sh が PROSE_SHA のコミットのものを取ってくる（ほかは spell と同じ）
+# PROSE_SHA は Renovate が SPELL_SHA と同じ PR で上げる
+[tasks.prose]
+description = "Markdown の日本語を textlint で検査する（引数なしで main から変更した行、--staged でステージした行、--all で全体）"
+run = "bash tools/prose.sh"
+env = { PROSE_SHA = "3f3a0e5e8a6bcb904fde6662815e36a1e270c2fc" }

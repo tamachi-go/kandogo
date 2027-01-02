@@ -41,12 +41,17 @@ make help           # コマンド一覧
   - `tamachi-go/.github` が public であることが前提<br>
     private にすると、CI では認証なしの `git fetch` と、このリポジトリの `GITHUB_TOKEN` での `gh api` の compare（`SPELL_SHA` が main にあるかの確かめ）が通らず、必須チェックの `cspell` がすべての PR で落ちる<br>
     手元でも、`tamachi-go/.github` を読めない人はまだ取っていない `SPELL_SHA` を取れず、lefthook の `make spell` が落ちてコミットできなくなる
+- textlint は `[tasks.prose]` の `PROSE_SHA` のコミットの `tools/_textlint` で、`tools/prose.sh` が取ってくる<br>
+  上げ方と、`tamachi-go/.github` が public である前提は `SPELL_SHA` と同じ（[dependency-updates.md](dependency-updates.md#prose_sha)）
 - govulncheck は `Makefile` の `GOVULNCHECK` のバージョンを `go run` で取ってくる（中身は Go のチェックサムデータベースで確かめられる）<br>
   Renovate も Dependabot も上げないので、上げるときは手で書き換える
   - [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)（公開から 7 日、公開日は `go list -m -json golang.org/x/vuln@<バージョン>` の `Time`）と配布元の確認は、手で上げるときも同じく守る
 - `make lint` で TinyGo 向けコードを golangci-lint にかけるための [tinygo-packages-driver](https://github.com/tamachi-go/tinygo-packages-driver) は、`Makefile` の `DRIVER_PKG` のバージョンを `go install` で `build/tools/` に入れる（中身は Go のチェックサムデータベースで確かめられる）<br>
   バージョンは Renovate が上げ、バージョンか `mise.toml` が変わると次の `make lint` で作り直す
-- 依存の更新の PR は、GitHub Actions（`uses:` と `.github/workflows/actions.lock`）を Dependabot（`.github/dependabot.yml`）、それ以外（Go モジュール・`mise.toml`（`SPELL_SHA` も）・`Makefile` の `DRIVER_PKG`・mise-action の `version`）を Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）が出す
+- 依存の更新の PR は、Dependabot と Renovate が分担して出す
+  - Dependabot（`.github/dependabot.yml`）: GitHub Actions（`uses:` と `.github/workflows/actions.lock`）
+  - Renovate（`renovate.json` と、共通設定 `tamachi-go/.github` の `renovate-config.json`）: それ以外<br>
+    Go モジュール・`mise.toml`（`SPELL_SHA` と `PROSE_SHA` も）・`Makefile` の `DRIVER_PKG`・mise-action の `version`
   - ワークフローを足したら `gh actions-lock` で `actions.lock` を作り直す
   - patch の更新は、ファームウェアに入る依存と書き込みに使う picotool を除き、チェックがすべて通れば Renovate が自動でマージする（[dependency-updates.md](dependency-updates.md#自動でマージする更新)）
   - 依存の更新の PR を確かめる観点は [dependency-updates.md](dependency-updates.md)
@@ -68,6 +73,7 @@ make help           # コマンド一覧
 | `fmt`            | gofmt / goimports / shfmt で整形する                                                                                            |
 | `shfmt-fallback` | `lint` のうち、ユーザーの shfmt の設定で結果が変わらないかの確認だけを実行する（[shfmt を上げたとき](#shfmt-を上げたとき)）     |
 | `spell`          | cspell でスペルチェックする（`SPELL_FILES` でファイルを指定）<br>辞書にない単語は `project-words.txt` に足す                    |
+| `prose`          | textlint で Markdown の日本語を検査する（[日本語の検査](#日本語の検査)）                                                        |
 | `vscode`         | VS Code の Go 拡張向けの `.vscode/settings.json` を作る（[VS Code](#vs-code)）                                                  |
 | `clean`          | ビルド成果物を消す                                                                                                              |
 
@@ -87,6 +93,23 @@ make help           # コマンド一覧
   - `-r` を付けないと、1 つも当たらないときに GNU の xargs は引数なしで実行して全体を見る（macOS の xargs は何も実行しない）<br>
     付けても、1 つも当たらなければ何も実行せずに成功で終わるので、`[spell] $ bash tools/spell.sh …` の行が出たかで実行されたかを見る
   - `git ls-files` なので、`git add` する前の新しいファイルは見ない
+
+## 日本語の検査
+
+`make prose` は、Markdown の日本語の言い換えと 100 字を超える文を textlint で検査する
+
+- 引数なしでは main から変更した行だけを検査し、既存の文は検査しない<br>
+  PR の CI（`.github/workflows/prose.yml`）も、PR で変更した行だけを検査する
+  - 複数行にわたる文は、1 行だけを変えても文全体を検査する
+- `make prose PROSE_ARGS=--staged` はステージした行だけを、`make prose PROSE_ARGS=--all` は全体を検査する
+- 指摘が出たら、辞書の指摘は `=>` の後ろの言葉に言い換え、長さの指摘は文を分けるか箇条書きにする
+  - 言葉そのものを説明する文では、その言葉をインラインコードにすると指摘されない
+- 辞書とルールは `tamachi-go/.github` の `tools/_textlint` にあり、このリポジトリには置かない<br>
+  誤検知したときは、`tamachi-go/.github` の辞書を直す（[textlint.md](https://github.com/tamachi-go/.github/blob/main/docs/textlint.md#誤検知したとき)）
+  - 直した辞書は、Renovate が `PROSE_SHA` を上げる PR がマージされ、それを手元に取り込むまで効かない
+  - それまでの間、誤検知だけが残ったコミットは `LEFTHOOK_EXCLUDE=prose git commit` で `prose` のフックだけを飛ばす<br>
+    PR の Prose も同じ指摘で落ちるが、必須チェックではないのでマージはできる
+- 初回と `PROSE_SHA` が変わったときはネットワークが要る
 
 ## ビルドと書き込み
 
@@ -137,15 +160,29 @@ make help           # コマンド一覧
 - `tools/spell.sh`: `make spell`（`mise run spell`）から呼ばれ、`tamachi-go/.github` の `SPELL_SHA` のコミットの `tools/_cspell` を取ってきて実行する<br>
   取ってきたものは `XDG_CACHE_HOME`（なければホームの `.cache`）の下の `tamachi-go/cspell` に置き、リポジトリと worktree の間で共有する（`SPELL_CACHE_DIR` で変えられる）<br>
   `tamachi-go/.github` の `tools/spell.sh` を変えずに写したもの
+- `tools/prose.sh`: `make prose`（`mise run prose`）から呼ばれ、`PROSE_SHA` のコミットの `tools/_textlint` を取ってきて実行する<br>
+  取ってきたものの置き場所は `tamachi-go/textlint`（`PROSE_CACHE_DIR` で変えられる）で、ほかは `tools/spell.sh` と同じ
 - `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（句点・段落の中の改行）を確かめるツール
 - `docs/`: このドキュメント
 
 ## lint とフック
 
 - `make setup` で lefthook の pre-commit フックが入る
-  - コミットのたびに、Go とシェルスクリプトが変わっていれば `make fmt`（整形した結果もコミットに含める）と `make lint`、ワークフローと lint の結果を変える設定ファイル（`.golangci.yml`・`.editorconfig`・`go.mod`・`tools` の下の `go.mod`・`Makefile`・`mise.toml`）が変わっていれば `make lint`、Markdown が変わっていれば `make doccheck`、毎回 `make spell` が走る
-- CI は `make test`・`make lint`・`make build-all`（`.github/workflows/ci.yml`）と `make spell`・`make doccheck`（`.github/workflows/cspell.yml`）を実行する
-  - `ci.yml` は毎回起動し、PR の変更がルート直下・`docs/`・`case/`・`.claude/` の `*.md` や `case/` の STL、`mise.toml` の `SPELL_SHA` の行などだけなら make のジョブを飛ばす（ほかの場所の `*.md` はテストの入力のことがあるので飛ばさない、判定は `changes` ジョブ、main への push では常に走らせる）
+  - コミットのたびに、変わったファイルに合わせて次のものが走る
+    - Go とシェルスクリプト: `make fmt`（整形した結果もコミットに含める）と `make lint`
+    - ワークフローと、lint の結果を変える設定ファイル: `make lint`<br>
+      設定ファイルは `.golangci.yml`・`.editorconfig`・`go.mod`・`tools` の下の `go.mod`・`Makefile`・`mise.toml`
+    - Markdown: `make doccheck`
+    - 毎回: `make spell` と、ステージした行だけを見る `make prose`
+- CI は次のものを実行する
+  - `.github/workflows/ci.yml`: `make test`・`make lint`・`make build-all`
+  - `.github/workflows/cspell.yml`: `make spell`・`make doccheck`
+  - `.github/workflows/prose.yml`: `make prose`（PR だけ）<br>
+    毎回起動し、Markdown と検査の仕組みが変わっていなければ検査を飛ばして成功になる
+  - `ci.yml` は毎回起動し、PR の変更が make の結果に関係しないものだけなら make のジョブを飛ばす
+    - 判定は `changes` ジョブで、main への push では常に走らせる
+    - 関係しないものは、ルート直下・`docs/`・`case/`・`.claude/` の `*.md`、`case/` の STL、`mise.toml` の `SPELL_SHA` と `PROSE_SHA` の行など
+    - ほかの場所の `*.md` は、テストの入力のことがあるので飛ばさない
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
   - どのジョブも `timeout-minutes` を付けていて、打ち切られたジョブは cancelled か failure になり、必須チェックの `ci-ok` や `cspell` が通らずマージできない<br>
     そのときは、ログで止まった所と原因を見てから Re-run する
@@ -154,7 +191,7 @@ make help           # コマンド一覧
   - schedule は GitHub の混み具合で数時間遅れることがあるので、朝に見ると `gh run list` の先頭がまだ前日の実行のことがある
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更だけなら、`paths-ignore` で起動しない<br>
-    ただし `mise.toml` の `SPELL_SHA` の行だけの変更は、`paths-ignore` ではファイルの中を見分けられないので起動する
+    ただし `mise.toml` の `SPELL_SHA` と `PROSE_SHA` の行だけの変更は、`paths-ignore` ではファイルの中を見分けられないので起動する
   - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
     `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` でなければ（止まると `disabled_inactivity`）、Actions の画面の govulncheck のワークフローから有効に戻す<br>
     あわせて `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success かを見る
