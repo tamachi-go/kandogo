@@ -257,7 +257,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     `mise.toml` の Go より古ければ、[revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)<br>
     `go version` はビルドの情報を読むだけなので、`go` は PATH のどのバージョンでもよい<br>
     名前を付けない `mise install` と `mise exec` は、その `mise.toml` のツールのうち入っていないものをすべて入れる<br>
-    `mise exec` は、入れたツールを動かしもする<br>
+    `mise exec` は、入れたあとに、指定したコマンドを実行する<br>
+    golangci-lint を指定すると、新しいバージョンがそのまま動く<br>
     新しいバージョンの golangci-lint は、入れるのも[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでからにする<br>
     golangci-lint の PR で増えた指摘は CI に出るので、待ってから見れば足りる<br>
     例外は、下の Go の minor の golangci-lint
