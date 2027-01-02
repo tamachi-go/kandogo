@@ -34,7 +34,7 @@ const (
 // 読み取りの検証（跳んだ値や続けて読めないこと）は internal/safety が行うので、ここでは結果をそのまま渡す
 type probes struct {
 	poller *thermometer.Poller
-	// 最後に測った結果（読めなかったら Err が nil 以外）
+	// 水温と酒温の、最後に測った結果（読めなかったら Err が nil 以外）
 	water thermometer.Result
 	sake  thermometer.Result
 }

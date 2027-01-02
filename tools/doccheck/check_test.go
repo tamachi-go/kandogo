@@ -64,6 +64,20 @@ package p
 			want: []string{"1: doc comment should not put \"は\" after the name"},
 		},
 		{
+			name: "package doc with a possessive particle after the name",
+			src: `// Package p の温度
+package p
+`,
+			want: []string{"1: doc comment should not put \"の\" after the name"},
+		},
+		{
+			name: "package doc with a two-character particle after the name",
+			src: `// Package p から温度を読む
+package p
+`,
+			want: []string{"1: doc comment should not put \"から\" after the name"},
+		},
+		{
 			name: "package doc with a separator after the name",
 			src: `// Package p、温度を扱う
 package p
@@ -360,6 +374,12 @@ type (
 	// T2 水温
 	T2 int
 )
+
+// high5 は上限
+const (
+	low5  = 30
+	high5 = 55
+)
 `,
 			want: []string{
 				"9: doc comment should not start with the name \"low2\"",
@@ -367,6 +387,7 @@ type (
 				"20: doc comment should not start with the name \"low4\"",
 				"25: doc comment should not start with the name \"T1\"",
 				"28: doc comment should not start with the name \"T2\"",
+				"32: doc comment should not start with the name \"high5\"",
 			},
 		},
 		{

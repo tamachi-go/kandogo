@@ -55,7 +55,7 @@ type Record struct {
 	State  ui.State
 	// 選んでいるプリセットの目標の酒温
 	Target temperature.MilliCelsius
-	// プローブが返したそのままの読み取り（safety が除く跳んだ値も含む）
+	// 水温と酒温のプローブが返したそのままの読み取り（safety が除く跳んだ値も含む）
 	Water thermometer.Result
 	Sake  thermometer.Result
 	// bath が狙っている水温の目標（Aiming が false なら water_target を出さない）
