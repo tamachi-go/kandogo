@@ -30,8 +30,9 @@ argument-hint: "[PR番号 ...]"
 2. docs の 3 つの観点ごとに確かめる
    - 手元でコマンドを実行するときは、作業中のツリーを変えないよう、リポジトリの外の一時ディレクトリに PR のブランチの worktree を作って実行する（`git fetch origin pull/<番号>/head:review-deps/<番号>` と `git worktree add "$(mktemp -d)/pr-<番号>" review-deps/<番号>`）
    - ツールのバージョンを上げる PR では、その worktree で make や `mise exec` を実行すると、新しいバージョンのツールが手元に入る<br>
-     docs の待ち期間の節にある待ち期間と配布元の確認が済むまでは、どちらも実行せず、ほかの方法でも新しいバージョンを入れたり動かしたりしない<br>
-     それまでは CI の結果で見る
+     docs の待ち期間の節にある待ち期間と配布元の確認が済むまでは、どちらも実行せず、コミットもせず、ほかの方法でも新しいバージョンを入れたり動かしたりしない<br>
+     それまでは CI の結果で見る<br>
+     コミットもしないのは、Git のフックが `mise exec` を使うため
    - 終わったら `git worktree remove <worktree>` と `git branch -D review-deps/<番号>` で片付ける
    - 実機の確認は [development.md](../../../docs/development.md#実機での確認) に従い、このスキルの中では行わず、マージの前にすることとして書く
 3. 結論と根拠を日本語で、docs の「結論の出し方」の形でまとめてユーザーに示す
