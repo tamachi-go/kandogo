@@ -29,11 +29,11 @@ linux-arm64 = { asset_pattern = "picotool-*-aarch64-lin.tar.gz" }
 [tasks.spell]
 description = "cspell でスペルチェックする（引数なしで追跡しているファイル全体、引数でファイルを指定）"
 run = "bash tools/spell.sh"
-env = { SPELL_SHA = "3f3a0e5e8a6bcb904fde6662815e36a1e270c2fc" }
+env = { SPELL_SHA = "0741de4d2367bf07079b4c2235d541ea9d8f5747" }
 
 # textlint とルール・辞書は tamachi-go/.github の tools/_textlint にあり、tools/prose.sh が PROSE_SHA のコミットのものを取ってくる（ほかは spell と同じ）
 # PROSE_SHA は Renovate が SPELL_SHA と同じ PR で上げる
 [tasks.prose]
 description = "Markdown の日本語を textlint で検査する（引数なしで main から変更した行、--staged でステージした行、--all で全体）"
 run = "bash tools/prose.sh"
-env = { PROSE_SHA = "3f3a0e5e8a6bcb904fde6662815e36a1e270c2fc" }
+env = { PROSE_SHA = "0741de4d2367bf07079b4c2235d541ea9d8f5747" }
