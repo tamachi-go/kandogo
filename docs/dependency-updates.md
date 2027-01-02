@@ -3,6 +3,7 @@
 Renovate と Dependabot が出す依存の更新の PR を、マージする前に確かめる観点<br>
 人が手で見るときも、Claude Code のスキル `review-deps` に頼むときも、この文書を使う<br>
 patch の更新は、ファームウェアに入る依存と書き込みに使う picotool を除き、Renovate が自動でマージする<br>
+`SPELL_SHA`・`PROSE_SHA` の更新も、Renovate が自動でマージする<br>
 人が見るのは、それ以外の更新と、自動でマージされずに残ったもの（[自動でマージする更新](#自動でマージする更新)）<br>
 どの更新をどちらが出すかの分担と、ツールのバージョンの上げ方は [development.md](development.md#ツールとバージョンの上げ方)
 
@@ -89,13 +90,16 @@ Renovate が `SPELL_SHA` と同じ PR で上げる<br>
 ## 自動でマージする更新
 
 Renovate の patch の更新は、待ち期間のあとで PR が出て、ブランチのチェックがすべて通れば自動でマージされる<br>
+`SPELL_SHA`・`PROSE_SHA` の更新は、待ち期間を置かずに PR が出て、同じ条件で自動でマージされる<br>
 マージするのは Renovate（共通設定 `tamachi-go/.github` の `renovate-config.json`）<br>
 人が見るのは、次のどれかに当たる PR だけ
 
 - ファームウェアに入る依存と、書き込みに使う依存（上の地図で「入る」「書き込みに使う」のもの）<br>
   本体の `go.mod` の依存すべて・Go 本体・TinyGo・picotool が当たる<br>
-  CI がビルドしか見ず実機の確認が要るので、patch でも自動でマージしないよう `renovate.json` で設定している<br>
+  patch でも自動でマージしないよう `renovate.json` で設定している<br>
+  ファームウェアに入る依存は、CI がビルドしか見ないので、実機の確認が要る<br>
   picotool は、CI では入れるだけで動かさず、`make flash` で実機に書き込むのに使う<br>
+  そのため、picotool も実機に書き込めるかの確認が要る<br>
   picotool は build 番号だけの更新も patch になる
 - minor・major（グループの PR は、入っている更新が 1 つでも patch でなければ PR ごと人が見る）
 - 脆弱性の修正<br>
@@ -130,20 +134,21 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
   落ちていたら、更新のせいか、ほかの原因（main の変更など）かをログで見分ける
 - 実機の確認: ファームウェアに入る依存（上の地図）は、CI がビルドしか見ないので、実機に書き込んで動きを確かめる<br>
   `make flash` で、`blink`・変わった API を使う確認用プログラム・`kandogo` を書き込む<br>
+  picotool を上げた PR では、`make flash` で実機に書き込めることを確認する<br>
   AI が書き込めるのはコミット済みのプログラムだけ<br>
   書き込みや加熱の扱いは [development.md](development.md#実機での確認) に従う<br>
-  ファームウェアに入らない依存は、実機の確認が要らない
+  ファームウェアに入らない依存は、picotool を除き、実機の確認が要らない
 
-| 依存              | 見るところ                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止<br>増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）<br>指摘は、コードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する<br>revive の指摘が増えたときは、ビルドした Go も見る（[ビルドの整合性](#ビルドの整合性)）                                                                                                                                                             |
-| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go のバージョン<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                           |
-| drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                                               |
-| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ<br>minor では、新しい minor でビルドされた golangci-lint を先に入れる（[ビルドの整合性](#ビルドの整合性)）                                                                                                                                                                                                                                                                                                         |
-| mise・mise-action | `mise.toml` の `github:` のバックエンドの `asset_pattern`<br>レジストリでのバックエンドの変更（`mise registry <ツール>`）で変わる、`mise.lock` の URL や検証の方式<br>`mise.lock` の形式<br>mise-action の入力                                                                                                                                                                                                                                                                 |
-| Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                                                                                                                                                                                                                                                                                       |
-| shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>名前の付け替えは minor（3.15.0）で起きた<br>patch は自動でマージされるので、patch で起きたらあとで気づいて直す<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
-| node              | cspell が求める node のバージョン（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）<br>textlint の検査（`make prose`）も同じ node で動く                                                                                                                                                                                                                                                                                                                               |
+| 依存              | 見るところ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| golangci-lint     | `.golangci.yml` のキーと linter の名前の変更・廃止<br>増えた linter の指摘（`default: all` なのでそのまま `make lint` に出る）<br>指摘が出たら、コードを直すか、合わない linter を `.golangci.yml` で理由つきで `disable` する<br>revive の指摘が増えたときは、ビルドした Go も見る（[ビルドの整合性](#ビルドの整合性)）                                                                                                                                                                                                                                                                               |
+| TinyGo            | `machine` の API（`Pin`・`PWM`・`I2C`・`Serial`）と `machine/watchdog`、`xiao-rp2040` のターゲット、対応する Go のバージョン<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                                                                                                                                                   |
+| drivers・tinyfont | 使っているパッケージ（`drivers/onewire`・`drivers/ssd1306`・`tinyfont`・`tinyfont/proggy`）の API と動き<br>実機での確認の手順は [development.md](development.md#tinygo-と-drivers-を上げたとき)                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Go                | 言語と標準ライブラリの変更、`go.mod` の `go` ディレクティブ<br>minor では、新しい minor でビルドされた golangci-lint を先に入れる（[ビルドの整合性](#ビルドの整合性)）                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| mise・mise-action | `mise.toml` の `github:` のバックエンドの `asset_pattern`<br>レジストリでのバックエンドの変更（`mise registry <ツール>`）で変わる、`mise.lock` の URL や検証の方式<br>`mise.lock` の形式<br>mise-action の入力                                                                                                                                                                                                                                                                                                                                                                                         |
+| Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>`.editorconfig` で決めていないプロパティを、shfmt はユーザーの設定ディレクトリの `shfmt/editorconfig` から埋める<br>このフォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>名前の付け替えは minor（3.15.0）で起きた<br>patch は自動でマージされるので、patch で起きたらあとで気づいて直す<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
+| node              | cspell が求める node のバージョン（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）<br>textlint の検査（`make prose`）も同じ node で動く                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## 待ち期間（サプライチェーン攻撃への備え）
 
@@ -252,7 +257,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
     `mise.toml` の Go より古ければ、[revive の型を使う規則が効くかを確かめる](#revive-の型を使う規則が効くかを確かめる)<br>
     `go version` はビルドの情報を読むだけなので、`go` は PATH のどのバージョンでもよい<br>
     名前を付けない `mise install` と `mise exec` は、その `mise.toml` のツールのうち入っていないものをすべて入れる<br>
-    `mise exec` は動かしもする<br>
+    `mise exec` は、入れたツールを動かしもする<br>
     新しいバージョンの golangci-lint は、入れるのも[待ち期間](#待ち期間サプライチェーン攻撃への備え)と配布元の確認が済んでからにする<br>
     golangci-lint の PR で増えた指摘は CI に出るので、待ってから見れば足りる<br>
     例外は、下の Go の minor の golangci-lint
@@ -265,7 +270,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
       PR の本文は Renovate が処理し直すたびに置き換えるので、本文には書かない<br>
       PR のブランチで実行すると新しい Go が入るので、[待ち期間](#待ち期間サプライチェーン攻撃への備え)の Go 本体の `mise.lock` の確認のあとにする<br>
       golangci-lint が追いついたら、出た指摘を直す
-    - Go の minor を上げる PR: golangci-lint は、ビルドした Go より新しい minor を `go.mod` で指定すると、次のエラーで落ちる（終了コードは 3）<br>
+    - Go の minor を上げる PR: `go.mod` が、golangci-lint をビルドした Go より新しい minor を指定していると、golangci-lint が落ちる<br>
+      終了コードは 3 で、次のエラーを出す<br>
       `can't load config: the Go language version (go1.27) used to build golangci-lint is lower than the targeted Go version (1.28.0)`<br>
       `make lint` が落ちるので、新しい minor でビルドされた golangci-lint がリリースされたら、その golangci-lint の PR を先にマージする<br>
       そのあとで、Go の minor を Dependency Dashboard で承認して、Go の PR を通す<br>
