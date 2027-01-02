@@ -32,7 +32,7 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Go 本体: 2 つの go.mod (本体と tools/doccheck) の go ディレクティブと mise.toml の go を 1 PR にまとめる、待ち期間を置かないのは、go.mod と mise.toml でリリース日時の取得元が違って待ち期間を置くと片方だけ先に上がることがあるのと、公式 (go.dev) の配布を mise.lock のチェックサムで確かめるため (チェックサムでわかるのは改ざんがないことだけで、待ち期間の代わりにはならないのを受け入れる)、グループの PR はどの go.mod の artifact 更新にも先頭の更新の設定を使うので本体の go.mod と同じ goGetDirs をここでも渡し、/... で終えるのはディレクトリのない tools/* の go.mod でも警告で済ませるため",
+      "description": "Go 本体: 3 つの go.mod (本体・tools/doccheck・tools/ignorecheck) の go ディレクティブと mise.toml の go を 1 PR にまとめる、待ち期間を置かないのは、go.mod と mise.toml でリリース日時の取得元が違って待ち期間を置くと片方だけ先に上がることがあるのと、公式 (go.dev) の配布を mise.lock のチェックサムで確かめるため (チェックサムでわかるのは改ざんがないことだけで、待ち期間の代わりにはならないのを受け入れる)、グループの PR はどの go.mod の artifact 更新にも先頭の更新の設定を使うので本体の go.mod と同じ goGetDirs をここでも渡し、/... で終えるのはディレクトリのない tools/* の go.mod でも警告で済ませるため",
       "matchDepNames": ["go"],
       "groupName": "go",
       "minimumReleaseAge": null,

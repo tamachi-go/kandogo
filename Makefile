@@ -15,6 +15,8 @@ DRIVER       := $(BUILD_DIR)/tools/$(notdir $(DRIVER_PKG))/tinygo-packages-drive
 DRIVER_CACHE := $(BUILD_DIR)/cache/tinygo-packages-driver
 DOCCHECK_SRC := tools/doccheck
 DOCCHECK     := $(BUILD_DIR)/tools/doccheck
+IGNORE_SRC   := tools/ignorecheck
+IGNORECHECK  := $(BUILD_DIR)/tools/ignorecheck
 # shfmt の書き方は .editorconfig で決める（-ln・-p・-s・-i・-ci・-mn などのパーサー・プリンターのオプションを 1 つでも渡すと、書き方のプロパティを読まなくなるので渡さない）
 SH_FILES     := $(wildcard scripts/*.sh)
 
@@ -74,15 +76,18 @@ GO_TEST_FLAGS := -shuffle=on -count=1
 test: ## ホストで動くパッケージをテストする（並びは毎回変える、GO_TEST_FLAGS で上書き可）
 	@$(call ON_PACKAGES,host,$(RUN) go test -race $(GO_TEST_FLAGS))
 	cd $(DOCCHECK_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
+	cd $(IGNORE_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
 
 # golangci-lint の godot・godoclint・revive が求める行末の「.」や名前からの書き出しはコメントの規約と逆なので、どちらも tools/doccheck で見る
 .PHONY: lint
-lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck（コメントと文章の規約）・shellcheck・shfmt（shfmt-fallback も）・actionlint
+lint: $(DRIVER) $(DOCCHECK) $(IGNORECHECK) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck（コメントと文章の規約）・ignorecheck（CI を省くファイルの一覧のずれ）・shellcheck・shfmt（shfmt-fallback も）・actionlint
 	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
 	@$(call ON_PACKAGES,tinygo,GOPACKAGESDRIVER='$(CURDIR)/$(DRIVER)' TINYGO_TARGET=$(TARGET) \
 		TINYGO_PACKAGES_DRIVER_CACHE='$(CURDIR)/$(DRIVER_CACHE)' $(RUN) golangci-lint run)
 	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint run ./...
+	cd $(IGNORE_SRC) && $(RUN) golangci-lint run ./...
 	./$(DOCCHECK) .
+	./$(IGNORECHECK) .
 	$(RUN) shellcheck $(SH_FILES)
 	$(RUN) shfmt -d $(SH_FILES)
 	$(RUN) actionlint
@@ -101,12 +106,13 @@ GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 .PHONY: vulncheck
 vulncheck: ## govulncheck で既知の脆弱性を探す（mise.toml・go.mod と違う Go の版で照合したら落とす、ネットワークが要る）
-	$(RUN) ./scripts/vulncheck.sh $(GOVULNCHECK) $(DOCCHECK_SRC)
+	$(RUN) ./scripts/vulncheck.sh $(GOVULNCHECK) $(DOCCHECK_SRC) $(IGNORE_SRC)
 
 .PHONY: fmt
 fmt: ## gofmt / goimports / shfmt で整形する
 	$(RUN) golangci-lint fmt ./...
 	cd $(DOCCHECK_SRC) && $(RUN) golangci-lint fmt ./...
+	cd $(IGNORE_SRC) && $(RUN) golangci-lint fmt ./...
 	$(RUN) shfmt -w $(SH_FILES)
 
 .PHONY: shfmt-fallback
@@ -137,3 +143,6 @@ $(DRIVER): mise.toml
 
 $(DOCCHECK): mise.toml $(wildcard $(DOCCHECK_SRC)/*.go) $(DOCCHECK_SRC)/go.mod
 	cd $(DOCCHECK_SRC) && $(RUN) go build -o '$(CURDIR)/$(DOCCHECK)' .
+
+$(IGNORECHECK): mise.toml $(wildcard $(IGNORE_SRC)/*.go) $(IGNORE_SRC)/go.mod
+	cd $(IGNORE_SRC) && $(RUN) go build -o '$(CURDIR)/$(IGNORECHECK)' .

@@ -65,6 +65,7 @@ localtime
 shellcheck
 shfmt
 doccheck
+ignorecheck
 noinline
 reportf
 fsys
