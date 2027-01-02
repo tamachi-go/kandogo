@@ -39,7 +39,8 @@ make help           # コマンド一覧
 - `mise lock` は、CI の mise-action の `version` 以上の mise で実行する<br>
   古いバージョンには `--check` がない<br>
   2026.12.2 より前の Homebrew 版は、provenance の検証で失敗する
-  - 手元の mise が新しく lock の形式が変わったら、Renovate で CI の `version` も上げてから入れる
+  - 手元の mise が CI より新しく、`mise.lock` の形式が変わったときは、先に Renovate の PR で CI の `version` を上げる<br>
+    新しい形式の `mise.lock` は、そのあとでコミットする
   - CI の `version` の patch は自動でマージされるので、手元の mise がそれより古くなっていても人は気づかない<br>
     patch の差では `mise lock` が落ちないこともあり、落ちて気づくとは限らないが、害は小さい<br>
     `mise lock` が落ちたら、手元の mise を上げる
@@ -194,7 +195,7 @@ make help           # コマンド一覧
 - `tools/prose.sh`: `make prose`（`mise run prose`）から呼ばれ、`PROSE_SHA` のコミットの `tools/_textlint` を取ってきて実行する<br>
   取ってきたものの置き場所は `tamachi-go/textlint`（`PROSE_CACHE_DIR` で変えられる）で、ほかは `tools/spell.sh` と同じ
 - `tools/doccheck`: `make lint` で、次の規約を確かめるツール
-  - [コメントの規約](conventions.md#コメント): doc コメントの書き出し・行末の句点・数字と ℃ の間の空白
+  - [コメントの規約](conventions.md#コメント): doc コメントの書き出し・`。` と `．`・行末の `.`・数字と ℃ の間の空白
   - Markdown の [文章の書き方](conventions.md#文章の書き方): 句点・段落の中の改行
 - `tools/ignorecheck`: `make lint` で、`ci.yml` と `govulncheck.yml` の [省くファイルの一覧](#lint-とフック) がずれていないかを確かめるツール
 - `docs/`: このドキュメント
@@ -250,7 +251,7 @@ make help           # コマンド一覧
   - 3 つの `go.mod` のどれかで、`go` 行が `X.Y.Z` の形で `mise.toml` と同じになっていないときも落ちる<br>
     `toolchain` 行があるときも落ちる<br>
     落とすのは、`go.mod` のほうが新しいと、`GOTOOLCHAIN=auto` で別のバージョンに切り替わって照合されるため
-  - 直すときは、`mise.toml` と 3 つの `go.mod` のバージョンをそろえる（Renovate の `go` グループが一緒に上げる）
+  - 直すときは、`toolchain` 行があれば消し、`mise.toml` と 3 つの `go.mod` のバージョンをそろえる（Renovate の `go` グループが一緒に上げる）
   - 環境変数（`GOVERSION`・`GOTOOLCHAIN`・`MISE_GO_VERSION`）でバージョンを上書きしていても落ちるので、そのときは外す
   - Go の修正版で直る標準ライブラリの勧告が出て、該当する箇所が呼び出し経路にあると、`go` グループの PR を入れるまで落ちる<br>
     問題が、使っているバージョンに残っているので、落ちるのは意図どおり
@@ -310,8 +311,10 @@ make help           # コマンド一覧
     `scripts/*.sh` には行をまたぐ `&&` や揃えの空白などがなく、プロパティが抜けても差が出ないことがあるので、`scripts/*.sh` にはかけない
   - フォールバックを置かないときの結果が `root = true` だけの `.editorconfig`（shfmt の既定）と違っても落ちる
   - 同じフォールバックを置いても、`root = true` だけの `.editorconfig` で差が出ないときは、試験用のスクリプトがそのプロパティを試せていないとして落ちる
-  - HOME を差し替えた shfmt を手で実行するときは、`mise exec -- env HOME=<一時ディレクトリ> shfmt …` の順にする（`HOME=… mise exec` だと mise が一時ディレクトリにツールを入れ直し始める）<br>
-    Linux では、`HOME` の代わりに `XDG_CONFIG_HOME` に絶対パスを渡す（相対パスだと shfmt は黙ってフォールバックを読まない）
+  - HOME を差し替えた shfmt を手で実行するときは、`mise exec -- env HOME=<一時ディレクトリ> shfmt …` の順にする<br>
+    Linux では、`HOME` の代わりに `XDG_CONFIG_HOME` に絶対パスを渡す（相対パスだと shfmt は黙ってフォールバックを読まない）<br>
+    `HOME=… mise exec` の順だと、ふつうは not trusted のエラーで終わる<br>
+    HOME の外から `mise.toml` を信頼させているときは、mise が一時ディレクトリにツールを入れ直すことがある
 
 ## PR とコミット
 
@@ -332,6 +335,9 @@ USB を抜く確認は最後にする
 1. 書き込む前
    - 書き込むときと元のファームウェアに戻すときは、AC アダプターを抜いて、USB だけでつなぐ（[hardware.md の USB と 24V](hardware.md#usb-と-24v)）<br>
      24V が入った基板に USB をもう挿していたら、USB と AC アダプターを抜いてから、USB だけでつなぎ直す
+   - TinyGo を上げる PR のブランチには、待ち期間と配布元の確認が済むまで切り替えない<br>
+     切り替えたあとは、make や `mise exec` のほか、コミットなどで動く Git のフックでも、新しいバージョンの TinyGo が手元に入る<br>
+     確認の方法は [dependency-updates.md の待ち期間](dependency-updates.md#待ち期間サプライチェーン攻撃への備え)の節
    - 戻せるよう、上げる前のコミットで `make build APP=kandogo` して、できた `build/kandogo.uf2` を `build/` の外に写しておく<br>
      写すときは、バージョンの入った名前（`kandogo-tinygo<バージョン>.uf2` など）にする<br>
      上げる PR をマージしたあとの main は、もう新しいバージョンなので、`git switch --detach <上げたコミット>^` で戻す<br>
