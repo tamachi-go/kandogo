@@ -214,6 +214,8 @@ make help           # コマンド一覧
   - `.github/workflows/cspell.yml`: `make spell`・`make doccheck`
   - `.github/workflows/prose.yml`: `make prose`（PR だけ）<br>
     毎回起動し、Markdown と検査の仕組みが変わっていなければ検査を飛ばして成功になる
+  - `.github/workflows/repo-check.yml`: JavaScript の混入と、lint・formatter の呼び忘れなどの検査<br>
+    中身は `tamachi-go/.github` の `tools/repo-check` で、落とすものと手元での実行方法は [repo-check.md](https://github.com/tamachi-go/.github/blob/main/docs/repo-check.md) にある
   - `ci.yml` は毎回起動し、PR の変更が make の結果に関係しないものだけなら make のジョブを飛ばす
     - 判定は `changes` ジョブでする<br>
       main への push では、変更の内容によらず make のジョブを実行する
