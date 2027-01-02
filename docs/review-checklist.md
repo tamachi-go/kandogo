@@ -64,10 +64,13 @@
   確かめ方は [dependency-updates.md](dependency-updates.md#ビルドの整合性) の表
 - 秘密情報が混ざっていないか（履歴も）: `git log -p --all | grep -nE 'ghp_|github_pat_|BEGIN .*PRIVATE KEY|AKIA'` など<br>
   `token` のような広い語は `go/token` などに埋もれるので、形の決まったものに絞る
-- 公開リポジトリの設定: Private vulnerability reporting が有効か、main のルールセットで `ci-ok` と `cspell` が必須チェックか、fork からの PR のワークフローの承認（`.approval_policy`）が `all_external_contributors` か<br>
+- 公開リポジトリの設定が次のとおりか<br>
   `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`・`gh api repos/<owner>/<repo>/rules/branches/main`・`gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy` で確かめる（どれも公開してからでないと返らない）
+  - Private vulnerability reporting が有効
+  - main のルールセットの必須チェックが `ci-ok`・`cspell`・`prose`
+  - fork からの PR のワークフローの承認（`.approval_policy`）が `all_external_contributors`
 - 外部の fork からの PR は、承認して CI を実行する前とマージの前に、足した・変えた・消したファイルをすべて読む<br>
-  `pull_request` のワークフローは PR 側のファイルで実行されるので、中身が通らなくても `ci-ok` と `cspell` を緑にできる<br>
+  `pull_request` のワークフローは PR 側のファイルで実行されるので、中身が通らなくても `ci-ok`・`cspell`・`prose` を緑にできる<br>
   とくにツールの設定になるファイルは、場所を問わず CI の結果を変えられる
   - ツールの設定になるファイル: ドットファイル、`.github/` の下すべて、どの階層の `go.mod`・`go.work`、cspell・mise・lint の設定、`vendor/` など
   - 例: `Makefile`・`tools/`・`scripts/`、`mise.toml` 以外の mise の設定（`.mise.toml`・`.tool-versions` など）、`mise.lock` の URL と checksum（別のバイナリを入れられる）、サブディレクトリの cspell の設定、ファイルの中の `cspell:` の指示、入れ子の `go.mod`（そのパッケージが test と lint から外れる）
