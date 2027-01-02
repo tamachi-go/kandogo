@@ -60,10 +60,13 @@ Renovate が npm に渡す `--before` が lock にある新しすぎるバージ
 
 `mise.toml` の `[tasks.prose]` の `PROSE_SHA` は、textlint・ルール・辞書（`tamachi-go/.github` の `tools/_textlint`）を取ってくるコミット<br>
 Renovate が `SPELL_SHA` と同じ PR で上げ、待ち期間・自動のマージ・落ちたときの見方は [SPELL_SHA](#spell_sha) と同じ<br>
-違うのは次の点だけ
+違うのは次の点
 
 - 辞書の変更で既存の文への指摘が増えても、PR で変えた行しか検査しないので落ちない
-- Prose のチェックが落ちたときは、ログの `prose:` で始まる行を見る
+- Prose のチェックが落ちたときは、ログの `prose:` で始まる行を見て、次のように読み替える
+  - 「取れませんでした」にあたるのは「取得できませんでした」
+  - `tools/_cspell/run.sh` のないコミットにあたるのは、`tools/_textlint/run.sh` か `tools/_cspell/clean.sh` のないコミット
+  - 「キャッシュを作れません」は `tools/spell.sh` にはないメッセージで、キャッシュの置き場所に書き込めないときに出る
 
 ## 自動でマージする更新
 
@@ -112,7 +115,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 | mise・mise-action | バックエンド（`mise.toml` の `github:` の `asset_pattern`、レジストリでの変更（`mise registry <ツール>`）で変わる `mise.lock` の URL や検証の方式）、`mise.lock` の形式、mise-action の入力                                                                                                                                                                                                                                                                                  |
 | Actions           | 入力の既定値（`actions/checkout` の `persist-credentials` など）と、必要な `permissions`                                                                                                                                                                                                                                                                                                                                                                                     |
 | shfmt             | 読む EditorConfig のプロパティの増減と名前の付け替え、走査するときの `ignore` の判定、`.editorconfig` の `language_dialect` の値<br>フォールバックで結果が変わるかは PR の CI の `make lint` で確かめられるが、増えたプロパティと付け替わった名前は `main.go` を見ないと気づけない<br>名前の付け替えは minor（3.15.0）で起きた、patch は自動でマージされるので、patch で起きたらあとで気づいて直す<br>見る所と確かめ方は [development.md](development.md#shfmt-を上げたとき) |
-| node              | cspell と textlint が求める node のバージョン（[SPELL_SHA](#spell_sha) の PR の `make spell` か `make prose` で落ちる）                                                                                                                                                                                                                                                                                                                                                        |
+| node              | cspell が求める node のバージョン（[SPELL_SHA](#spell_sha) の PR の `make spell` で落ちる）                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## 待ち期間（サプライチェーン攻撃への備え）
 
