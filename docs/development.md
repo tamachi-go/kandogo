@@ -62,7 +62,7 @@ make help           # コマンド一覧
 | `monitor`        | シリアルモニタ                                                                                                                  |
 | `log`            | シリアルの出力を PC の時刻つきで `logs/` に記録する（[logging.md](logging.md)）<br>perl と lsof が要る                          |
 | `test`           | ホストで動くパッケージをテストする（並びは毎回変え、キャッシュを使わない）<br>`GO_TEST_FLAGS` で上書きできる                    |
-| `lint`           | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・shellcheck・shfmt（`shfmt-fallback` も）・actionlint               |
+| `lint`           | golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck・ignorecheck・shellcheck・shfmt（`shfmt-fallback` も）・actionlint  |
 | `doccheck`       | doccheck だけを実行する（Markdown だけを変えたときに）                                                                          |
 | `vulncheck`      | govulncheck で既知の脆弱性を探し、Go のバージョンのずれでも落ちる<br>TinyGo 側と drivers・tinyfont は見ない、ネットワークが要る |
 | `fmt`            | gofmt / goimports / shfmt で整形する                                                                                            |
@@ -138,6 +138,7 @@ make help           # コマンド一覧
   取ってきたものは `XDG_CACHE_HOME`（なければホームの `.cache`）の下の `tamachi-go/cspell` に置き、リポジトリと worktree の間で共有する（`SPELL_CACHE_DIR` で変えられる）<br>
   `tamachi-go/.github` の `tools/spell.sh` を変えずに写したもの
 - `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（句点・段落の中の改行）を確かめるツール
+- `tools/ignorecheck`: `make lint` で、`ci.yml` と `govulncheck.yml` の [省くファイルの一覧](#lint-とフック) が同じパスを省くかを確かめるツール
 - `docs/`: このドキュメント
 
 ## lint とフック
@@ -155,20 +156,26 @@ make help           # コマンド一覧
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更だけなら、`paths-ignore` で起動しない<br>
     ただし `mise.toml` の `SPELL_SHA` の行だけの変更は、`paths-ignore` ではファイルの中を見分けられないので起動する
+  - `changes` の `ignore` と `paths-ignore` は、片方を変えたらもう片方も変える<br>
+    省くパスが違うと `make lint` の `tools/ignorecheck` が落ち、片方だけが省くパスの例を出す
+    - `ignore` は `ignore='…'` の 1 行、`paths-ignore` は引用符で囲んで 1 行に 1 パターンで書く（`*` と `**` だけが使える）<br>
+      ほかの書き方は読み取れず、一覧が同じでも落ちる
+    - `mise.toml` の行だけを見分けて `ignore` に足す処理と、名前が `.md` だけのファイルは比べない
+    - 見るのは一覧だけで、`ignore` を使う `grep` のオプションや `git diff` の変更では落ちない
   - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
     `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` でなければ（止まると `disabled_inactivity`）、Actions の画面の govulncheck のワークフローから有効に戻す<br>
     あわせて `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success かを見る
   - 見ていないもの（TinyGo 側と drivers・tinyfont、呼んでいない箇所）は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)
 - `make vulncheck` は、govulncheck が標準ライブラリの照合に使った Go のバージョン（`-show version` の `Go:`）が `mise.toml` の `go`（ファームウェアとホストが使うバージョン）と違うと落ちる（`scripts/vulncheck.sh`）
-  - 2 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別のバージョンに切り替わって照合されるため）
-  - 直し方は `mise.toml` と 2 つの `go.mod` のバージョンをそろえる（Renovate の `go` グループが一緒に上げる）
+  - 3 つの `go.mod` の `go` 行が `X.Y.Z` の形で `mise.toml` と同じでないとき、`toolchain` 行があるときも落ちる（`go.mod` が新しいと `GOTOOLCHAIN=auto` で別のバージョンに切り替わって照合されるため）
+  - 直し方は `mise.toml` と 3 つの `go.mod` のバージョンをそろえる（Renovate の `go` グループが一緒に上げる）
   - 環境変数（`GOVERSION`・`GOTOOLCHAIN`・`MISE_GO_VERSION`）でバージョンを上書きしていても落ちるので、そのときは外す
   - Go の修正版で直る標準ライブラリの勧告が出ると、呼び出し経路にあれば `go` グループの PR を入れるまで落ちる（使っているバージョンに残っているので意図どおり）<br>
     Renovate の PR は共通設定（tamachi-go/.github の `renovate-config.json` の `schedule`）で月曜 0〜12 時台（JST）にしか出ないので、それまで最大 7 日、毎日落ちる（cron を最後に変えた人には失敗の通知も毎日届く）<br>
     Renovate の PR がほかに 5 つ開いていると、`prConcurrentLimit`（5）で次の回に持ち越され、さらに遅れ得る<br>
     `go` の PR は自動ではマージしないので、出たら [dependency-updates.md](dependency-updates.md) の観点で見て手でマージする<br>
     勧告のように PR 側でも同じく落ちる原因のときは、govulncheck が落ちている間に CI が実行された `SPELL_SHA` の PR も落ちて、自動ではマージされない（[dependency-updates.md](dependency-updates.md#spell_sha)）<br>
-    急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 2 つの `go.mod` を上げる<br>
+    急ぐなら Dependency Dashboard の issue で PR を出させるか、手で `mise.toml` と 3 つの `go.mod` を上げる<br>
     patch は Awaiting Schedule の `go` の更新にチェックを入れ、修正が新しい minor にしか出ないときは `renovate.json` の `dependencyDashboardApproval` で Pending Approval に並ぶので、TinyGo が対応していることと、新しい minor でビルドされた golangci-lint を先にマージしたことを確かめてから承認する（[dependency-updates.md](dependency-updates.md#ビルドの整合性) の TinyGo と Go、golangci-lint をビルドした Go）<br>
     その golangci-lint は待ち期間を待たずに入れてよい（同じ所）<br>
     TinyGo の対応版が出ていないか、新しい minor でビルドされた golangci-lint をまだマージしていなければ承認できず、そろうまで govulncheck は落ちたまま待つ<br>

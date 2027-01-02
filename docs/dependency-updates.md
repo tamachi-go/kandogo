@@ -11,7 +11,7 @@ patch の更新は、ファームウェアに入る依存と書き込みに使�
 | ------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------- | -------------------------- |
 | GitHub Actions（`uses:`）                                                 | Dependabot                        | `.github/workflows/*.yml`・`.github/workflows/actions.lock`          | 入らない                   |
 | mise 本体（mise-action の `with: version`）                               | Renovate（patch は自動でマージ）  | `.github/workflows/*.yml`                                            | 入らない                   |
-| Go 本体                                                                   | Renovate（minor・major は承認制） | `mise.toml`・`mise.lock`・2 つの `go.mod`（本体と `tools/doccheck`） | 入る（標準ライブラリ）     |
+| Go 本体                                                                   | Renovate（minor・major は承認制） | `mise.toml`・`mise.lock`・3 つの `go.mod`（本体と `tools/` の下）    | 入る（標準ライブラリ）     |
 | TinyGo                                                                    | Renovate                          | `mise.toml`・`mise.lock`                                             | 入る                       |
 | 本体の `go.mod` の依存（`tinygo.org/x/drivers`・`tinygo.org/x/tinyfont`） | Renovate                          | `go.mod`・`go.sum`                                                   | 入る                       |
 | tinygo-packages-driver（`Makefile` の `DRIVER_PKG`）                      | Renovate（patch は自動でマージ）  | `Makefile`                                                           | 入らない                   |
