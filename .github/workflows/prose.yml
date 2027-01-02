@@ -1,0 +1,48 @@
+name: Prose
+
+# 必須チェックにもできるよう、paths で絞らずに毎回起動し、関係するファイルが変わっていなければ検査を飛ばして成功で終わる
+# main への push では、比べる main からの変更がないので起動しない
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  prose:
+    runs-on: ubuntu-latest
+    # tools/prose.sh の git fetch や npm ci が止まったときに、既定の 360 分まで待たせない
+    timeout-minutes: 15
+    steps:
+      # PR の base と比べるのに履歴が要る
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Makefile は make prose の中身が変わるので含める
+      - id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          status=0
+          git diff --quiet "$BASE" HEAD -- ':(icase)*.md' tools/prose.sh Makefile mise.toml mise.lock .github/workflows/prose.yml || status=$?
+          case $status in
+          0)
+            echo "Markdown と検査の仕組みは変わっていないので、検査せずに終わります"
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            ;;
+          1) echo "relevant=true" >> "$GITHUB_OUTPUT" ;;
+          # 比べられなかったときは、飛ばさずに落とす
+          *) exit "$status" ;;
+          esac
+      # version は ci.yml と揃える
+      - uses: jdx/mise-action@v5.6.2
+        if: steps.changes.outputs.relevant == 'true'
+        with:
+          version: 2026.12.14
+      # GH_TOKEN は tools/prose.sh が PROSE_SHA が tamachi-go/.github の main にあるコミットかを確かめるのにだけ使う
+      - run: make prose
+        if: steps.changes.outputs.relevant == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROSE_BASE: ${{ github.event.pull_request.base.sha }}
