@@ -96,7 +96,7 @@ doccheck: $(DOCCHECK) ## doccheck だけを流す（コメントと docs・READM
 # 勧告のデータベースを取りに行くのでネットワークが要り、新しい勧告が出ただけで結果が変わるので、lint や lefthook には入れず CI の govulncheck.yml で流す
 # 見る範囲・Go の版の確かめ方・落ち方は scripts/vulncheck.sh を参照（TinyGo 側は見ていない）
 # tools/ に Go のモジュールを足したら、test・lint と同じくここにも足す
-# 版は Renovate も Dependabot も上げないので手で上げる（docs/development.md のツールと版の上げ方）
+# 版は Renovate も Dependabot も上げないので手で上げる（docs/development.md のツールとバージョンの上げ方）
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
 .PHONY: vulncheck

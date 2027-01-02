@@ -28,14 +28,14 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 - lint は `nolint` で黙らせず、コードを直して通す
   - どうしても必要なときは理由を書く
 
-## 出す前に流すもの
+## 出す前に実行するもの
 
 - `make test`・`make lint`・`make build-all`・`make spell`・`make doccheck` がすべて通るか確かめる
-  - CI も同じものを流す
-  - CI はほかに `make vulncheck`（govulncheck）も流すが、必須のチェックではなく、手元で流さなくてよい
+  - CI も同じものを実行する
+  - CI はほかに `make vulncheck`（govulncheck）も実行するが、必須のチェックではなく、手元で実行しなくてよい
 - ルート直下・`docs/`・`case/`・`.claude/` の Markdown だけを変えたときは、`make doccheck` と `make spell` だけでよい
   - PR の CI もこのときは `make test`・`make lint`・`make build-all` を飛ばし、`make vulncheck` のワークフローも起動しない
-- `mise.toml` を変えたら `mise lock` で `mise.lock` も直す（[docs/development.md](docs/development.md#ツールと版の上げ方)）
+- `mise.toml` を変えたら `mise lock` で `mise.lock` も直す（[docs/development.md](docs/development.md#ツールとバージョンの上げ方)）
   - CI は `mise lock --check` で古い lock を落とす
 - ターゲットの一覧は [docs/development.md](docs/development.md#make-のターゲット)、点検の項目は [docs/review-checklist.md](docs/review-checklist.md)
 
@@ -53,7 +53,7 @@ kandogo に Issue や Pull Request を出すときの決まり<br>
 - PR の本文は「## 概要」「## 補足」の日本語
 - push したら CI が通るのを確かめる
   - fork からの PR の CI は、メンテナーが承認するまで走らない（初めての人に限らず、外部の人の PR はすべて、push のたびに）
-    - 承認を待つ間は、[出す前に流すもの](#出す前に流すもの) を手元で流した結果で確かめる
+    - 承認を待つ間は、[出す前に実行するもの](#出す前に実行するもの) を手元で実行した結果で確かめる
     - 数日たっても CI が走らないときは、PR にコメントして知らせる
 
 ## 実機に関わる変更
