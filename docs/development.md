@@ -106,6 +106,9 @@ make help           # コマンド一覧
   - 言葉そのものを説明する文では、その言葉をインラインコードにすると指摘されない
 - 辞書とルールは `tamachi-go/.github` の `tools/_textlint` にあり、このリポジトリには置かない<br>
   誤検知したときは、`tamachi-go/.github` の辞書を直す（[textlint.md](https://github.com/tamachi-go/.github/blob/main/docs/textlint.md#誤検知したとき)）
+  - 直した辞書は、Renovate が `PROSE_SHA` を上げる PR がマージされ、それを手元に取り込むまで効かない
+  - それまでの間、誤検知だけが残ったコミットは `LEFTHOOK_EXCLUDE=prose git commit` で `prose` のフックだけを飛ばす<br>
+    PR の Prose も同じ指摘で落ちるが、必須チェックではないのでマージはできる
 - 初回と `PROSE_SHA` が変わったときはネットワークが要る
 
 ## ビルドと書き込み
