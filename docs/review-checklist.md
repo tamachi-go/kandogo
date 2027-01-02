@@ -110,5 +110,5 @@
 - ワークフローにジョブを足したら `timeout-minutes` を付けたか（付けないと止まったときに既定の 360 分まで待つ）
 - `ci.yml` の `changes` で関係ないとする変更に、make の結果を変えるファイルを入れていないか
   - `govulncheck.yml` の `paths-ignore` も同じ見方で見る<br>
-    `changes` の `ignore` とのずれは `make lint` の `tools/ignorecheck` が見るので、見るのは両方に足したファイルを省いてよいか
+    `changes` の `ignore` とのずれは `make lint` の `tools/ignorecheck` が見るので、人が見るのは、足したファイルを省いてよいか
 - 辞書（`project-words.txt`）に使っていない単語がないか: `grep -v '^#' project-words.txt | while read -r w; do git grep -qi -e "$w" -- ':!project-words.txt' || echo "$w"; done`

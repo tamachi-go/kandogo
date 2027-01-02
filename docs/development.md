@@ -165,7 +165,7 @@ make help           # コマンド一覧
 - `tools/prose.sh`: `make prose`（`mise run prose`）から呼ばれ、`PROSE_SHA` のコミットの `tools/_textlint` を取ってきて実行する<br>
   取ってきたものの置き場所は `tamachi-go/textlint`（`PROSE_CACHE_DIR` で変えられる）で、ほかは `tools/spell.sh` と同じ
 - `tools/doccheck`: `make lint` で [コメントの規約](conventions.md#コメント)（doc コメントの書き出し・行末の句点・数字と ℃ の間の空白）と Markdown の [文章の書き方](conventions.md#文章の書き方)（句点・段落の中の改行）を確かめるツール
-- `tools/ignorecheck`: `make lint` で、`ci.yml` と `govulncheck.yml` の [省くファイルの一覧](#lint-とフック) が同じパスを省くかを確かめるツール
+- `tools/ignorecheck`: `make lint` で、`ci.yml` と `govulncheck.yml` の [省くファイルの一覧](#lint-とフック) がずれていないかを確かめるツール
 - `docs/`: このドキュメント
 
 ## lint とフック
@@ -195,12 +195,11 @@ make help           # コマンド一覧
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
   - PR では `ci.yml` の `changes` で関係ないとする変更だけなら、`paths-ignore` で起動しない<br>
     ただし `mise.toml` の `SPELL_SHA` と `PROSE_SHA` の行だけの変更は、`paths-ignore` ではファイルの中を見分けられないので起動する
-  - `changes` の `ignore` と `paths-ignore` は、片方を変えたらもう片方も変える<br>
-    省くパスが違うと `make lint` の `tools/ignorecheck` が落ち、片方だけが省くパスの例を出す
-    - `ignore` は `ignore='…'` の 1 行、`paths-ignore` は引用符で囲んで 1 行に 1 パターンで書く（`*` と `**` だけが使える）<br>
-      ほかの書き方は読み取れず、一覧が同じでも落ちる
-    - `mise.toml` の行だけを見分けて `ignore` に足す処理と、名前が `.md` だけのファイルは比べない
-    - 見るのは一覧だけで、`ignore` を使う `grep` のオプションや `git diff` の変更では落ちない
+  - 省くファイルを変えるときは `paths-ignore` を直して `make lint` を実行し、出た行で `changes` の `ignore='…'` の行を置き換える<br>
+    `tools/ignorecheck` が `paths-ignore` から正規表現の 1 行を作り、`ignore='…'` の行と文字列として違うと落ちる
+    - `paths-ignore` は引用符で囲んで 1 行に 1 パターンで書き、記号は `*` と `**/` だけを使う<br>
+      ほかの書き方は、一覧が同じでも落ちる
+    - 見るのは `ignore='…'` の行だけで、`ignore` へのほかの代入や、`ignore` を使う `grep` と `git diff` の変更では落ちない
   - 公開リポジトリで 60 日活動がないと GitHub が schedule を無効にし、通知には頼れない（schedule の失敗の通知も cron を最後に変えた人にしか届かない）<br>
     `gh api repos/<owner>/<repo>/actions/workflows/govulncheck.yml --jq .state` が `active` でなければ（止まると `disabled_inactivity`）、Actions の画面の govulncheck のワークフローから有効に戻す<br>
     あわせて `gh run list --workflow govulncheck.yml --branch main --limit 5` の先頭が success かを見る
