@@ -81,11 +81,11 @@
 - 公開リポジトリの設定が次のとおりか<br>
   どのコマンドも、リポジトリを公開してからでないと結果が返らない
   - Private vulnerability reporting が有効: `gh api repos/<owner>/<repo>/private-vulnerability-reporting --jq .enabled`
-  - main のルールセットの必須チェックが `ci-ok`・`cspell`・`prose`: `gh api repos/<owner>/<repo>/rules/branches/main`
+  - main のルールセットの必須チェックが `ci-ok`・`cspell`・`prose`・`Check this repository`: `gh api repos/<owner>/<repo>/rules/branches/main`
   - fork からの PR のワークフローの承認（`.approval_policy`）が `all_external_contributors`: `gh api repos/<owner>/<repo>/actions/permissions/fork-pr-contributor-approval --jq .approval_policy`
 - 外部の fork からの PR は、承認して CI を実行する前と、マージする前に、足した・変えた・消したファイルをすべて読む<br>
   `pull_request` のワークフローは、PR 側のファイルで実行される<br>
-  そのため、中身が検査に通らない PR でも、`ci-ok`・`cspell`・`prose` を緑にできる<br>
+  そのため、中身が検査に通らない PR でも、`ci-ok`・`cspell`・`prose`・`Check this repository` を緑にできる<br>
   とくにツールの設定になるファイルは、場所を問わず CI の結果を変えられる
   - ツールの設定になるファイル: ドットファイル、`.github/` の下すべて、どの階層の `go.mod`・`go.work`、cspell・mise・lint の設定、`vendor/` など
   - 例:

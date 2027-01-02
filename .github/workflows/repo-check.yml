@@ -1,6 +1,6 @@
 name: Repo check
 
-# 必須チェックにできるよう、paths で絞らずに毎回起動する
+# 必須チェックなので、paths で絞らずに毎回起動する
 on:
   push:
     branches:

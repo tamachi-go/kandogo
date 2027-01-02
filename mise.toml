@@ -10,7 +10,7 @@ lefthook = "2.3.3"
 shellcheck = "0.12.0" # actionlint も run: の検査に使う
 shfmt = "3.15.0"
 actionlint = "1.7.12"
-node = "26.15.1" # tools/spell.sh と tools/prose.sh が取ってくる cspell・textlint の npm ci と実行
+node = "26.15.1" # tools/spell.sh と tools/prose.sh が取ってくる cspell・textlint の npm ci と実行、CI の tools/repo-check（tamachi-go/.github）の実行
 
 # picotool（make flash）は mise のレジストリにないため Raspberry Pi 公式のビルド済みバイナリを使う
 [tools."github:raspberrypi/pico-sdk-tools"]
