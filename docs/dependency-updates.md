@@ -220,7 +220,7 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
 - TinyGo と picotool は、手元に入れる前に、次の配布元の確認をする<br>
   `<owner>/<repo>` は、TinyGo なら `tinygo-org/tinygo`、picotool なら `raspberrypi/pico-sdk-tools`<br>
   `<バージョン>` は、PR で上げる先のバージョン<br>
-  PR のブランチには切り替えない（`mise exec` を使う make やフックで、新しいバージョンが入るため）
+  確認が済むまで、PR のブランチには切り替えない（`mise exec` を使う make やフックで、新しいバージョンが入るため）
   - 次のコマンドで、リリースの配布物のうち、`digest` が PR の `mise.lock` の `checksum` と一致するものを出す<br>
     `git fetch origin pull/<番号>/head && gh api repos/<owner>/<repo>/releases/tags/v<バージョン> --jq '.published_at as $p | .assets[] | [.browser_download_url, .digest, .uploader.login, $p, .updated_at] | @tsv' | grep -F "$(git show FETCH_HEAD:mise.lock | sed -n 's/^checksum = "\(.*\)"$/\1/p')"`<br>
     出力で次のすべてを確かめる
@@ -232,7 +232,8 @@ patch で既存の動きが変わったとき（下の shfmt の名前の付け�
       待たずに入れる脆弱性の修正では、この 2 つの日時は問わない
   - `gh api repos/<owner>/<repo>/compare/v<バージョン>...HEAD --jq .status` が `ahead` か `identical` を返す<br>
     タグのコミットが、上流の既定のブランチの履歴にあることがわかる
-  - 1 つでも外れたら、先に `git` と `gh` のエラーを見て、エラーでなければマージせず、手元にも入れずに止める
+  - `git` か `gh` がエラーなら、原因を直して実行し直す<br>
+    エラーがないのに 1 つでも外れたら、マージせず、手元にも入れずに止める
   - わかるのは、`mise.lock` が公式のリポジトリのリリースと食い違わないことと、配布物が Actions のトークンで置かれたことだけ<br>
     どのワークフローが置いたかはわからず、書き込み権限のある人がワークフローで差し替えても見分けられない<br>
     TinyGo 0.45.0 と picotool 2.3.1-0 のリリースには、attestation も、署名やチェックサムのファイルもない<br>
