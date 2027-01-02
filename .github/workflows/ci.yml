@@ -36,7 +36,8 @@ jobs:
       # どのテーブルの行かは見ないので、その形の行を別の場所に足したり動かしたりした PR でも飛ばす（main への push では常に走る）
       # ワークフロー（.github/workflows/*.yml）は make lint の actionlint で検査するので関係ありとする
       # .md を飛ばすのはルート直下・docs/・case/・.claude/ だけにする（ほかの場所の .md はテストの入力のことがあるので関係ありとする）
-      # 変えたら govulncheck.yml の paths-ignore も揃える（mise.toml の行の見分けは paths-ignore ではできないので揃えない）
+      # ignore='...' の行は手で直さず、govulncheck.yml の paths-ignore を直して make lint を実行し、tools/ignorecheck が出す行に置き換える
+      # mise.toml の行の見分けは paths-ignore ではできないので、ignorecheck は見ない
       - if: github.event_name == 'pull_request'
         id: diff
         # git diff が失敗したら判定で飛ばさずジョブごと落とすため、パイプにせず変数に受ける
@@ -44,7 +45,7 @@ jobs:
         # core.quotePath=false は、日本語のファイル名が "..." で囲まれて末尾の .md に一致しなくなるのを防ぐ
         run: |
           files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
-          ignore='^([^/]+|docs/.+|case/.+|\.claude/.+)\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$|^case/.*\.stl$|^tools/(spell|prose)\.sh$'
+          ignore='^[^/]*\.md$|^docs/(.*/)?[^/]*\.md$|^case/(.*/)?[^/]*\.md$|^\.claude/(.*/)?[^/]*\.md$|^LICENSE$|^\.github/dependabot\.yml$|^cspell\.config\.yaml$|^project-words\.txt$|^renovate\.json$|^case/(.*/)?[^/]*\.stl$|^tools/spell\.sh$|^tools/prose\.sh$'
           # 差分の見出しと SPELL_SHA・PROSE_SHA の行のほかに 1 行でもあれば（モードの変更なども）関係ありのままにする
           mise_diff=$(git diff --no-renames -U0 HEAD^1 HEAD -- mise.toml)
           if [ -n "$mise_diff" ]; then
