@@ -59,7 +59,9 @@
   - Go の識別子（`loop.Log` など）と、テストの入力に書いた架空のパス
 - `。` と `<br>` の規約（[conventions.md](conventions.md#文章の書き方)）が、`tools/doccheck` の見ないところでも守られているか<br>
   conventions.md で対象外としている `tools/spell.sh` と `tools/prose.sh` は除く<br>
-  Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`.claude/skills`、`renovate.json` の `description` などは目で見る
+  Go 以外のコメント（シェルスクリプト・Makefile・YAML・TOML）、`renovate.json` の `description` などは目で見る<br>
+  `.claude` の下で `tools/doccheck` が見るのは、`.claude/skills` の `SKILL.md` だけ<br>
+  `tools/doccheck` は、`SKILL.md` の先頭のフロントマターでは `。` だけを見る
 - 相対リンクの先と、コードのコメントが指す docs の節（`docs/hardware.md のピン表` など）が実在するか
 - 書いてある数値（温度・時間・周期・ピン）がコードの定数と一致しているか
 - [parts.md](parts.md) と [hardware.md](hardware.md) の部品の値（抵抗・プローブの ROM コードなど）が今の基板と合っているか（人が確かめる）
