@@ -40,6 +40,7 @@ make help           # コマンド一覧
   `SPELL_SHA` は Renovate が `tamachi-go/.github` の main に合わせて上げ、曜日を選ばずに PR を出し、CI が通れば自動でマージする（[dependency-updates.md](dependency-updates.md#spell_sha)）
   - `tamachi-go/.github` が public であることが前提<br>
     private にすると、CI では認証なしの `git fetch` と、このリポジトリの `GITHUB_TOKEN` での `gh api` の compare（`SPELL_SHA` が main にあるかの確かめ）が通らず、必須チェックの `cspell` がすべての PR で落ちる<br>
+    同じく必須チェックの `prose` も、Markdown か検査の仕組みを変えた PR で落ちる<br>
     手元でも、`tamachi-go/.github` を読めない人はまだ取っていない `SPELL_SHA` を取れず、lefthook の `make spell` が落ちてコミットできなくなる
 - textlint は `[tasks.prose]` の `PROSE_SHA` のコミットの `tools/_textlint` で、`tools/prose.sh` が取ってくる<br>
   上げ方と、`tamachi-go/.github` が public である前提は `SPELL_SHA` と同じ（[dependency-updates.md](dependency-updates.md#prose_sha)）
@@ -108,7 +109,8 @@ make help           # コマンド一覧
   誤検知したときは、`tamachi-go/.github` の辞書を直す（[textlint.md](https://github.com/tamachi-go/.github/blob/main/docs/textlint.md#誤検知したとき)）
   - 直した辞書は、Renovate が `PROSE_SHA` を上げる PR がマージされ、それを手元に取り込むまで効かない
   - それまでの間、誤検知だけが残ったコミットは `LEFTHOOK_EXCLUDE=prose git commit` で `prose` のフックだけを飛ばす<br>
-    PR の Prose も同じ指摘で落ちるが、必須チェックではないのでマージはできる
+    PR では必須チェックの `prose` が同じ指摘で落ちるので、ブランチに main を取り込んで直した辞書が効くまでマージできない<br>
+    急ぐときは、誤検知された言葉を使わない文に言い換える
 - 初回と `PROSE_SHA` が変わったときはネットワークが要る
 
 ## ビルドと書き込み
@@ -184,9 +186,9 @@ make help           # コマンド一覧
     - 関係しないものは、ルート直下・`docs/`・`case/`・`.claude/` の `*.md`、`case/` の STL、`mise.toml` の `SPELL_SHA` と `PROSE_SHA` の行など
     - ほかの場所の `*.md` は、テストの入力のことがあるので飛ばさない
   - `ci.yml` の `ci-ok` は make のジョブの結果をまとめて報告し、飛ばしたときも成功になる
-  - どのジョブも `timeout-minutes` を付けていて、打ち切られたジョブは cancelled か failure になり、必須チェックの `ci-ok` や `cspell` が通らずマージできない<br>
+  - どのジョブも `timeout-minutes` を付けていて、打ち切られたジョブは cancelled か failure になり、必須チェックの `ci-ok`・`cspell`・`prose` が通らずマージできない<br>
     そのときは、ログで止まった所と原因を見てから Re-run する
-  - main のルールセットで必須チェックにするのは `ci-ok` と `cspell`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
+  - main のルールセットで必須チェックにするのは `ci-ok`・`cspell`・`prose`（確かめ方は [review-checklist.md](review-checklist.md#セキュリティサプライチェーン)）
 - `make vulncheck` は `.github/workflows/govulncheck.yml` が PR・main への push・毎日 00:17 UTC（09:17 JST）・手動（workflow_dispatch）で実行する
   - schedule は GitHub の混み具合で数時間遅れることがあるので、朝に見ると `gh run list` の先頭がまだ前日の実行のことがある
   - 新しい勧告が出ただけで関係ない PR がマージできなくならないよう、`ci.yml` と分けて必須チェックにしない
