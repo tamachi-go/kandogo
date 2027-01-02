@@ -130,11 +130,11 @@
       TinyGo が差し替えた部分は、TinyGo のリリースノートで見る<br>
       TinyGo には GitHub の security advisories も `SECURITY.md` もなく、OSV にも記録がない（2026-12 時点）<br>
       そのため、TinyGo について見る場所はリリースノートしかなく、そこに勧告の番号が載るとは限らない
-  - `make vulncheck` は、次のどれかに当たるときも落ちる<br>
-    直すときは `mise.toml` と 3 つの `go.mod` のバージョンをそろえる（[development.md](development.md#lint-とフック)）
+  - `make vulncheck` は、脆弱性がなくても、次のどれかに当たると落ちる
     - govulncheck が照合に使った Go のバージョンが、`mise.toml` の `go` と違う
     - `go.mod` の `go` 行が、`mise.toml` の `go` とずれている
     - `go.mod` に `toolchain` 行がある
+  - 上のどれかで落ちたときは、`toolchain` 行があれば消し、`mise.toml` と 3 つの `go.mod` のバージョンをそろえる（[development.md](development.md#lint-とフック)）
   - govulncheck が脆弱性で落ちるのは、その脆弱性が呼び出し経路にあるときだけ<br>
     import や require しているだけでは落ちないので、通っていても依存に勧告がないとは限らない
 
