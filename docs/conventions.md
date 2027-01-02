@@ -85,4 +85,4 @@
   - `scripts/*.sh` は shellcheck と shfmt、`.github/workflows/*.yml` は actionlint で `make lint` にかける
   - `# shellcheck disable=` も同じく理由を書く
 
-lint の流し方とフックは [development.md](development.md#lint-とフック)
+lint の実行方法とフックは [development.md](development.md#lint-とフック)
