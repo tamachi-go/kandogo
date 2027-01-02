@@ -11,7 +11,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
-// fakeBus Select と Write を記録し、Read では reads を順に返す
+// Select と Write を記録し、Read では reads を順に返す
 //
 // Select selectErrs が残っていれば先頭から順に、尽きたら selectErr を返す
 // ReadBit 直前に書いたコマンドが Convert T なら、notConverting 回は 1 を、その後は 0（変換中）を返す
@@ -20,7 +20,7 @@ type fakeBus struct {
 	selectErr  error
 	selectErrs []error
 	powerBit   byte
-	// notConverting Convert T のあと変換中ビットが 1 に読める回数（Convert T を書くたびに数え直す）
+	// Convert T のあと変換中ビットが 1 に読める回数（Convert T を書くたびに数え直す）
 	notConverting int
 	convertReads  int
 	reads         []byte
@@ -202,7 +202,7 @@ func TestConvertAll(t *testing.T) {
 		notConverting int
 		wantWritten   []byte
 		wantErr       error
-		// wantReads Convert T のあとに読んだビットの数
+		// Convert T のあとに読んだビットの数
 		wantReads int
 	}{
 		{name: "skip rom then convert", wantWritten: []byte{0x44}, wantReads: 1},

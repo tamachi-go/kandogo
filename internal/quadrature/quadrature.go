@@ -5,26 +5,26 @@
 // 回転の向きを逆にしたいときは A と B を入れ替えて渡す
 package quadrature
 
-// stepThreshold デテントに入ったときに 1 ステップと数える遷移数の下限
+// デテントに入ったときに 1 ステップと数える遷移数の下限
 //
 // 1 クリックは 4 遷移だが、無効遷移で 2 遷移を取りこぼしても数えられるよう半分にしている
 const stepThreshold = 2
 
-// Step 1 回の Update で進んだ向き
+// 1 回の Update で進んだ向き
 //
 // 値は進んだクリック数（±1）
 type Step int
 
 const (
-	// None ステップに満たない
+	// ステップに満たない
 	None Step = 0
-	// Forward A が B より先に変わる向きに 1 ステップ進んだ
+	// A が B より先に変わる向きに 1 ステップ進んだ
 	Forward Step = 1
-	// Backward B が A より先に変わる向きに 1 ステップ進んだ
+	// B が A より先に変わる向きに 1 ステップ進んだ
 	Backward Step = -1
 )
 
-// String 向きを人が読める形で返す
+// 向きを人が読める形で返す
 func (s Step) String() string {
 	switch s {
 	case Forward:
@@ -38,24 +38,24 @@ func (s Step) String() string {
 	}
 }
 
-// Phase A/B の状態を Forward の順に並べた位相
+// A/B の状態を Forward の順に並べた位相
 type Phase int
 
 const (
-	// PhaseALowBLow A・B とも Low
+	// A・B とも Low
 	PhaseALowBLow Phase = iota
-	// PhaseAHighBLow A だけ High
+	// A だけ High
 	PhaseAHighBLow
-	// PhaseAHighBHigh A・B とも High
+	// A・B とも High
 	PhaseAHighBHigh
-	// PhaseALowBHigh B だけ High
+	// B だけ High
 	PhaseALowBHigh
 )
 
-// phaseCount Phase 型にすると列挙の一員として扱われるので int にしている
+// 位相の数（Phase 型にすると列挙の一員として扱われるので int にしている）
 const phaseCount = int(PhaseALowBHigh) + 1
 
-// PhaseOf A/B の読み取り値（High が true）から位相を返す
+// A/B の読み取り値（High が true）から位相を返す
 func PhaseOf(a, b bool) Phase {
 	switch {
 	case !a && !b:
@@ -69,7 +69,7 @@ func PhaseOf(a, b bool) Phase {
 	}
 }
 
-// String A/B の状態を A・B の順に h（High）/ l（Low）で返す（例: "hl" は A が High で B が Low）
+// A/B の状態を A・B の順に h（High）/ l（Low）で返す（例: "hl" は A が High で B が Low）
 func (p Phase) String() string {
 	switch p {
 	case PhaseALowBLow:
@@ -85,12 +85,12 @@ func (p Phase) String() string {
 	}
 }
 
-// next Forward の向きに 1 つ進んだ位相を返す
+// Forward の向きに 1 つ進んだ位相を返す
 func (p Phase) next() Phase {
 	return Phase((int(p) + 1) % phaseCount)
 }
 
-// transition from から to への遷移で進んだ向き（+1 / -1）を返す（変化なしと無効な遷移は 0）
+// from から to への遷移で進んだ向き（+1 / -1）を返す（変化なしと無効な遷移は 0）
 func transition(from, to Phase) int {
 	switch {
 	case to == from.next():
@@ -102,23 +102,23 @@ func transition(from, to Phase) int {
 	}
 }
 
-// Decoder A/B の位相を順に受け取り、ステップに変換する
+// A/B の位相を順に受け取り、ステップに変換する
 //
 // デテント位相に入った時点で、前回のデテントから進んだ遷移数を見て判定する
 // 判定点がデテントに固定されるので、無効遷移や半クリック位置での起動があっても次のデテントでずれが直る
 type Decoder struct {
 	detent Phase
 	last   Phase
-	// pending 前回のデテントから進んだ遷移数（向き付き）
+	// 前回のデテントから進んだ遷移数（向き付き）
 	pending int
 }
 
-// NewDecoder デテント位置での位相 detent と現在の位相 current から Decoder を返す
+// デテント位置での位相 detent と現在の位相 current から Decoder を返す
 func NewDecoder(detent, current Phase) *Decoder {
 	return &Decoder{detent: detent, last: current}
 }
 
-// Update 現在の位相を受け取り、デテントに入って 1 ステップ進んでいたらその向きを、それ以外は None を返す
+// 現在の位相を受け取り、デテントに入って 1 ステップ進んでいたらその向きを、それ以外は None を返す
 //
 // 遷移を取りこぼさないよう、A/B が変わる間隔より短い周期で呼ぶこと
 func (d *Decoder) Update(current Phase) Step {

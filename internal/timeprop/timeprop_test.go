@@ -7,16 +7,16 @@ import (
 
 const (
 	testPeriod = 2 * time.Second
-	// testStep On を呼ぶ間隔（testPeriod を割り切れる値にして、ON 時間をちょうどで比べられるようにする）
+	// On を呼ぶ間隔（testPeriod を割り切れる値にして、ON 時間をちょうどで比べられるようにする）
 	testStep = 10 * time.Millisecond
 )
 
-// base テストの時刻の起点（値に意味はない）
+// テストの時刻の起点（値に意味はない）
 func base() time.Time {
 	return time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC)
 }
 
-// newTestController testPeriod の Controller を出力率 duty で返す
+// testPeriod の Controller を出力率 duty で返す
 func newTestController(t *testing.T, duty Permille) *Controller {
 	t.Helper()
 
@@ -28,7 +28,7 @@ func newTestController(t *testing.T, duty Permille) *Controller {
 	return c
 }
 
-// onDuration start から testStep ごとに On を呼び、span の間に ON だった時間の合計を返す
+// start から testStep ごとに On を呼び、span の間に ON だった時間の合計を返す
 func onDuration(c *Controller, start time.Time, span time.Duration) time.Duration {
 	var total time.Duration
 	for at := time.Duration(0); at < span; at += testStep {

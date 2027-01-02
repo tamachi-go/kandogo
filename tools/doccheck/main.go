@@ -1,7 +1,8 @@
 // Doccheck docs/conventions.md のコメントと文章の書き方の規約のうち、機械的に見られるものを確かめる
 //
 // golangci-lint の godot は文末に「.」を求める逆の規約なので無効にしてあり、代わりにこれで見る
-//   - doc コメントの最初の行は識別子名から書き始め、空白 1 つのあとに説明を続ける（助詞や「、」「:」を挟まない）
+//   - doc コメントを、宣言する識別子の名前から書き始めない
+//   - package の doc だけは「Package foo」（package main はコマンド名）と空白 1 つで始め、助詞や「、」「:」を挟まずに説明を続ける
 //   - コメントに `。` `．` を使わない（行末も途中も）、行末に「.」を付けない
 //   - 数字と ℃ の間に空白を入れない
 //
@@ -23,7 +24,7 @@ import (
 	"strings"
 )
 
-// errViolations 違反が見つかった（内容は出力済み）
+// 違反が見つかった（内容は出力済み）
 var errViolations = errors.New("comment convention violations found")
 
 func main() {
@@ -59,7 +60,7 @@ func run(dirs []string, out io.Writer) error {
 	return nil
 }
 
-// checkDir dir 以下の .go と .md のファイルをすべて確かめる
+// dir 以下の .go と .md のファイルをすべて確かめる
 func checkDir(dir string) ([]issue, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
@@ -99,10 +100,10 @@ func checkDir(dir string) ([]issue, error) {
 	return issues, nil
 }
 
-// skillsDir 隠しディレクトリのうち、中の SKILL.md だけを見るディレクトリ
+// 隠しディレクトリのうち、中の SKILL.md だけを見るディレクトリ
 const skillsDir = ".claude/skills"
 
-// sourceFiles fsys の中の .go と .md のファイル
+// fsys の中の .go と .md のファイル
 //
 // 隠しディレクトリ・build・testdata・vendor・node_modules は見ない
 // ただし .claude/skills の下の SKILL.md は docs と同じ文章なので見る（.claude のほかのものは見ない）
@@ -128,7 +129,7 @@ func sourceFiles(fsys fs.FS) ([]string, error) {
 	return names, nil
 }
 
-// skipDir name は fsys の中のパス、base はその最後の要素
+// name は fsys の中のパス、base はその最後の要素
 func skipDir(name, base string) bool {
 	switch {
 	case name == ".claude" || name == skillsDir:

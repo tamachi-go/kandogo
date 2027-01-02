@@ -12,20 +12,20 @@ import (
 )
 
 const (
-	// pwmFrequency 点滅して見えない程度に高くする（Hz）
+	// PWM の周波数（Hz）で、点滅して見えない程度に高くする
 	pwmFrequency = 1000
-	// pwmPeriod PWM の周期（ns）
+	// PWM の周期（ns）
 	pwmPeriod = uint64(time.Second / pwmFrequency)
 
 	blinkCount    = 5
 	blinkInterval = 500 * time.Millisecond
 
-	// fadeSteps 消灯から全灯までを何段階で変えるか
+	// 消灯から全灯までを何段階で変えるか
 	fadeSteps uint32 = 100
-	// fadeStepInterval 1段階ごとの間隔（片道 fadeSteps × fadeStepInterval = 2秒）
+	// 1段階ごとの間隔（片道 fadeSteps × fadeStepInterval = 2秒）
 	fadeStepInterval = 20 * time.Millisecond
 
-	// haltReportInterval 止まったあとに設定の誤りを出し直す間隔
+	// 止まったあとに設定の誤りを出し直す間隔
 	haltReportInterval = 2 * time.Second
 )
 
@@ -39,7 +39,7 @@ func main() {
 	if err != nil {
 		halt(err)
 	}
-	// setLevel 明るさを 0（消灯）から fadeSteps（全灯）の段階で設定する
+	// 明るさを 0（消灯）から fadeSteps（全灯）の段階で設定する
 	setLevel := func(level uint32) {
 		pwm.Set(channel, pwm.Top()*level/fadeSteps)
 	}
@@ -69,7 +69,7 @@ func main() {
 	}
 }
 
-// halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
+// シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 func halt(err error) {
 	for {
 		println("pwm config error (fix board.LEDPin / pwmFrequency in the code, not the wiring):", err.Error())

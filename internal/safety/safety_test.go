@@ -13,31 +13,31 @@ import (
 )
 
 const (
-	// testStep Update を呼ぶ間隔（cmd/kandogo の測る間隔と同じ）
+	// Update を呼ぶ間隔（cmd/kandogo の測る間隔と同じ）
 	testStep = time.Second
-	// roomTemp 加熱前の水温・酒温
+	// 加熱前の水温・酒温
 	roomTemp = 20 * temperature.Degree
-	// lowDuty stallMinDuty 未満の出力率（目標付近で絞っているとき）
+	// stallMinDuty 未満の出力率（目標付近で絞っているとき）
 	lowDuty = stallMinDuty - 1
-	// fieldPartialDuty 熱燗で水温の目標の近くに出ていた出力率（実測）
+	// 熱燗で水温の目標の近くに出ていた出力率（実測）
 	fieldPartialDuty timeprop.Permille = 819
-	// ditherBelowFull Full の少し下で揺れているときの出力率（stallMinDuty 以上）
+	// Full の少し下で揺れているときの出力率（stallMinDuty 以上）
 	ditherBelowFull timeprop.Permille = 960
 )
 
 var errRead = errors.New("crc mismatch")
 
-// base テストの時刻の起点（値に意味はない）
+// テストの時刻の起点（値に意味はない）
 func base() time.Time {
 	return time.Date(2026, time.November, 19, 0, 0, 0, 0, time.UTC)
 }
 
-// constant いつでも t を返す水温
+// いつでも t を返す水温
 func constant(t temperature.MilliCelsius) func(time.Duration) temperature.MilliCelsius {
 	return func(time.Duration) temperature.MilliCelsius { return t }
 }
 
-// ramp roomTemp から span ごとに rise ずつ一定の速さで上がる水温
+// roomTemp から span ごとに rise ずつ一定の速さで上がる水温
 //
 // int32 に収まらないほど上がったら上限に張り付かせる（テストではそこまで動かさない）
 func ramp(rise temperature.MilliCelsius, span time.Duration) func(time.Duration) temperature.MilliCelsius {
@@ -54,7 +54,7 @@ func valid(t temperature.MilliCelsius) thermometer.Result {
 	return thermometer.Result{Temp: t}
 }
 
-// measured 時刻 now に水温 water・酒温 roomTemp を測り終えた Input
+// 時刻 now に水温 water・酒温 roomTemp を測り終えた Input
 func measured(now time.Time, phase Phase, duty timeprop.Permille, water temperature.MilliCelsius) Input {
 	return Input{Now: now, Phase: phase, Duty: duty, Measured: true, Water: valid(water), Sake: valid(roomTemp)}
 }
@@ -65,7 +65,7 @@ func run(m *Monitor, start time.Time, span time.Duration, phase Phase, duty time
 	return runDuty(m, start, span, phase, func(time.Duration) timeprop.Permille { return duty }, water)
 }
 
-// runDuty start から testStep ごとに span ちょうどまで（両端を含む）Update を呼び、最後の Status を返す
+// start から testStep ごとに span ちょうどまで（両端を含む）Update を呼び、最後の Status を返す
 //
 // 出力率と水温は start からの経過時間を duty と water に渡して決め、酒温は roomTemp にする
 func runDuty(m *Monitor, start time.Time, span time.Duration, phase Phase,
@@ -110,18 +110,18 @@ func TestReadFailures(t *testing.T) {
 	t.Parallel()
 
 	failed := thermometer.Result{Err: errRead}
-	// jumped roomTemp から maxStep を超えて跳んだ値（DS18B20 の電源投入時の 85℃ など）
+	// roomTemp から maxStep を超えて跳んだ値（DS18B20 の電源投入時の 85℃ など）
 	jumped := valid(roomTemp + maxStep + 1)
-	// edge roomTemp からちょうど maxStep 離れた値（跳びとはみなさない）
+	// roomTemp からちょうど maxStep 離れた値（跳びとはみなさない）
 	edge := valid(roomTemp + maxStep)
 	tests := []struct {
 		name  string
 		phase Phase
-		// water / sake 正常に 1 回読んだあとに続く読み取り
+		// 正常に 1 回読んだあとに続く水温と酒温の読み取り
 		water []thermometer.Result
 		sake  []thermometer.Result
 		want  Reason
-		// wantAllowed 最後の Update で ON にしてよいか
+		// 最後の Update で ON にしてよいか
 		wantAllowed bool
 	}{
 		{
@@ -300,7 +300,7 @@ func TestNoReadingYet(t *testing.T) {
 	tests := []struct {
 		name  string
 		phase Phase
-		// silence 最初の Update から測り終えないまま経った時間
+		// 最初の Update から測り終えないまま経った時間
 		silence     time.Duration
 		want        Reason
 		wantAllowed bool
@@ -359,7 +359,7 @@ func TestRisingTooFast(t *testing.T) {
 		name  string
 		phase Phase
 		duty  timeprop.Permille
-		// perMinute 1 分あたりの水温の上昇
+		// 1 分あたりの水温の上昇
 		perMinute temperature.MilliCelsius
 		span      time.Duration
 		want      Reason
@@ -432,7 +432,7 @@ func TestNotRising(t *testing.T) {
 		name  string
 		phase Phase
 		duty  timeprop.Permille
-		// rise stallWindow の間の水温の上昇
+		// stallWindow の間の水温の上昇
 		rise temperature.MilliCelsius
 		span time.Duration
 		want Reason
@@ -479,7 +479,7 @@ func TestNotRising(t *testing.T) {
 	}
 }
 
-// TestNotRisingStartsFromFirstReading 「上がらない」の基準を、まだ読めていない水温（ゼロ値の 0℃）ではなく最初に読めた水温から取る
+// 「上がらない」の基準を、まだ読めていない水温（ゼロ値の 0℃）ではなく最初に読めた水温から取る
 //
 // 呼び出し側が Input.Duty の約束（前のループで実際に出した出力を渡す）を破り、読めないうちに高い出力を渡したときの守り
 // loop は水温が使えるときしか出力を出さないので、loop からは届かない
@@ -489,7 +489,7 @@ func TestNotRisingStartsFromFirstReading(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// unread 加熱を始めてから最初に読めるまでの時間
+		// 加熱を始めてから最初に読めるまでの時間
 		unread time.Duration
 	}{
 		{name: "first reading after one step", unread: testStep},
@@ -517,7 +517,7 @@ func TestNotRisingMeasuredRates(t *testing.T) {
 	tests := []struct {
 		name string
 		duty timeprop.Permille
-		// rise per の間の水温の上昇（実機の実測）
+		// per の間の水温の上昇（実機の実測）
 		rise temperature.MilliCelsius
 		per  time.Duration
 		want Reason
@@ -568,7 +568,7 @@ func TestNotRisingAfterHeaterBreaks(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// flat 正常に上がったあとで止まっている時間
+		// 正常に上がったあとで止まっている時間
 		flat time.Duration
 		want Reason
 	}{
@@ -637,7 +637,7 @@ func TestClockJumps(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// jump 加熱を before だけ続けたあとに時刻をずらす量
+		// 加熱を before だけ続けたあとに時刻をずらす量
 		jump   time.Duration
 		before time.Duration
 		after  time.Duration
@@ -677,7 +677,7 @@ func TestLatch(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// later 止めたあとに渡す、正常な状態に戻った入力の時刻のずれ
+		// 止めたあとに渡す、正常な状態に戻った入力の時刻のずれ
 		later time.Duration
 	}{
 		{name: "normal input later", later: time.Minute},
@@ -737,7 +737,7 @@ func TestHeatAllowed(t *testing.T) {
 func TestNotRisingWithDutyDips(t *testing.T) {
 	t.Parallel()
 
-	// pushedBefore 最初に全開で加熱する時間
+	// 最初に全開で加熱する時間
 	const pushedBefore = 4 * time.Minute
 	tests := []struct {
 		name string
@@ -781,7 +781,7 @@ func TestNotRisingWithDutyDips(t *testing.T) {
 	}
 }
 
-// dipFor 全開で始め、from を過ぎてから length の間だけ lowDuty に下げる出力率
+// 全開で始め、from を過ぎてから length の間だけ lowDuty に下げる出力率
 func dipFor(from, length time.Duration) func(time.Duration) timeprop.Permille {
 	return func(at time.Duration) timeprop.Permille {
 		if at > from && at <= from+length {
@@ -856,16 +856,16 @@ func TestHotWaterBeforeHeating(t *testing.T) {
 func TestHugeClockJump(t *testing.T) {
 	t.Parallel()
 
-	// farYears time.Duration で表せないほど先までの年数（now.Sub が最大値で頭打ちになる）
+	// time.Duration で表せないほど先までの年数（now.Sub が最大値で頭打ちになる）
 	const farYears = 300
 	tests := []struct {
 		name  string
 		phase Phase
-		// measuredBefore 飛ぶ前に測り終えていたか
+		// 飛ぶ前に測り終えていたか
 		measuredBefore bool
-		// jumps 時刻が farYears 年先へ飛ぶ回数（足し続けると溢れる）
+		// 時刻が farYears 年先へ飛ぶ回数（足し続けると溢れる）
 		jumps int
-		// last 最後の Update の段階（測り終えていない）
+		// 最後の Update の段階（測り終えていない）
 		last Phase
 		want Reason
 	}{
@@ -921,21 +921,21 @@ func TestHugeClockJumpWithReadings(t *testing.T) {
 	}
 }
 
-// TestElapsedCapped 時刻が大きく飛んだ Update で、数える経過時間がそれぞれの上限で頭打ちになるか
+// 時刻が大きく飛んだ Update で、数える経過時間がそれぞれの上限で頭打ちになるか
 //
 // 溢れは maxElapsedPerUpdate と各所の min の二重で防いでいて、片方を外しても止める判定は変わらないので、数えた値を直接見る
 func TestElapsedCapped(t *testing.T) {
 	t.Parallel()
 
-	// farYears time.Duration で表せないほど先までの年数（now.Sub が最大値で頭打ちになる）
+	// time.Duration で表せないほど先までの年数（now.Sub が最大値で頭打ちになる）
 	const farYears = 300
 	tests := []struct {
 		name  string
 		phase Phase
-		// measured 飛んだ Update でも測り終えているか
+		// 飛んだ Update でも測り終えているか
 		measured bool
 		jumps    int
-		// wantUptime 戻らない経過時間（飛ぶたびに、判定に使ういちばん長い時間 maxHoldingTotal だけ進む）
+		// 戻らない経過時間（飛ぶたびに、判定に使ういちばん長い時間 maxHoldingTotal だけ進む）
 		wantUptime  time.Duration
 		wantHeating time.Duration
 		wantHolding time.Duration
@@ -983,11 +983,11 @@ func TestElapsedCapped(t *testing.T) {
 	}
 }
 
-// TestLongIdleWithoutReadings 読めないまま Idle で長く置かれ、maxElapsedPerUpdate で頭打ちにした経過時間でも足し続ければ溢れるほどたってから加熱しても、センサー異常で止まるか
+// 読めないまま Idle で長く置かれ、maxElapsedPerUpdate で頭打ちにした経過時間でも足し続ければ溢れるほどたってから加熱しても、センサー異常で止まるか
 func TestLongIdleWithoutReadings(t *testing.T) {
 	t.Parallel()
 
-	// overflowUpdates maxElapsedPerUpdate ずつ足して int64 を超える回数（sinceOK の min がないと負に回り込む）
+	// maxElapsedPerUpdate ずつ足して int64 を超える回数（sinceOK の min がないと負に回り込む）
 	overflowUpdates := int(math.MaxInt64/int64(maxElapsedPerUpdate)) + 1
 	tests := []struct {
 		name string
@@ -1022,7 +1022,7 @@ func TestResetWhileHeating(t *testing.T) {
 	// Reset は Idle に戻してから呼ぶ前提で、加熱中に呼ぶと加熱時間を最初から数え直す
 	tests := []struct {
 		name string
-		// after Reset のあとに加熱を続ける時間
+		// Reset のあとに加熱を続ける時間
 		after time.Duration
 		want  Reason
 	}{
@@ -1112,7 +1112,7 @@ func TestHoldingTimeout(t *testing.T) {
 		want        Reason
 		wantLeft    time.Duration
 		wantWarning bool
-		// wantExtend Status.CanExtend
+		// Status.CanExtend の期待値
 		wantExtend bool
 	}{
 		{name: "start", span: 0, want: None, wantLeft: maxHoldingTime, wantExtend: true},
@@ -1158,19 +1158,19 @@ func TestHoldingNotReportedWhileHeating(t *testing.T) {
 func TestExtendHolding(t *testing.T) {
 	t.Parallel()
 
-	// before 延長する前に保温した時間
+	// 延長する前に保温した時間
 	const before = time.Hour
 	tests := []struct {
 		name    string
 		extends int
-		// wantExtended 最後の ExtendHolding の結果
+		// 最後の ExtendHolding の結果
 		wantExtended bool
-		// total 保温した時間の合計（延長しても経過時間は数え直さない）
+		// 保温した時間の合計（延長しても経過時間は数え直さない）
 		total       time.Duration
 		want        Reason
 		wantLeft    time.Duration
 		wantWarning bool
-		// wantExtend Status.CanExtend
+		// Status.CanExtend の期待値
 		wantExtend bool
 	}{
 		{
@@ -1221,7 +1221,7 @@ func TestExtendHoldingIgnored(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// prepare ExtendHolding を呼ぶ前の状態にする
+		// ExtendHolding を呼ぶ前の状態にする
 		prepare func(m *Monitor)
 	}{
 		{name: "before any update", prepare: func(*Monitor) {}},
@@ -1299,7 +1299,7 @@ func TestUnknownPhase(t *testing.T) {
 	}
 }
 
-// allCauses judge の順に並べた、None 以外の止める理由
+// judge の順に並べた、None 以外の止める理由
 func allCauses() []Reason {
 	return []Reason{
 		WaterSensorFault, SakeSensorFault, WaterTooHot, RisingTooFast,
@@ -1307,7 +1307,7 @@ func allCauses() []Reason {
 	}
 }
 
-// cause m を r の理由が成り立つ状態にし、judge に渡す stalled を返す
+// m を r の理由が成り立つ状態にし、judge に渡す stalled を返す
 //
 // 「上昇が急すぎる」と「上がらない」、加熱と保温の時間の超過のように Update では同時に起こせない組み合わせもあるので、状態を直接作る
 func cause(t *testing.T, m *Monitor, r Reason) bool {
@@ -1396,7 +1396,7 @@ func TestJudgePriority(t *testing.T) {
 	}
 }
 
-// TestWaterFaultOverWaterTooHotThroughUpdate 水温が上限を超えたまま読めなくなったら、Update でもセンサー異常を返す
+// 水温が上限を超えたまま読めなくなったら、Update でもセンサー異常を返す
 func TestWaterFaultOverWaterTooHotThroughUpdate(t *testing.T) {
 	t.Parallel()
 

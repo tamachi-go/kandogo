@@ -9,25 +9,25 @@ import (
 )
 
 const (
-	// measureInterval 酒温を測る間隔（cmd/kandogo と同じ 1 秒）
+	// 酒温を測る間隔（cmd/kandogo と同じ 1 秒）
 	measureInterval = time.Second
 	atsukan         = 50 * temperature.Degree
 	jokan           = 45 * temperature.Degree
 	startSake       = 40 * temperature.Degree
-	// steadyRise 1 秒ごとの上がり方（0.6℃/分）
+	// 1 秒ごとの上がり方（0.6℃/分）
 	steadyRise = 10 * temperature.MilliCelsius(1)
-	// waterAbove ヒーターで温め続けているときの、酒温に対する水温の差
+	// ヒーターで温め続けているときの、酒温に対する水温の差
 	waterAbove = 3 * temperature.Degree
-	// settled 一定の上がり方で、見込みを出し始める加熱からの時間（minSpan で初めて見積もれ、minStreak 回続いたとき）
+	// 一定の上がり方で、見込みを出し始める加熱からの時間（minSpan で初めて見積もれ、minStreak 回続いたとき）
 	settled = minSpan + (minStreak-1)*sampleInterval
 )
 
-// base テストの時刻の起点（値に意味はない）
+// テストの時刻の起点（値に意味はない）
 func base() time.Time {
 	return time.Date(2026, time.December, 5, 0, 0, 0, 0, time.UTC)
 }
 
-// run 加熱を始めてから from 以上 until 未満の間、測る間隔ごとに目標 target と sakeAt の酒温、waterAt の水温を渡す
+// 加熱を始めてから from 以上 until 未満の間、測る間隔ごとに目標 target と sakeAt の酒温、waterAt の水温を渡す
 //
 // waterAt が nil なら、水温は酒温より waterAbove だけ高いまま一緒に上がる（ヒーターで温め続けている）
 type run struct {
@@ -37,7 +37,7 @@ type run struct {
 	waterAt     func(elapsed time.Duration) temperature.MilliCelsius
 }
 
-// add r の時刻 elapsed の温度を e に渡す
+// r の時刻 elapsed の温度を e に渡す
 func (r run) add(e *Estimator, elapsed time.Duration) {
 	sake := r.sakeAt(elapsed)
 	water := sake + waterAbove
@@ -47,7 +47,7 @@ func (r run) add(e *Estimator, elapsed time.Duration) {
 	e.Add(base().Add(elapsed), r.target, sake, water)
 }
 
-// addSteady 加熱を始めてから until まで（until を含む）、目標 atsukan に向けて steadyRise で上がる温度を e に渡す
+// 加熱を始めてから until まで（until を含む）、目標 atsukan に向けて steadyRise で上がる温度を e に渡す
 func addSteady(e *Estimator, until time.Duration) {
 	r := run{target: atsukan, sakeAt: linear(startSake, steadyRise)}
 	for elapsed := time.Duration(0); elapsed <= until; elapsed += measureInterval {
@@ -55,19 +55,19 @@ func addSteady(e *Estimator, until time.Duration) {
 	}
 }
 
-// seconds d の秒数を、温度に掛けられるよう MilliCelsius の型で返す（int32 に収まらない値は端に寄せる）
+// d の秒数を、温度に掛けられるよう MilliCelsius の型で返す（int32 に収まらない値は端に寄せる）
 func seconds(d time.Duration) temperature.MilliCelsius {
 	return temperature.MilliCelsius(min(max(int64(d/time.Second), math.MinInt32), math.MaxInt32))
 }
 
-// linear 加熱を始めたときに from で、1 秒ごとに perSecond ずつ変わる酒温
+// 加熱を始めたときに from で、1 秒ごとに perSecond ずつ変わる酒温
 func linear(from, perSecond temperature.MilliCelsius) func(time.Duration) temperature.MilliCelsius {
 	return func(elapsed time.Duration) temperature.MilliCelsius {
 		return from + perSecond*seconds(elapsed)
 	}
 }
 
-// delayed after までは from のままで、そのあと 1 秒ごとに perSecond ずつ上がる酒温（加熱を始めた直後の遅れ）
+// after までは from のままで、そのあと 1 秒ごとに perSecond ずつ上がる酒温（加熱を始めた直後の遅れ）
 func delayed(
 	from, perSecond temperature.MilliCelsius, after time.Duration,
 ) func(time.Duration) temperature.MilliCelsius {
@@ -367,7 +367,7 @@ func TestSettle(t *testing.T) {
 	}
 }
 
-// TestEstimatorHysteresis 一定の上がり方で settled まで記録し、出している見込みを shown にしたあと、
+// 一定の上がり方で settled まで記録し、出している見込みを shown にしたあと、
 // 加熱を始めてから addAt の温度を渡したときに出す見込みを確かめる
 func TestEstimatorHysteresis(t *testing.T) {
 	t.Parallel()
@@ -404,7 +404,7 @@ func TestEstimatorHysteresis(t *testing.T) {
 	}
 }
 
-// TestEstimatorEstimate 見込みを出すかを決める前の見積もり（maxLeft の境目と届かないとき）を確かめる
+// 見込みを出すかを決める前の見積もり（maxLeft の境目と届かないとき）を確かめる
 func TestEstimatorEstimate(t *testing.T) {
 	t.Parallel()
 
@@ -442,7 +442,7 @@ func TestEstimatorEstimate(t *testing.T) {
 	}
 }
 
-// TestEstimatorConfirm 見積もれた回を数え、minStreak 回続いたときだけ出すことを確かめる
+// 見積もれた回を数え、minStreak 回続いたときだけ出すことを確かめる
 func TestEstimatorConfirm(t *testing.T) {
 	t.Parallel()
 
@@ -480,15 +480,15 @@ func TestEstimatorConfirm(t *testing.T) {
 	}
 }
 
-// TestEstimatorStreak 一定の上がり方で、見込みを出し始めるまでと、記録が古くなったあとに数え直すことを確かめる
+// 一定の上がり方で、見込みを出し始めるまでと、記録が古くなったあとに数え直すことを確かめる
 func TestEstimatorStreak(t *testing.T) {
 	t.Parallel()
 
-	// resumed 最後の記録から staleAfter より長くあけて、記録し直し始める時間
+	// 最後の記録から staleAfter より長くあけて、記録し直し始める時間
 	resumed := settled + 3*sampleInterval
 	tests := []struct {
 		name string
-		// runs 一定の上がり方で記録する、加熱を始めてからの時間（from 以上 until 以下）
+		// 一定の上がり方で記録する、加熱を始めてからの時間（from 以上 until 以下）
 		runs      [][2]time.Duration
 		wantKnown bool
 	}{

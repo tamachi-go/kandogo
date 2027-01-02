@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// lineKind Markdown の行の種類（段落の中の改行を見分けるのに使う）
+// Markdown の行の種類（段落の中の改行を見分けるのに使う）
 type lineKind int
 
 const (
@@ -18,23 +18,23 @@ const (
 	kindBlock // それ以外のブロック（見出し・表・HTML・区切り線・リンクの参照の定義・@ の行・引用・コードブロックの囲み）
 )
 
-// minFence コードブロックの囲みになる ` か ~ の最少の数
+// コードブロックの囲みになる ` か ~ の最少の数
 const minFence = 3
 
-// frontMatterFence フロントマターを囲む行
+// フロントマターを囲む行
 const frontMatterFence = "---"
 
-// hardBreakSpaces Markdown の強制改行になる行末の空白の数
+// Markdown の強制改行になる行末の空白の数
 const hardBreakSpaces = 2
 
 var (
-	// period 文章とコメントで使わない句点と全角のピリオド（インラインコードの中は記号として書いたものなので、取り除いてから見る）
+	// 文章とコメントで使わない句点と全角のピリオド（インラインコードの中は記号として書いたものなので、取り除いてから見る）
 	period = regexp.MustCompile(`[。．]`)
-	// htmlComment 1 行の HTML コメント
+	// 1 行の HTML コメント
 	htmlComment = regexp.MustCompile(`<!--.*?-->`)
-	// lineBreakTag 行末の <br>（<br/> や <br /> も、大文字小文字を問わず）
+	// 行末の <br>（<br/> や <br /> も、大文字小文字を問わず）
 	lineBreakTag = regexp.MustCompile(`(?i)<br\s*/?>$`)
-	// blockStart 段落を続けない行（見出し・表・HTML・区切り線と見出しの下線・リンクの参照の定義・CLAUDE.md のインポート・引用）
+	// 段落を続けない行（見出し・表・HTML・区切り線と見出しの下線・リンクの参照の定義・CLAUDE.md のインポート・引用）
 	blockStart = regexp.MustCompile(`^(` + strings.Join([]string{
 		`\s{0,3}#{1,6}(\s|$)`, // 見出し
 		`\s*\|`,               // 表
@@ -44,11 +44,11 @@ var (
 		`\s*@`,                                                 // CLAUDE.md のインポート
 		`\s*>`,                                                 // 引用
 	}, "|") + `)`)
-	// listStart 箇条書きの開始
+	// 箇条書きの開始
 	listStart = regexp.MustCompile(`^\s*([-*+]|[0-9]+[.)])(\s|$)`)
 )
 
-// checkMarkdown Markdown の文章の書き方を見る
+// Markdown の文章の書き方を見る
 //
 // コードブロック（``` や ~~~ で囲んだ部分）の中は見ない
 // 先頭のフロントマター（SKILL.md の --- で囲んだ YAML）は、句点だけを見る
@@ -95,15 +95,15 @@ func checkMarkdown(filename string, src []byte) []issue {
 	return issues
 }
 
-// msgMarkdownPeriod Markdown で `。` `．` を見つけたときの知らせ（%q に見つけた記号が入る）
+// Markdown で `。` `．` を見つけたときの知らせ（%q に見つけた記号が入る）
 const msgMarkdownPeriod = "do not use %q; end the sentence with a line break (write the symbol as inline code)"
 
-// periodIn 行の中の `。` か `．`（インラインコードと HTML コメントの中を除く、なければ空）
+// 行の中の `。` か `．`（インラインコードと HTML コメントの中を除く、なければ空）
 func periodIn(line string) string {
 	return period.FindString(htmlComment.ReplaceAllString(stripInlineCode(line), ""))
 }
 
-// frontMatterLen 先頭のフロントマター（--- で囲んだ部分）の行数（なければ 0、閉じなければ残りすべて）
+// 先頭のフロントマター（--- で囲んだ部分）の行数（なければ 0、閉じなければ残りすべて）
 func frontMatterLen(lines []string) int {
 	if len(lines) == 0 || lines[0] != frontMatterFence {
 		return 0
@@ -130,7 +130,7 @@ func classify(line string) lineKind {
 	return kindText
 }
 
-// lineBreakProblem 段落の中で次の行に続く行が <br> で終わっていなければ、その理由を返す
+// 段落の中で次の行に続く行が <br> で終わっていなければ、その理由を返す
 func lineBreakProblem(line string) string {
 	t := strings.TrimRight(line, " \t")
 	switch {
@@ -145,7 +145,7 @@ func lineBreakProblem(line string) string {
 	return "line inside a paragraph should end with <br> (or separate paragraphs with a blank line)"
 }
 
-// stripInlineCode インラインコード（同じ数の ` で囲んだ部分）を取り除く
+// インラインコード（同じ数の ` で囲んだ部分）を取り除く
 func stripInlineCode(line string) string {
 	var b strings.Builder
 	for {
@@ -169,7 +169,7 @@ func stripInlineCode(line string) string {
 	}
 }
 
-// closingTicks s の中で、ちょうど n 個並んだ ` の位置（なければ -1）
+// s の中で、ちょうど n 個並んだ ` の位置（なければ -1）
 func closingTicks(s string, n int) int {
 	for i := 0; i < len(s); {
 		if s[i] != '`' {
@@ -190,7 +190,7 @@ func closingTicks(s string, n int) int {
 	return -1
 }
 
-// codeLine 行がコードブロックの囲みか中なら true（fence に開いている囲みの記号を持つ）
+// 行がコードブロックの囲みか中なら true（fence に開いている囲みの記号を持つ）
 func codeLine(fence *string, line string) bool {
 	marker, ok := fenceMarker(line)
 	switch {
@@ -205,7 +205,7 @@ func codeLine(fence *string, line string) bool {
 	return true
 }
 
-// fenceMarker 行がコードブロックの囲み（minFence 個以上の ` か ~）で始まっていれば、その記号を返す
+// 行がコードブロックの囲み（minFence 個以上の ` か ~）で始まっていれば、その記号を返す
 func fenceMarker(line string) (string, bool) {
 	t := strings.TrimLeft(line, " \t")
 	for _, c := range []string{"`", "~"} {

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	// expectedSensors 水温と酒温
+	// つないであるはずのセンサーの数（水温と酒温）
 	expectedSensors = 2
 	readInterval    = time.Second
 )

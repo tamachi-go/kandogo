@@ -8,24 +8,24 @@ import (
 )
 
 const (
-	// ledFrequency 点滅して見えない程度に高くする（Hz）
+	// LED の PWM の周波数（Hz）で、点滅して見えない程度に高くする
 	ledFrequency = 1000
-	// ledPeriod LED の PWM の周期（ns）
+	// LED の PWM の周期（ns）
 	ledPeriod = uint64(time.Second / ledFrequency)
-	// ledBrightnessPercent 点灯するときの明るさ（デューティ、%）
+	// 点灯するときの明るさ（デューティ、%）
 	//
 	// 330Ω 直列で全灯だと眩しいので下げている（実機を見て調整する）
 	ledBrightnessPercent = 30
 	percent              = 100
 )
 
-// light 目標到達を知らせるエンコーダー内蔵の LED（notify.Light）
+// 目標到達を知らせるエンコーダー内蔵の LED（notify.Light）
 type light struct {
 	pwm     board.PWM
 	channel uint8
 }
 
-// newLight pwm のスライスで pin の LED を消灯した状態で返す
+// pwm のスライスで pin の LED を消灯した状態で返す
 func newLight(pwm board.PWM, pin machine.Pin) light {
 	if err := pwm.Configure(machine.PWMConfig{Period: ledPeriod}); err != nil {
 		halt("led pwm", err)
@@ -39,12 +39,12 @@ func newLight(pwm board.PWM, pin machine.Pin) light {
 	return l
 }
 
-// On ledBrightnessPercent の明るさで点ける
+// LED を ledBrightnessPercent の明るさで点ける
 func (l light) On() {
 	l.pwm.Set(l.channel, l.pwm.Top()*ledBrightnessPercent/percent)
 }
 
-// Off 消す
+// LED を消す
 func (l light) Off() {
 	l.pwm.Set(l.channel, 0)
 }

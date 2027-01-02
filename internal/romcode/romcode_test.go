@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// sensor CRC の合った DS18B20 の ROM コード
+// CRC の合った DS18B20 の ROM コード
 func sensor() Code {
 	return Code{0x28, 0xFF, 0x64, 0x1E, 0x8F, 0x16, 0x03, 0xF2}
 }

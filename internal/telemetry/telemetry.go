@@ -16,60 +16,60 @@ import (
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
-// Marker 状態の行の level の次に置くキーと値（slog などの logfmt に合わせ、行の種類を msg に入れる）
+// 状態の行の level の次に置くキーと値（slog などの logfmt に合わせ、行の種類を msg に入れる）
 const Marker = "msg=state"
 
 const (
-	// lineCapacity 止めた理由まで入った長めの行が収まる長さ（超えても Builder が伸ばす）
+	// 止めた理由まで入った長めの行が収まる長さ（超えても Builder が伸ばす）
 	lineCapacity = 128
-	// mustQuote 値にあれば " で囲む文字（囲まないと区切りと見分けられない）
+	// 値にあれば " で囲む文字（囲まないと区切りと見分けられない）
 	// 制御文字は needsQuote で別に見る
 	mustQuote = " =\""
-	// unicodeEscape / hexDigits / nibbleBits / nibbleMask 制御文字を \u00XX と書くのに使う
+	// 制御文字を \u00XX と書くのに使う定数
 	unicodeEscape = `\u00`
 	hexDigits     = "0123456789abcdef"
 	nibbleBits    = 4
 	nibbleMask    = 0xf
-	// levelKey / levelInfo / levelWarn 行の重大度（slog などに合わせた名前で、OTel の severity に割り当てられる）
+	// 行の重大度のキーと値（slog などに合わせた名前で、OTel の severity に割り当てられる）
 	//
 	// safety が止めているときだけ levelWarn にする
 	levelKey  = "level="
 	levelInfo = "info"
 	levelWarn = "warn"
-	// readError 温度が読めなかったときの値
+	// 温度が読めなかったときの値
 	readError = "err"
-	// uptimeStep 経過時間を出す刻み（0.1 秒）
+	// 経過時間を出す刻み（0.1 秒）
 	uptimeStep = 100 * time.Millisecond
-	// stepsPerSecond 1 秒あたりの uptimeStep の数
+	// 1 秒あたりの uptimeStep の数
 	stepsPerSecond = int64(time.Second / uptimeStep)
-	// gateOn / gateOff ゲートの状態の値（グラフにそのまま描けるよう数字にする）
+	// ゲートの状態の値（グラフにそのまま描けるよう数字にする）
 	gateOn  = "1"
 	gateOff = "0"
 	decimal = 10
 )
 
-// Record 温度を測ったときの状態 1 回分
+// 温度を測ったときの状態 1 回分
 type Record struct {
-	// Uptime 起動してからの時間
+	// 起動してからの時間
 	Uptime time.Duration
 	State  ui.State
-	// Target 選んでいるプリセットの目標の酒温
+	// 選んでいるプリセットの目標の酒温
 	Target temperature.MilliCelsius
-	// Water / Sake プローブが返したそのままの読み取り（safety が除く跳んだ値も含む）
+	// 水温と酒温のプローブが返したそのままの読み取り（safety が除く跳んだ値も含む）
 	Water thermometer.Result
 	Sake  thermometer.Result
-	// WaterSetpoint bath が狙っている水温の目標（Aiming が false なら water_target を出さない）
+	// bath が狙っている水温の目標（Aiming が false なら water_target を出さない）
 	WaterSetpoint temperature.MilliCelsius
 	Aiming        bool
-	// Duty ゲートを動かしている出力率
+	// ゲートを動かしている出力率
 	Duty timeprop.Permille
-	// On ゲートが High（ヒーター ON）か
+	// ゲートが High（ヒーター ON）か
 	On bool
-	// Stop safety が止めた理由（None なら stop を出さない）
+	// safety が止めた理由（None なら stop を出さない）
 	Stop safety.Reason
 }
 
-// Line r を level と Marker で始まる logfmt の 1 行にする（改行は付けない）
+// r を level と Marker で始まる logfmt の 1 行にする（改行は付けない）
 //
 // t は起動からの小数 1 桁の秒（切り捨て）、温度は小数 1 桁の ℃、duty は ‰ で出す
 // 読めなかった温度は err にし、当てはまらない water_target と stop はキーごと出さない
@@ -96,7 +96,7 @@ func (r Record) Line() string {
 	return b.String()
 }
 
-// level 止めた理由 stop から行の重大度を決める
+// 止めた理由 stop から行の重大度を決める
 func level(stop safety.Reason) string {
 	if stop != safety.None {
 		return levelWarn
@@ -104,7 +104,7 @@ func level(stop safety.Reason) string {
 	return levelInfo
 }
 
-// field b に空白 1 つと key=v を足す（v はクォートの要らない値）
+// b に空白 1 つと key=v を足す（v はクォートの要らない値）
 func field(b *strings.Builder, key, v string) {
 	b.WriteByte(' ')
 	b.WriteString(key)
@@ -112,7 +112,7 @@ func field(b *strings.Builder, key, v string) {
 	b.WriteString(v)
 }
 
-// quotedField b に空白 1 つと key=v を足す（v が空か、mustQuote の文字か制御文字を含むなら " で囲む）
+// b に空白 1 つと key=v を足す（v が空か、mustQuote の文字か制御文字を含むなら " で囲む）
 //
 // 囲んだ中の " と \ と制御文字は Go の文字列リテラルの書き方（\n・\r・\t、ほかは \u00XX）でエスケープし、1 行に収める
 func quotedField(b *strings.Builder, key, v string) {
@@ -145,7 +145,7 @@ func quotedField(b *strings.Builder, key, v string) {
 	b.WriteByte('"')
 }
 
-// needsQuote v が mustQuote の文字か制御文字（空白より小さいバイト）を含むか（どれも ASCII なのでバイトで見る）
+// v が mustQuote の文字か制御文字（空白より小さいバイト）を含むか（どれも ASCII なのでバイトで見る）
 func needsQuote(v string) bool {
 	for i := range len(v) {
 		if c := v[i]; c < ' ' || strings.IndexByte(mustQuote, c) >= 0 {
@@ -155,13 +155,13 @@ func needsQuote(v string) bool {
 	return false
 }
 
-// seconds d を "12.3" のような小数 1 桁の秒にする（負の値は 0 にする）
+// d を "12.3" のような小数 1 桁の秒にする（負の値は 0 にする）
 func seconds(d time.Duration) string {
 	steps := int64(max(d, 0) / uptimeStep)
 	return strconv.FormatInt(steps/stepsPerSecond, decimal) + "." + strconv.FormatInt(steps%stepsPerSecond, decimal)
 }
 
-// reading 読めた温度は小数 1 桁の ℃ に、読めなかったら readError にする
+// 読めた温度は小数 1 桁の ℃ に、読めなかったら readError にする
 func reading(r thermometer.Result) string {
 	if r.Err != nil {
 		return readError

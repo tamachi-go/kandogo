@@ -6,21 +6,21 @@ import (
 	"strings"
 )
 
-// MilliCelsius 温度（1/1000℃）
+// 温度（1/1000℃）
 //
 // RP2040 には FPU がないので浮動小数点ではなく整数で持つ
 type MilliCelsius int32
 
-// Degree 1℃
+// 1℃
 const Degree MilliCelsius = 1000
 
 const (
-	// fractionDigits Degree の桁数に合わせた小数点以下の桁数
+	// Degree の桁数に合わせた小数点以下の桁数
 	fractionDigits = 3
 	decimal        = 10
 )
 
-// String 温度を "-12.345" のような ℃ 単位の10進数にする
+// 温度を "-12.345" のような ℃ 単位の10進数にする
 func (t MilliCelsius) String() string {
 	// int32 の最小値でも符号を反転して溢れないよう int64 で扱う
 	v := int64(t)
@@ -35,15 +35,15 @@ func (t MilliCelsius) String() string {
 }
 
 const (
-	// tenthsPerDegree 1℃ を 0.1℃ 刻みにしたときの数
+	// 1℃ を 0.1℃ 刻みにしたときの数
 	tenthsPerDegree = 10
-	// milliPerTenth 0.1℃ あたりの MilliCelsius
+	// 0.1℃ あたりの MilliCelsius
 	milliPerTenth = int64(Degree) / tenthsPerDegree
-	// halfTenth 0.1℃ 未満を四捨五入するときに足す 0.05℃
+	// 0.1℃ 未満を四捨五入するときに足す 0.05℃
 	halfTenth = milliPerTenth / 2
 )
 
-// FormatTenths 温度を小数 1 桁に四捨五入して "-12.3" のような ℃ 単位の10進数にする
+// 温度を小数 1 桁に四捨五入して "-12.3" のような ℃ 単位の10進数にする
 //
 // 丸めて 0 になる負の値は "-0.0" ではなく "0.0" にする
 func (t MilliCelsius) FormatTenths() string {

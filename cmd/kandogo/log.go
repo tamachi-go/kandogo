@@ -5,7 +5,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/telemetry"
 )
 
-// serialLog loop.Log をシリアル（println）に出す
+// loop.Log をシリアル（println）に出す
 //
 // println は USB CDC（machine.Serial）に書き、送信バッファ（TinyGo 0.45 で 512 バイト）に空きができるまで戻らない
 // ホストの DTR も RTS も立っていないとき（ポートを開いていない）は書かずに捨てるので止まらないが、
@@ -22,17 +22,17 @@ import (
 // 加熱中・保温中でゲートを ON にしたループで詰まれば、上のとおりウォッチドッグのリセットまで最大 3 秒 ON のまま残る
 type serialLog struct{}
 
-// Event msg を 1 行で出す
+// msg を 1 行で出す
 func (*serialLog) Event(msg string) {
 	println(msg)
 }
 
-// Stopped 止めた理由 reason を 1 行で出す
+// 止めた理由 reason を 1 行で出す
 func (*serialLog) Stopped(reason safety.Reason) {
 	println("stopped:", reason.String())
 }
 
-// Record r を logfmt の 1 行で出す（形式は telemetry.Record.Line）
+// r を logfmt の 1 行で出す（形式は telemetry.Record.Line）
 func (*serialLog) Record(r telemetry.Record) {
 	println(r.Line())
 }

@@ -6,22 +6,22 @@ import (
 	"time"
 )
 
-// Tone 1回分の鳴らす時間と、そのあと休む時間
+// 1回分の鳴らす時間と、そのあと休む時間
 type Tone struct {
 	On  time.Duration
 	Off time.Duration
 }
 
-// Pattern 先頭から順に鳴らす Tone の並び
+// 先頭から順に鳴らす Tone の並び
 type Pattern []Tone
 
-// Sounder 音を出す・止めるができる出力（圧電ブザーなど）
+// 音を出す・止めるができる出力（圧電ブザーなど）
 type Sounder interface {
 	Start()
 	Stop()
 }
 
-// Repeat tone を count 回続けたパターンを返す
+// tone を count 回続けたパターンを返す
 //
 // count が 0 以下なら空を返す
 func Repeat(tone Tone, count int) Pattern {
@@ -31,7 +31,7 @@ func Repeat(tone Tone, count int) Pattern {
 	return slices.Repeat(Pattern{tone}, count)
 }
 
-// Play p の通りに sounder を鳴らし、終わるまで待つ
+// p の通りに sounder を鳴らし、終わるまで待つ
 //
 // 待つのは sleep で行う（テストで時間を進めずに確かめるため）
 // 終わったときは必ず止まっている

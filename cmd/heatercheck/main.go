@@ -24,13 +24,13 @@ import (
 )
 
 const (
-	// controlPeriod 本体と同じ動きを確かめるので、本体と同じ周期にする
+	// 本体と同じ動きを確かめるので、本体と同じ周期にする
 	controlPeriod = board.HeaterPeriod
-	// cyclesPerDuty 1 つの出力率で LED の点灯時間を何度か見比べられるよう、1 周期で終わらせない
+	// 1 つの出力率で LED の点灯時間を何度か見比べられるよう、1 周期で終わらせない
 	cyclesPerDuty = 3
-	// dutyHold 1つの出力率を続ける時間（周期の倍数にして、出力率を周期の切れ目で変える）
+	// 1つの出力率を続ける時間（周期の倍数にして、出力率を周期の切れ目で変える）
 	dutyHold = cyclesPerDuty * controlPeriod
-	// pollInterval On を呼ぶ間隔（周期より十分短くして ON 時間の誤差を小さくする）
+	// On を呼ぶ間隔（周期より十分短くして ON 時間の誤差を小さくする）
 	pollInterval = 10 * time.Millisecond
 
 	duty25 timeprop.Permille = 250
@@ -38,17 +38,17 @@ const (
 	duty75 timeprop.Permille = 750
 
 	dutySteps = 6
-	// rounds 出力率を1巡させる回数
+	// 出力率を1巡させる回数
 	//
 	// 1巡（dutySteps × dutyHold = 36秒）で全部の出力率を一度ずつ見られる
 	// 書き込んでからシリアルモニタを開くまでに1巡目の頭を見逃しても確かめられるよう、2巡にする
 	rounds = 2
-	// runLimit 全体の実行時間の上限（約72秒）で、本体に誤って書き込んでもヒーターを回し続けないための上限
+	// 全体の実行時間の上限（約72秒）で、本体に誤って書き込んでもヒーターを回し続けないための上限
 	runLimit = rounds * dutySteps * dutyHold
 
 	permillePerPercent = 10
 
-	// haltReportInterval 止まったあとに設定の誤りや止めた旨を出し直す間隔
+	// 止まったあとに設定の誤りや止めた旨を出し直す間隔
 	haltReportInterval = 2 * time.Second
 )
 
@@ -83,7 +83,7 @@ func main() {
 	stop(g)
 }
 
-// run hold の間 ctrl の通りに g を ON/OFF し、切り替わるたびに経過時間（ms）とともに出す
+// hold の間 ctrl の通りに g を ON/OFF し、切り替わるたびに経過時間（ms）とともに出す
 //
 // 始める前のゲートの状態 on を受け取り、終わったときの状態を返す
 func run(ctrl *timeprop.Controller, g board.Gate, hold time.Duration, on bool) bool {
@@ -108,7 +108,7 @@ func onOff(on bool) string {
 	return "off"
 }
 
-// halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
+// シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 //
 // ヒーターが ON のまま止まらないよう、先に g を OFF にする
 // ウォッチドッグを動かす前にだけ呼ぶ（動かしたあとに呼ぶとリセットされる）
@@ -120,7 +120,7 @@ func halt(g board.Gate, what string, err error) {
 	}
 }
 
-// stop 上限まで回し終えたあと、g を OFF にしたまま止まる
+// 上限まで回し終えたあと、g を OFF にしたまま止まる
 //
 // シリアルモニタを後から開いても止まっているとわかるよう、止めた旨を出し直す
 // ここで println が詰まってもウォッチドッグでリセットされ、stopAfterWatchdog で Low のまま止まる
@@ -133,7 +133,7 @@ func stop(g board.Gate) {
 	}
 }
 
-// stopAfterWatchdog ウォッチドッグでリセットされたあと、回し直さずに g を OFF にしたまま止まる
+// ウォッチドッグでリセットされたあと、回し直さずに g を OFF にしたまま止まる
 //
 // リセットのたびに最初から回すと、詰まるたびに ON が繰り返され、runLimit の上限がなくなるため
 // リセットのあとのウォッチドッグの状態に頼らないよう、この起動でも startWatchdog で設定し直してから Update を続ける（board.StartWatchdog の doc）
@@ -148,7 +148,7 @@ func stopAfterWatchdog(g board.Gate) {
 	}
 }
 
-// startWatchdog board.StartWatchdog でウォッチドッグを動かし始め、失敗したら halt で止まる
+// board.StartWatchdog でウォッチドッグを動かし始め、失敗したら halt で止まる
 func startWatchdog(g board.Gate) {
 	if err := board.StartWatchdog(); err != nil {
 		halt(g, "watchdog", err)

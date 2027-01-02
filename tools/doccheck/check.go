@@ -13,17 +13,17 @@ import (
 	"unicode/utf8"
 )
 
-// issue 規約に合わない 1 か所
+// 規約に合わない 1 か所
 type issue struct {
 	file string
 	line int
 	msg  string
 }
 
-// spaceBeforeCelsius 数字と ℃ の間の空白（全角の空白も含む）
+// 数字と ℃ の間の空白（全角の空白も含む）
 var spaceBeforeCelsius = regexp.MustCompile(`[0-9][ \t\x{3000}]+℃`)
 
-// directive //go:build や //export のような、文ではなくツールに向けたコメント
+// 「//go:build」や「//export」のような、文ではなくツールに向けたコメント
 var directive = regexp.MustCompile(`^//([a-z0-9]+:[a-z0-9]|line |export |extern )`)
 
 type checker struct {
@@ -32,7 +32,7 @@ type checker struct {
 	issues []issue
 }
 
-// checkSource 1 ファイルを確かめる
+// 1 ファイルを確かめる
 //
 // dirName は package main の doc に書くコマンド名を決めるのに使う
 func checkSource(filename, dirName string, src []byte) ([]issue, error) {
@@ -64,22 +64,35 @@ func (c *checker) reportf(line int, format string, args ...any) {
 	c.issues = append(c.issues, issue{file: c.file, line: line, msg: fmt.Sprintf(format, args...)})
 }
 
-// checkPackageDoc package main はコマンド名を先頭大文字にした形（Blink など）、それ以外は「Package foo」で始める
+// go doc と pkg.go.dev の表示に合わせ、package の doc だけは名前から始める
+//
+// package main はコマンド名を先頭大文字にした形（Blink など）、それ以外は「Package foo」にする
 func (c *checker) checkPackageDoc(f *ast.File, dirName string) {
-	if f.Name.Name != "main" {
-		c.checkDoc(f.Doc, []string{"Package " + f.Name.Name}, false)
+	line, text, ok := c.firstDocLine(f.Doc)
+	if !ok {
+		return
+	}
+	name := "Package " + f.Name.Name
+	if f.Name.Name == "main" {
+		r, size := utf8.DecodeRuneInString(dirName)
+		name = string(unicode.ToUpper(r)) + dirName[size:]
+	}
+	rest, ok := cutName(text, name)
+	if !ok {
+		c.reportf(line, "doc comment should start with the name %q", name)
 
 		return
 	}
-	r, size := utf8.DecodeRuneInString(dirName)
-	c.checkDoc(f.Doc, []string{string(unicode.ToUpper(r)) + dirName[size:]}, false)
+	if msg := descriptionProblem(rest); msg != "" {
+		c.reportf(line, "%s", msg)
+	}
 }
 
-// checkDecl 関数の中の宣言は doc ではないので、ファイル直下の宣言だけを見る
+// 関数の中の宣言は doc ではないので、ファイル直下の宣言だけを見る
 func (c *checker) checkDecl(decl ast.Decl) {
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
-		c.checkDoc(d.Doc, []string{d.Name.Name}, false)
+		c.checkDoc(d.Doc, []string{d.Name.Name})
 		c.checkFields(d.Type) // 引数・戻り値・型パラメータの匿名の構造体とインターフェース
 	case *ast.GenDecl:
 		if d.Tok == token.IMPORT {
@@ -89,8 +102,7 @@ func (c *checker) checkDecl(decl ast.Decl) {
 		for _, spec := range d.Specs {
 			all = append(all, specNames(spec)...)
 		}
-		// 括弧付きで名前が 2 つ以上あれば、spec が 1 つ（low, high = 30, 55）でもグループとして扱う
-		c.checkDoc(d.Doc, all, d.Lparen.IsValid() && len(all) > 1)
+		c.checkDoc(d.Doc, all)
 		for _, spec := range d.Specs {
 			c.checkSpec(spec)
 		}
@@ -100,10 +112,10 @@ func (c *checker) checkDecl(decl ast.Decl) {
 func (c *checker) checkSpec(spec ast.Spec) {
 	switch s := spec.(type) {
 	case *ast.TypeSpec:
-		c.checkDoc(s.Doc, specNames(s), false)
+		c.checkDoc(s.Doc, specNames(s))
 		c.checkFields(s.Type)
 	case *ast.ValueSpec:
-		c.checkDoc(s.Doc, specNames(s), false)
+		c.checkDoc(s.Doc, specNames(s))
 		if s.Type != nil {
 			c.checkFields(s.Type)
 		}
@@ -114,7 +126,7 @@ func (c *checker) checkSpec(spec ast.Spec) {
 	}
 }
 
-// checkFields 構造体のフィールドとインターフェースのメソッドの doc を見る（入れ子の構造体も）
+// 構造体のフィールドとインターフェースのメソッドの doc を見る（入れ子の構造体も）
 //
 // 関数リテラルの本体の中の宣言は doc ではないので、シグネチャだけを見る
 func (c *checker) checkFields(node ast.Node) {
@@ -132,7 +144,7 @@ func (c *checker) checkFields(node ast.Node) {
 		}
 		if list != nil {
 			for _, field := range list.List {
-				c.checkDoc(field.Doc, fieldNames(field), false)
+				c.checkDoc(field.Doc, fieldNames(field))
 			}
 		}
 
@@ -140,35 +152,24 @@ func (c *checker) checkFields(node ast.Node) {
 	})
 }
 
-// checkDoc doc コメントの最初の行が、names のどれかと空白 1 つから始まっているかを見る
-//
-// 「a / b / c 説明」のように、まとめて説明する名前を「 / 」で並べてもよい（a が names のどれか）
-//
-// group はまとめた const / var / type 全体の doc
-// Go の慣習でも見出しとして自由に書くので、識別子名で始まらないもの（「ピン割り当て」など）は見ない
-func (c *checker) checkDoc(cg *ast.CommentGroup, names []string, group bool) {
-	if cg == nil || len(names) == 0 {
-		return
-	}
+// 宣言する名前（names のどれか）で始まる doc コメントを見つける
+func (c *checker) checkDoc(cg *ast.CommentGroup, names []string) {
 	line, text, ok := c.firstDocLine(cg)
 	if !ok {
 		return
 	}
-	rest, ok := trimName(text, names)
-	if !ok {
-		if !group {
-			c.reportf(line, "doc comment should start with the name %q", names[0])
+	for _, name := range names {
+		if _, ok := cutName(text, name); ok {
+			c.reportf(line, "doc comment should not start with the name %q", name)
 		}
-
-		return
-	}
-	if msg := descriptionProblem(trimMoreNames(rest)); msg != "" {
-		c.reportf(line, "%s", msg)
 	}
 }
 
-// firstDocLine doc コメントのうち、ディレクティブと空行を除いた最初の行
+// doc コメントのうち、ディレクティブと空行を除いた最初の行
 func (c *checker) firstDocLine(cg *ast.CommentGroup) (int, string, bool) {
+	if cg == nil {
+		return 0, "", false
+	}
 	for _, cm := range cg.List {
 		if directive.MatchString(cm.Text) {
 			continue
@@ -184,49 +185,27 @@ func (c *checker) firstDocLine(cg *ast.CommentGroup) (int, string, bool) {
 	return 0, "", false
 }
 
-// trimName text が names のどれかで始まっていれば、その後ろを返す
+// text が name で始まっていれば、その後ろを返す
 //
 // 名前のすぐあとに英数字が続くもの（Foo に対する Foobar）は別の語として扱う
-func trimName(text string, names []string) (string, bool) {
-	for _, name := range names {
-		rest, ok := strings.CutPrefix(text, name)
-		if !ok {
-			continue
-		}
-		if r, _ := utf8.DecodeRuneInString(rest); isIdentRune(r) {
-			continue
-		}
-
-		return rest, true
+func cutName(text, name string) (string, bool) {
+	rest, ok := strings.CutPrefix(text, name)
+	if !ok {
+		return "", false
+	}
+	if r, _ := utf8.DecodeRuneInString(rest); isIdentRune(r) {
+		return "", false
 	}
 
-	return "", false
+	return rest, true
 }
 
-// trimMoreNames 「a / b / c 説明」の「 / b / c」を取り除く
-func trimMoreNames(rest string) string {
-	for {
-		after, ok := strings.CutPrefix(rest, " / ")
-		if !ok {
-			return rest
-		}
-		n := strings.IndexFunc(after, func(r rune) bool { return !isIdentRune(r) })
-		if n == -1 {
-			n = len(after)
-		}
-		if n == 0 {
-			return rest
-		}
-		rest = after[n:]
-	}
-}
-
-// isIdentRune Go の識別子に使う ASCII の文字（日本語の説明は識別子の続きとみなさない）
+// Go の識別子に使う ASCII の文字（日本語の説明は識別子の続きとみなさない）
 func isIdentRune(r rune) bool {
 	return r < utf8.RuneSelf && (r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r))
 }
 
-// descriptionProblem 識別子名の後ろ（rest）が「空白 1 つ + 説明」になっていなければ、その理由を返す
+// package の doc の名前の後ろ（rest）が「空白 1 つ + 説明」になっていなければ、その理由を返す
 func descriptionProblem(rest string) string {
 	if rest == "" {
 		return "doc comment should continue with one space and a description after the name"
@@ -240,7 +219,7 @@ func descriptionProblem(rest string) string {
 	if r, _ := utf8.DecodeRuneInString(desc); desc == "" || unicode.IsSpace(r) {
 		return "doc comment should put exactly one space after the name"
 	}
-	// 「Foo は温度を読む」「Foo、温度を読む」「Foo: 温度を読む」のような書き方を見つける
+	// 「Package foo は温度を読む」「Package foo、温度を読む」「Package foo: 温度を読む」のような書き方を見つける
 	// 説明がこれらの文字で始まる言葉（「もし」など）だと誤検知になるが、doc の書き出しではまず使わない
 	particles := []string{
 		"から", "まで", "より",
@@ -256,7 +235,7 @@ func descriptionProblem(rest string) string {
 	return ""
 }
 
-// checkLines すべてのコメントの各行で、句点と行末の「.」と数字と ℃ の間の空白を見る
+// すべてのコメントの各行で、句点と行末の「.」と数字と ℃ の間の空白を見る
 //
 // `。` `．` は行末か途中かを問わず使わない（1 行 1 文にする）
 // インラインコードの中は記号として書いたものなので見ない
@@ -282,7 +261,7 @@ func (c *checker) checkLines(cm *ast.Comment) {
 	}
 }
 
-// commentLines コメントの記号（// や /* */）を除いた各行
+// コメントの記号（// や /* */）を除いた各行
 func commentLines(cm *ast.Comment) []string {
 	if text, ok := strings.CutPrefix(cm.Text, "//"); ok {
 		return []string{text}
@@ -292,7 +271,7 @@ func commentLines(cm *ast.Comment) []string {
 	return strings.Split(text, "\n")
 }
 
-// isClosingBracket ピリオドのあとに来うる閉じ括弧・閉じ引用符
+// ピリオドのあとに来うる閉じ括弧・閉じ引用符
 func isClosingBracket(r rune) bool {
 	return strings.ContainsRune(")]}）」』】〕〉》］｝\"'”’", r)
 }
@@ -301,7 +280,7 @@ func hasAnySuffix(s string, suffixes []string) bool {
 	return slices.ContainsFunc(suffixes, func(suffix string) bool { return strings.HasSuffix(s, suffix) })
 }
 
-// specNames 宣言する名前（_ は doc の書き出しにならないので除く）
+// 宣言する名前（_ は doc の書き出しにならないので除く）
 func specNames(spec ast.Spec) []string {
 	switch s := spec.(type) {
 	case *ast.TypeSpec:
@@ -313,7 +292,7 @@ func specNames(spec ast.Spec) []string {
 	return nil
 }
 
-// fieldNames フィールドの名前（埋め込みは型の名前）
+// フィールドの名前（埋め込みは型の名前）
 func fieldNames(field *ast.Field) []string {
 	if len(field.Names) > 0 {
 		return identNames(field.Names)

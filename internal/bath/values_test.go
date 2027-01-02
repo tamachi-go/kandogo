@@ -7,7 +7,7 @@ import (
 	"github.com/tamachi-go/kandogo/internal/temperature"
 )
 
-// TestDocumentedValues 定数の doc コメントに書いた理由と結びついた値を数字で固定する
+// 定数の doc コメントに書いた理由と結びついた値を数字で固定する
 //
 // ほかのテストは期待値を定数から作るので、定数を変えても通ってしまう
 // 値を変えるときは定数の doc コメントも合わせて直す

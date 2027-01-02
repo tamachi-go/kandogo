@@ -20,57 +20,57 @@ import (
 	"github.com/tamachi-go/kandogo/internal/ui"
 )
 
-// Gate ヒーターの MOSFET のゲート
+// ヒーターの MOSFET のゲート
 type Gate interface {
-	// Set on なら ON（High）、そうでなければ OFF（Low）にする
+	// on なら ON（High）、そうでなければ OFF（Low）にする
 	Set(on bool)
 }
 
-// Encoder 回したクリック数を貯めておくエンコーダー
+// 回したクリック数を貯めておくエンコーダー
 type Encoder interface {
-	// Take 前回の Take から回したクリック数（時計回りが正）を返して 0 に戻す
+	// 前回の Take から回したクリック数（時計回りが正）を返して 0 に戻す
 	Take() int
 }
 
-// Button チャタリングを除いた決定ボタン
+// チャタリングを除いた決定ボタン
 type Button interface {
-	// Update 時刻 now の入力を読み、押下状態が確定して変わったときだけ Change と true を返す
+	// 時刻 now の入力を読み、押下状態が確定して変わったときだけ Change と true を返す
 	Update(now time.Time) (debounce.Change, bool)
-	// Active 確定している押下状態を返す（押されていたら true）
+	// 確定している押下状態を返す（押されていたら true）
 	Active() bool
 }
 
-// Probes 水温と酒温のプローブ
+// 水温と酒温のプローブ
 type Probes interface {
-	// Poll 時刻 now に呼ばれ、測り終えたら true を返す（変換を待つ間はブロックしない）
+	// 時刻 now に呼ばれ、測り終えたら true を返す（変換を待つ間はブロックしない）
 	Poll(now time.Time) bool
-	// Water 最後に測った水温の結果を返す
+	// 最後に測った水温の結果を返す
 	Water() thermometer.Result
-	// Sake 最後に測った酒温の結果を返す
+	// 最後に測った酒温の結果を返す
 	Sake() thermometer.Result
-	// Report 最後に測り終えた結果のうち、読めなかったものの理由を出す（Poll が true を返したループで、ゲートを出してから呼ぶ）
+	// 最後に測り終えた結果のうち、読めなかったものの理由を出す（Poll が true を返したループで、ゲートを出してから呼ぶ）
 	Report()
 }
 
-// Display 画面
+// 画面
 type Display interface {
-	// Due 時刻 now に画面を組み立て直すかを返す（true を返したら Show を呼ぶ）
+	// 時刻 now に画面を組み立て直すかを返す（true を返したら Show を呼ぶ）
 	Due(now time.Time) bool
-	// Show 時刻 now に lines を出す
+	// 時刻 now に lines を出す
 	Show(now time.Time, lines screen.Lines)
 }
 
-// Log 制御の調整と不具合の調査のための記録（シリアルなどに出す）
+// 制御の調整と不具合の調査のための記録（シリアルなどに出す）
 type Log interface {
-	// Event 操作で起きたこと msg を出す
+	// 操作で起きたこと msg を出す
 	Event(msg string)
-	// Stopped safety が理由 reason で止めたことを出す
+	// safety が理由 reason で止めたことを出す
 	Stopped(reason safety.Reason)
-	// Record 測り終えた回の状態 r を出す
+	// 測り終えた回の状態 r を出す
 	Record(r telemetry.Record)
 }
 
-// Devices Runner が使う機器
+// Runner が使う機器
 //
 // 毎ループ interface に入れ直さないよう、ここに入れたまま使い続ける（値の型はポインタで入れるとヒープに確保し直さない）
 // Button・Probes・Display だけは interface ではなく型パラメータで受け取る
@@ -93,7 +93,7 @@ const (
 	eventHoldingExtended = "holding extended"
 )
 
-// Runner 機器と、操作画面・安全判定・ヒーター制御をつなぎ、メインループを 1 周ずつ進める
+// 機器と、操作画面・安全判定・ヒーター制御をつなぎ、メインループを 1 周ずつ進める
 //
 // 排他しないので goroutine 間で共有しない
 type Runner[B Button, P Probes, D Display] struct {
@@ -101,17 +101,17 @@ type Runner[B Button, P Probes, D Display] struct {
 	driver  *heater.Driver
 	panel   *ui.Machine
 	monitor safety.Monitor
-	// estimator 加熱中の酒温から目標に届くまでの残り時間を見積もる
+	// 加熱中の酒温から目標に届くまでの残り時間を見積もる
 	//
 	// 止めても記録は消さない（同じ目標で短く止めて加熱し直したときは続きから見積もり、古い記録は eta.Estimator が捨てる）
 	estimator eta.Estimator
-	// duty 前のループからこのループまでゲートを動かしていた出力率（safety に渡す）
+	// 前のループからこのループまでゲートを動かしていた出力率（safety に渡す）
 	duty timeprop.Permille
-	// start 起動した時刻（記録の経過時間の起点）
+	// 起動した時刻（記録の経過時間の起点）
 	start time.Time
 }
 
-// New 時刻 now に起動し、dev を使い、ヒーターを周期 heaterPeriod の時間比例で動かす Runner を返す
+// 時刻 now に起動し、dev を使い、ヒーターを周期 heaterPeriod の時間比例で動かす Runner を返す
 //
 // dev.Gate は OFF にしてから渡す
 // heaterPeriod が 0 以下ならエラーを返す
@@ -131,12 +131,12 @@ func New[B Button, P Probes, D Display](
 	}, nil
 }
 
-// NotifyRestart 前回の運転がウォッチドッグのリセットで途切れたことを、停止の画面と異常音で知らせる
+// 前回の運転がウォッチドッグのリセットで途切れたことを、停止の画面と異常音で知らせる
 func (r *Runner[B, P, D]) NotifyRestart() {
 	notify.Perform(r.panel.Stop(ui.Fault{Watchdog: true}, r.dev.Button.Active()), false, r.dev.Sounds, r.dev.Light)
 }
 
-// Step 時刻 now のメインループ 1 周分
+// 時刻 now のメインループ 1 周分
 //
 // ゲートはここで毎回出し直すので、ループの間隔は時間比例の周期より十分短くする
 // 呼ばなくなるとゲートは最後の状態のまま残る（cmd/kandogo が動かすウォッチドッグが board.WatchdogTimeout の 3 秒でチップごとリセットして OFF に戻す）
@@ -209,7 +209,7 @@ func (r *Runner[B, P, D]) Step(now time.Time) {
 	}
 }
 
-// log このループで起きたことを、起きた順に記録する（止めた理由 reason は stopped のときだけ出す）
+// このループで起きたことを、起きた順に記録する（止めた理由 reason は stopped のときだけ出す）
 func (r *Runner[B, P, D]) log(cleared, extended, measured, stopped bool, reason safety.Reason) {
 	if cleared {
 		r.dev.Log.Event(eventFaultCleared)
@@ -225,7 +225,7 @@ func (r *Runner[B, P, D]) log(cleared, extended, measured, stopped bool, reason 
 	}
 }
 
-// estimate 測り終えた回の酒温・水温 status を、加熱中なら残り時間の見積もりに渡す（読めなかった温度は渡さない）
+// 測り終えた回の酒温・水温 status を、加熱中なら残り時間の見積もりに渡す（読めなかった温度は渡さない）
 func (r *Runner[B, P, D]) estimate(now time.Time, status safety.Status) {
 	if r.panel.State() != ui.Heating || !status.Sake.Valid || !status.Water.Valid {
 		return
@@ -233,7 +233,7 @@ func (r *Runner[B, P, D]) estimate(now time.Time, status safety.Status) {
 	r.estimator.Add(now, r.panel.Selected().Target, status.Sake.Temp, status.Water.Temp)
 }
 
-// record 測り終えた回の状態を、制御の調整のために記録する（形式は telemetry.Record.Line）
+// 測り終えた回の状態を、制御の調整のために記録する（形式は telemetry.Record.Line）
 func (r *Runner[B, P, D]) record(now time.Time, out heater.Output, status safety.Status) {
 	setpoint, aiming := r.driver.WaterSetpoint()
 	r.dev.Log.Record(telemetry.Record{

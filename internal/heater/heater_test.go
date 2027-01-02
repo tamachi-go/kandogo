@@ -13,12 +13,12 @@ import (
 
 const (
 	testPeriod = 2 * time.Second
-	// measureInterval 温度を測る間隔（cmd/kandogo と同じ 1 秒）
+	// 温度を測る間隔（cmd/kandogo と同じ 1 秒）
 	measureInterval = time.Second
 	nurukan         = 40 * temperature.Degree
 )
 
-// base テストの時刻の起点（値に意味はない）
+// テストの時刻の起点（値に意味はない）
 func base() time.Time {
 	return time.Date(2026, time.November, 26, 0, 0, 0, 0, time.UTC)
 }
@@ -33,7 +33,7 @@ func newTestDriver(t *testing.T) *Driver {
 	return d
 }
 
-// status 止めておらず ON にしてよい、水温 water・酒温 sake の判定
+// 止めておらず ON にしてよい、水温 water・酒温 sake の判定
 func status(water, sake temperature.MilliCelsius) safety.Status {
 	return safety.Status{
 		HeatAllowed: true,
@@ -101,7 +101,7 @@ func TestUpdateGate(t *testing.T) {
 	}
 }
 
-// bathSetpoint 新しい bath に目標 target で st の温度を 1 回渡したときに狙う水温の目標
+// 新しい bath に目標 target で st の温度を 1 回渡したときに狙う水温の目標
 func bathSetpoint(t *testing.T, st safety.Status, target temperature.MilliCelsius) temperature.MilliCelsius {
 	t.Helper()
 
@@ -109,7 +109,7 @@ func bathSetpoint(t *testing.T, st safety.Status, target temperature.MilliCelsiu
 	return updatedSetpoint(t, &c, bath.Input{Now: base(), Target: target, Water: st.Water, Sake: st.Sake})
 }
 
-// resumedSetpoint bath に learn の温度を測る間隔ずつ n 回渡し、1 回分止めて Resume したあと、
+// bath に learn の温度を測る間隔ずつ n 回渡し、1 回分止めて Resume したあと、
 // 止めてから gap 後に st の温度を渡したときに狙う水温の目標（目標は nurukan）
 func resumedSetpoint(
 	t *testing.T, learn safety.Status, n int, gap time.Duration, st safety.Status,
@@ -127,7 +127,7 @@ func resumedSetpoint(
 	return updatedSetpoint(t, &c, in)
 }
 
-// updatedSetpoint c に in を渡したときに狙う水温の目標
+// c に in を渡したときに狙う水温の目標
 func updatedSetpoint(t *testing.T, c *bath.Controller, in bath.Input) temperature.MilliCelsius {
 	t.Helper()
 
@@ -154,26 +154,26 @@ func TestWaterSetpoint(t *testing.T) {
 	stopped.Reason = safety.RisingTooFast
 	// 酒温が目標ちょうどで、bath の trim（水温の目標に足す積分）が溜まる
 	near := status(42*temperature.Degree, nurukan)
-	// trimSteps trim が水温の目標を目に見えて上げるまで near を渡す回数（測る間隔で 5 分）
+	// trim が水温の目標を目に見えて上げるまで near を渡す回数（測る間隔で 5 分）
 	const trimSteps = int(5 * time.Minute / measureInterval)
 
-	// step Update に 1 回渡す入力（時刻は測る間隔ずつ進める）
+	// Update に 1 回渡す入力（時刻は測る間隔ずつ進める）
 	type step struct {
 		running  bool
 		measured bool
 		status   safety.Status
-		// gap この入力の前に、測る間隔に加えて進める時間
+		// この入力の前に、測る間隔に加えて進める時間
 		gap time.Duration
-		// target 目標の酒温（0 なら nurukan）
+		// 目標の酒温（0 なら nurukan）
 		target temperature.MilliCelsius
 	}
 	run := func(st safety.Status) step { return step{running: true, measured: true, status: st} }
-	// later 止めていた時間 gap のあとに、目標 target で st を渡して再開する
+	// 止めていた時間 gap のあとに、目標 target で st を渡して再開する
 	later := func(st safety.Status, gap time.Duration, target temperature.MilliCelsius) step {
 		return step{running: true, measured: true, status: st, gap: gap, target: target}
 	}
 	learnTrim := slices.Repeat([]step{run(near)}, trimSteps)
-	// longPause bath が積分を残す時間（5 分）より長く止める
+	// 止めておく時間（bath が積分を残す 5 分より長くする）
 	const longPause = 10 * time.Minute
 	another := nurukan + temperature.Degree
 	idle := step{running: false, measured: true, status: cold}
@@ -182,7 +182,7 @@ func TestWaterSetpoint(t *testing.T) {
 	tests := []struct {
 		name  string
 		steps []step
-		// want wantOK が true のときだけ比べる（false のときの値は使わない）
+		// wantOK が true のときだけ比べる（false のときの値は使わない）
 		want   temperature.MilliCelsius
 		wantOK bool
 	}{
@@ -269,7 +269,7 @@ func TestUpdateWaitsForMeasurement(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// before 先に渡す入力（測り終えた回として渡す）
+		// 先に渡す入力（測り終えた回として渡す）
 		before []safety.Status
 	}{
 		{name: "start", before: nil},
@@ -305,11 +305,11 @@ func TestUpdateResumesBath(t *testing.T) {
 	const (
 		warmUp    = 5 * time.Minute
 		shortStop = testPeriod
-		// longStop bath が積分を残す時間（5 分）より長く止める
+		// 止めておく時間（bath が積分を残す 5 分より長くする）
 		longStop = 10 * time.Minute
 	)
 
-	// pause 止めている間に Update に渡す、操作画面の状態と safety の判定
+	// 止めている間に Update に渡す、操作画面の状態と safety の判定
 	type pause struct {
 		running bool
 		status  safety.Status
@@ -318,12 +318,12 @@ func TestUpdateResumesBath(t *testing.T) {
 
 	tests := []struct {
 		name string
-		// pauses 止めている間に測る間隔ずつ渡す入力
+		// 止めている間に測る間隔ずつ渡す入力
 		pauses []pause
-		// stop 最後の pauses から再開するまでの時間
+		// 最後の pauses から再開するまでの時間
 		stop         time.Duration
 		resumeTarget temperature.MilliCelsius
-		// wantFresh 再開したときの出力率が、積分を持たない新しい Driver と同じになるか（false なら積分が残って高くなる）
+		// 再開したときの出力率が、積分を持たない新しい Driver と同じになるか（false なら積分が残って高くなる）
 		wantFresh bool
 	}{
 		// 理由のない一時的な不許可（読めないなど）は、手動で止めたときと同じく積分を残す
@@ -393,7 +393,7 @@ func TestUpdateStopsMidCycle(t *testing.T) {
 	// HeatAllowed が true のまま理由だけ入っていても止める
 	reasonOnly := cold
 	reasonOnly.Reason = safety.WaterSensorFault
-	// midCycle フル出力の周期の途中（ON の間）
+	// フル出力の周期の途中（ON の間）
 	const midCycle = 700 * time.Millisecond
 
 	tests := []struct {

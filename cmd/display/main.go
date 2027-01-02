@@ -22,20 +22,20 @@ import (
 const (
 	updateInterval = time.Second
 	retryInterval  = 2 * time.Second
-	// haltReportInterval 止まったあとに設定の誤りを出し直す間隔
+	// 止まったあとに設定の誤りを出し直す間隔
 	haltReportInterval = 2 * time.Second
 
-	// textLeft などの座標はピクセル単位で、y は文字のベースライン
+	// 座標はピクセル単位で、y は文字のベースライン
 	textLeft      = 0
 	titleBaseline = 10
 	sakeBaseline  = 30
 	waterBaseline = 42
 
-	// sakeLow / sakeHigh / sakeStep ダミーの酒温を sakeLow から sakeHigh まで sakeStep ずつ上げて戻す
+	// ダミーの酒温を sakeLow から sakeHigh まで sakeStep ずつ上げて戻す
 	sakeLow  = 30 * temperature.Degree
 	sakeHigh = 55 * temperature.Degree
 	sakeStep = temperature.Degree / 2
-	// waterOffset ダミーの水温を酒温よりどれだけ高くするか
+	// ダミーの水温を酒温よりどれだけ高くするか
 	waterOffset = 15 * temperature.Degree
 )
 
@@ -78,7 +78,7 @@ func draw(display *ssd1306.Device, sakeTemp temperature.MilliCelsius) {
 	tinyfont.WriteLine(display, font, textLeft, waterBaseline, "water "+(sakeTemp+waterOffset).String()+"C", white)
 }
 
-// halt シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
+// シリアルモニタを後から開いても見えるよう、設定の誤りを出し続けて止まる
 func halt(err error) {
 	for {
 		println("i2c config error (fix the I2C pins / frequency in internal/board, not the wiring):", err.Error())

@@ -24,6 +24,9 @@ linters:
     errcheck:
       # 型アサーションの ok の確かめ漏れも見る（`_ =` での明示的な無視は既定の check-blank: false で許している）
       check-type-assertions: true
+    godoclint:
+      disable:
+        - start-with-name # doc コメントを識別子の名前から書き始めない規約と逆
     godox:
       # TODO は残してよい印として使う
       keywords:
@@ -42,6 +45,11 @@ linters:
       # gosec の unsafe 利用など、既知の誤検知だけを除外する
       - common-false-positives
     rules:
+      # doc コメントを識別子の名前から書き始めない規約と逆
+      # revive の exported は書き出しの形だけを外す設定がなく、ルールごと外すと doc コメントがないことも見なくなるため、文言で外す
+      - linters:
+          - revive
+        text: comment on exported .+ should be of the form
       # テーブル駆動テストはケースを並べるぶん長くなり、同じ値も繰り返し出てくる
       - path: _test\.go$
         linters:

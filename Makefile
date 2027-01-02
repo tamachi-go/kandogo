@@ -75,7 +75,7 @@ test: ## ホストで動くパッケージをテストする（並びは毎回�
 	@$(call ON_PACKAGES,host,$(RUN) go test -race $(GO_TEST_FLAGS))
 	cd $(DOCCHECK_SRC) && $(RUN) go test $(GO_TEST_FLAGS) ./...
 
-# golangci-lint の godot はコメントの規約と逆なので、doc コメントの書き出しや行末の句点は tools/doccheck で見る
+# golangci-lint の godot・godoclint・revive が求める行末の「.」や名前からの書き出しはコメントの規約と逆なので、どちらも tools/doccheck で見る
 .PHONY: lint
 lint: $(DRIVER) $(DOCCHECK) ## golangci-lint（ホスト向けと TinyGo 向けを別々に）・doccheck（コメントと文章の規約）・shellcheck・shfmt（shfmt-fallback も）・actionlint
 	@$(call ON_PACKAGES,host,$(RUN) golangci-lint run)
